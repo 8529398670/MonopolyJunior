@@ -1,0 +1,164 @@
+// Every picture in the game, drawn here as SVG on a 64 by 64 square: the
+// spaces of the park, the six characters, the pairs' symbols, the die and the
+// coin. All of it is this app's own.
+//
+//   Art.space( "lemonade" )   an <svg> of a space's picture
+//   Art.face( "snail" )       an <svg> of a character on its color
+//   Art.use( "space-gate" , x , y , size )   the same inside another <svg>
+//
+// The colors are the game's own in every theme, like the pieces of a board.
+const Art = {
+	ns: "http://www.w3.org/2000/svg",
+
+	// Each character's color, and the ink that reads on it.
+	characters: {
+		snail: { color: "#7a4fc0" , ink: "#ffffff" },
+		toad: { color: "#3f7d2c" , ink: "#ffffff" },
+		robin: { color: "#c8372d" , ink: "#ffffff" },
+		beetle: { color: "#1f63b8" , ink: "#ffffff" },
+		hedgehog: { color: "#9a5a16" , ink: "#ffffff" },
+		newt: { color: "#0b7c80" , ink: "#ffffff" },
+	},
+
+	// The seven pairs of stalls: a color and a symbol, so neither has to do alone.
+	groups: [
+		{ color: "#f4c430" , ink: "#3b2c00" , symbol: "sun" },
+		{ color: "#7cc36a" , ink: "#12310a" , symbol: "clover" },
+		{ color: "#f29ac0" , ink: "#4a0f2b" , symbol: "heart" },
+		{ color: "#f08a3c" , ink: "#3d1a00" , symbol: "leaf" },
+		{ color: "#58b7dc" , ink: "#05303f" , symbol: "drop" },
+		{ color: "#a98be0" , ink: "#23104d" , symbol: "moon" },
+		{ color: "#e2574c" , ink: "#ffffff" , symbol: "star" },
+	],
+
+	symbols: {
+		sun: '<circle cx="32" cy="32" r="13"/><path d="M32 4v11M32 49v11M4 32h11M49 32h11M12 12l8 8M44 44l8 8M52 12l-8 8M20 44l-8 8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>',
+		clover: '<circle cx="32" cy="18" r="13"/><circle cx="18" cy="36" r="13"/><circle cx="46" cy="36" r="13"/><path d="M29 34h6l4 26H25z"/>',
+		heart: '<path d="M32 57C8 40 5 28 8 19 12 7 27 7 32 19 37 7 52 7 56 19c3 9 0 21-24 38z"/>',
+		leaf: '<path d="M8 56C4 24 24 6 58 6 60 40 42 58 16 50l-6 9z"/>',
+		drop: '<path d="M32 4c14 19 20 27 20 36a20 20 0 0 1-40 0C12 31 18 23 32 4z"/>',
+		moon: '<path d="M42 6A27 27 0 1 0 58 44 23 23 0 0 1 42 6z"/>',
+		star: '<path d="M32 4l8.5 18.5L60 25 45.5 39 49.5 59 32 49 14.5 59 18.5 39 4 25l19.5-2.500z"/>',
+	},
+
+	spaces: {
+		gate: '<path d="M6 58V26h10v32zM48 58V26h10v32z" fill="#b5703c"/><path d="M3 26L11 12l8 14zM45 26l8-14 8 14z" fill="#d8453b"/><path d="M14 30Q32 8 50 30l-4 5Q32 18 18 35z" fill="#f4c430"/><path d="M20 58V38M28 58V32M36 58V32M44 58V38" stroke="#7d4a22" stroke-width="3.5" stroke-linecap="round"/><path d="M16 46h32" stroke="#7d4a22" stroke-width="3"/><path d="M11 12V4l7 3-7 3M53 12V4l7 3-7 3" fill="#3f9d6b" stroke="#3f9d6b"/>',
+		lemonade: '<path d="M12 30v20M52 30v20" stroke="#8a5a2b" stroke-width="4"/><path d="M8 40h48v12H8z" fill="#c98544"/><path d="M8 40h48v4H8z" fill="#e0a566"/><path d="M6 26Q32 0 58 26z" fill="#f4c430"/><path d="M19 26Q22 13 32 13 42 13 45 26z" fill="#fff6d8"/><path d="M27 28h11l-2 12h-7z" fill="#ffe45e" stroke="#d9a400" stroke-width="1.5"/><path d="M34 28l5-7" stroke="#d8453b" stroke-width="2.5" stroke-linecap="round"/><circle cx="18" cy="56" r="6" fill="#5b3a1d"/><circle cx="46" cy="56" r="6" fill="#5b3a1d"/><circle cx="18" cy="56" r="2" fill="#e0a566"/><circle cx="46" cy="56" r="2" fill="#e0a566"/>',
+		pinwheel: '<path d="M32 28v34" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><path d="M32 26V4q16 4 0 22z" fill="#e2574c"/><path d="M32 26h22q-4 16-22 0z" fill="#58b7dc"/><path d="M32 26v22q-16-4 0-22z" fill="#7cc36a"/><path d="M32 26H10q4-16 22 0z" fill="#f4c430"/><circle cx="32" cy="26" r="4" fill="#fff"/><path d="M20 62q12-9 24 0z" fill="#5fa84c"/>',
+		frog: '<ellipse cx="32" cy="56" rx="26" ry="6" fill="#3d8f5a"/><path d="M12 50q-6-14 8-14M52 50q6-14-8-14" fill="none" stroke="#4c9a35" stroke-width="7" stroke-linecap="round"/><ellipse cx="32" cy="40" rx="18" ry="14" fill="#6cc04a"/><circle cx="22" cy="24" r="8" fill="#6cc04a"/><circle cx="42" cy="24" r="8" fill="#6cc04a"/><circle cx="22" cy="23" r="4.5" fill="#fff"/><circle cx="42" cy="23" r="4.5" fill="#fff"/><circle cx="23" cy="23" r="2.2" fill="#1c2b14"/><circle cx="41" cy="23" r="2.2" fill="#1c2b14"/><path d="M22 40q10 8 20 0" fill="none" stroke="#2c5a1a" stroke-width="2.5" stroke-linecap="round"/><circle cx="19" cy="38" r="2.5" fill="#f29ac0"/><circle cx="45" cy="38" r="2.5" fill="#f29ac0"/>',
+		bubble: '<path d="M10 58V32L32 16l22 16v26z" fill="#d8453b"/><path d="M6 34L32 14l26 20" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 58V42h16v16z" fill="#fff6e6"/><path d="M24 42l16 16M40 42L24 58" stroke="#d8453b" stroke-width="2"/><circle cx="14" cy="14" r="8" fill="#bfe8f7" stroke="#58b7dc" stroke-width="1.5"/><circle cx="50" cy="12" r="6" fill="#dff4fb" stroke="#58b7dc" stroke-width="1.5"/><circle cx="33" cy="6" r="4" fill="#bfe8f7" stroke="#58b7dc" stroke-width="1.5"/><path d="M10 12q2-3 5-3M47 10q1-2 3-2" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+		mirror: '<path d="M14 60V22a18 18 0 0 1 36 0v38z" fill="#c2547f"/><path d="M20 56V23a12 12 0 0 1 24 0v33z" fill="#cdeefb"/><path d="M24 50V24a8 8 0 0 1 16 0v26z" fill="#a9dcf0"/><path d="M28 44V26a4 4 0 0 1 8 0v18z" fill="#7cc4e0"/><path d="M23 22l8-8M23 30l14-14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="M8 60h48" stroke="#7c2e4e" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="5" r="3" fill="#f4c430"/>',
+		snail: '<path d="M4 58h56" stroke="#5fa84c" stroke-width="4" stroke-linecap="round"/><path d="M8 54q-2-6 6-6h34q0-14 4-18 7-4 7 5 0 19-11 19z" fill="#f3c38b"/><circle cx="27" cy="36" r="17" fill="#c56fa0"/><path d="M27 36q0-5 5-4 6 2 4 8-4 8-13 4-7-6-3-14 6-9 17-4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M53 31l-3-10M57 31l3-9" stroke="#f3c38b" stroke-width="2.5" stroke-linecap="round"/><circle cx="50" cy="20" r="2.5" fill="#33231a"/><circle cx="60" cy="21" r="2.5" fill="#33231a"/><path d="M50 40q4 3 7 0" stroke="#7a4a20" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M6 20h12M4 28h7" stroke="#b8b8c8" stroke-width="2.5" stroke-linecap="round"/>',
+		treehouse: '<path d="M27 62V34h10v28z" fill="#8a5a2b"/><circle cx="18" cy="26" r="15" fill="#4f9d45"/><circle cx="46" cy="26" r="15" fill="#4f9d45"/><circle cx="32" cy="15" r="14" fill="#65b558"/><path d="M18 26h28v18H18z" fill="#d99a55"/><path d="M14 28l18-14 18 14z" fill="#b8432f"/><path d="M28 44V33h8v11z" fill="#5b3a1d"/><path d="M42 44v18M50 44v18M42 49h8M42 55h8" stroke="#7d4a22" stroke-width="2.5" stroke-linecap="round"/>',
+		trampoline: '<path d="M12 46L8 60M52 46l4 14M24 50v10M40 50v10" stroke="#5a6470" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="32" cy="45" rx="27" ry="8" fill="#f08a3c"/><ellipse cx="32" cy="44" rx="20" ry="5" fill="#2c3440"/><circle cx="32" cy="12" r="6" fill="#ffd9b3"/><path d="M32 18v10M32 21L20 13M32 21l12-8M32 28l-9 5M32 28l9 5" stroke="#1f63b8" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M26 9q6-7 12 0" fill="#7d4a22"/><path d="M12 32v-9M9 26l3-3 3 3M52 32v-9M49 26l3-3 3 3" stroke="#7cc36a" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+		canoe: '<path d="M4 58V28Q8 4 32 4t28 24v30z" fill="#6d7486"/><path d="M12 58V32q4-18 20-18t20 18v26z" fill="#2f3547"/><path d="M12 48q5-4 10 0t10 0 10 0 10 0v10H12z" fill="#58b7dc"/><path d="M14 40h36q-4 11-10 11H24q-6 0-10-11z" fill="#d8743a"/><path d="M24 40v-7M24 26a4 4 0 1 0 .1 0" fill="#ffd9b3" stroke="#f4c430" stroke-width="3"/><path d="M42 24L30 50" stroke="#e0b070" stroke-width="3" stroke-linecap="round"/><path d="M20 14l3 7 3-8M38 13l3 8 3-6" fill="#6d7486"/>',
+		echo: '<path d="M4 58V34Q8 10 32 10t28 24v24z" fill="#5b8f63"/><path d="M14 58V38q3-17 18-17t18 17v20z" fill="#26364a"/><path d="M4 58h56" stroke="#8a6b44" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="46" r="5" fill="#f4c430"/><path d="M24 40q-4 6 0 12M40 40q4 6 0 12M19 36q-6 10 0 20M45 36q6 10 0 20" stroke="#bfe8f7" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M12 22q4-6 9-8M48 16q3 2 5 5" stroke="#9fd0a0" stroke-width="3" stroke-linecap="round" fill="none"/>',
+		swings: '<path d="M32 8v52" stroke="#7a5fb8" stroke-width="5" stroke-linecap="round"/><path d="M6 20Q32-6 58 20z" fill="#a98be0"/><path d="M20 20Q24 6 32 6t12 14z" fill="#f3ecff"/><path d="M12 20L6 42M52 20l6 22M22 20l-3 20M42 20l3 20" stroke="#8d8aa0" stroke-width="2"/><path d="M1 42h10v5H1zM53 42h10v5H53zM14 40h10v5H14zM40 40h10v5H40z" fill="#f4c430"/><path d="M18 60q0-7 7-7 3-5 8-3 6-3 8 3 6 0 6 7z" fill="#e6f1f8"/>',
+		rocket: '<path d="M32 2q15 14 12 36H20Q17 16 32 2z" fill="#f1f3f8"/><path d="M32 2q8 7 11 16H21q3-9 11-16z" fill="#7a4fc0"/><circle cx="32" cy="26" r="6" fill="#58b7dc" stroke="#23104d" stroke-width="2"/><path d="M20 30L9 44l11-3zM44 30l11 14-11-3z" fill="#7a4fc0"/><path d="M24 40h16l-3 6H27z" fill="#5a6470"/><path d="M27 47h10q0 9-5 15-5-6-5-15z" fill="#f08a3c"/><path d="M30 47h4q0 5-2 9-2-4-2-9z" fill="#ffe45e"/><path d="M8 12l1.5 3.500L13 17l-3.5 1.500L8 22l-1.5-3.500L3 17l3.5-1.500zM55 8l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="#f4c430"/>',
+		comet: '<path d="M4 56Q16 18 34 34T60 12" fill="none" stroke="#5a6470" stroke-width="4"/><path d="M4 60V56M14 60V40M24 60V32M34 60V36M44 60V38M54 60V24" stroke="#8d94a3" stroke-width="2.5"/><path d="M22 20l18-2 5 11-20 4z" fill="#e2574c"/><path d="M38 16l5 14" stroke="#fff" stroke-width="2.5"/><circle cx="28" cy="15" r="4.5" fill="#ffd9b3"/><circle cx="37" cy="13" r="4.5" fill="#ffd9b3"/><path d="M26 12l-5-6M35 9l-4-6" stroke="#7d4a22" stroke-width="2.5" stroke-linecap="round"/><path d="M19 22L4 18l14 9L6 30l17 3z" fill="#f4c430"/>',
+		volcano: '<path d="M2 60l18-36h24l18 36z" fill="#8a5a4a"/><path d="M20 24h24l4 9-6 3-4 8-5-7-5 9-5-10-7-3z" fill="#e2574c"/><path d="M26 24q-3-10 4-16 0 6 5 8 6-4 4-10 8 9 1 18z" fill="#f08a3c"/><path d="M30 24q0-6 4-7 4 3 2 7z" fill="#ffe45e"/><circle cx="16" cy="12" r="3" fill="#e2574c"/><circle cx="49" cy="10" r="3.5" fill="#e2574c"/><path d="M24 60V49h16v11z" fill="#2c1d18"/><path d="M27 57h10l-2-5h-6z" fill="#58b7dc"/>',
+		lantern: '<path d="M4 10Q32 24 60 10" fill="none" stroke="#6d5a8a" stroke-width="2.5"/><path d="M14 14v6M32 17v8M50 14v6" stroke="#6d5a8a" stroke-width="2"/><rect x="6" y="20" width="16" height="20" rx="7" fill="#e2574c"/><rect x="24" y="25" width="16" height="22" rx="7" fill="#f4c430"/><rect x="42" y="20" width="16" height="20" rx="7" fill="#58b7dc"/><path d="M14 22v16M32 27v18M50 22v16" stroke="#fff" stroke-width="2.5" opacity=".7"/><path d="M14 40v8M32 47v8M50 40v8" stroke="#d99a55" stroke-width="3" stroke-linecap="round"/><path d="M6 60h52" stroke="#6d5a8a" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"/>',
+		robots: '<path d="M10 24h22v18H10z" fill="#8fb3c9"/><path d="M14 8h14v13H14z" fill="#b9d3e2"/><circle cx="18" cy="14" r="2.2" fill="#223"/><circle cx="25" cy="14" r="2.2" fill="#223"/><path d="M21 8V3" stroke="#5a6470" stroke-width="2.5"/><circle cx="21" cy="3" r="2.5" fill="#e2574c"/><path d="M14 42v12M27 42v12" stroke="#5a6470" stroke-width="4"/><path d="M32 30l8 6M10 30l-6 9" stroke="#5a6470" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="48" cy="40" rx="13" ry="4" fill="#fff6e6"/><path d="M35 40v13q13 8 26 0V40q-13 8-26 0z" fill="#d8453b"/><path d="M42 44v13M54 44v13" stroke="#f4c430" stroke-width="2.5"/><path d="M50 26V12l9-2v14" fill="none" stroke="#7a4fc0" stroke-width="3"/><circle cx="47" cy="26" r="3.5" fill="#7a4fc0"/><circle cx="56" cy="24" r="3.5" fill="#7a4fc0"/>',
+		tram: '<path d="M2 54h60" stroke="#6d7486" stroke-width="4"/><path d="M8 22h48q4 0 4 5v19H4V27q0-5 4-5z" fill="currentColor"/><path d="M4 16q28-10 56 0l-3 6H7z" fill="#fff6e6"/><path d="M10 27h12v11H10zM26 27h12v11H26zM42 27h12v11H42z" fill="#d5f0fb"/><path d="M4 42h56v4H4z" fill="#fff" opacity=".55"/><circle cx="17" cy="50" r="6" fill="#2c3440"/><circle cx="47" cy="50" r="6" fill="#2c3440"/><circle cx="17" cy="50" r="2" fill="#c8ccd6"/><circle cx="47" cy="50" r="2" fill="#c8ccd6"/>',
+		well: '<path d="M14 24v24M50 24v24" stroke="#8a5a2b" stroke-width="4.5"/><path d="M4 26L32 4l28 22z" fill="#c8553d"/><path d="M32 22v10" stroke="#8d8aa0" stroke-width="2"/><path d="M27 32h10l-2 8h-6z" fill="#b5703c"/><ellipse cx="32" cy="44" rx="22" ry="6" fill="#58b7dc"/><path d="M10 44v14q22 8 44 0V44q-22 10-44 0z" fill="#a4abb8"/><path d="M10 52q22 9 44 0M24 50v11M40 50v11" stroke="#7b8291" stroke-width="2" fill="none"/><circle cx="26" cy="43" r="3" fill="#f4c430"/><circle cx="38" cy="44" r="3" fill="#f4c430"/>',
+		meadow: '<circle cx="46" cy="18" r="10" fill="#f4c430"/><path d="M0 46q16-14 32-6t32-4v26H0z" fill="#7cc36a"/><path d="M12 44L46 34" stroke="#d99a55" stroke-width="0"/><path d="M8 16v32M56 24v24" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><path d="M8 26q24 30 48 6-6 24-28 20Q14 48 8 26z" fill="#e2574c"/><path d="M14 34q20 18 38 2" stroke="#fff" stroke-width="3" fill="none"/><path d="M22 10h7l-7 8h7M34 4h5l-5 6h5" stroke="#5b6fb0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+		puddle: '<ellipse cx="32" cy="50" rx="29" ry="11" fill="#8a6b44"/><ellipse cx="32" cy="49" rx="22" ry="7" fill="#a9875a"/><path d="M22 14h13v18q12 2 12 10 0 5-6 5H22z" fill="#f4c430"/><path d="M22 14h13v5H22z" fill="#d9a400"/><path d="M22 43h25q0 5-6 5H22z" fill="#8a5a00"/><path d="M8 38l-4-7M54 34l5-7M14 32l-2-9" stroke="#8a6b44" stroke-width="4" stroke-linecap="round"/>',
+		surprise: '<path d="M8 28h48v32H8z" fill="#ef7fb0"/><path d="M4 20h56v11H4z" fill="#f29ac0"/><path d="M27 20h10v40H27z" fill="#fff"/><path d="M32 20Q12 18 16 8q8-6 16 12zM32 20q20-2 16-12-8-6-16 12z" fill="#7a4fc0"/><path d="M50 38l1.5 4L56 43.5 51.5 45 50 49l-1.5-4L44 43.500l4.5-1.500zM16 42l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffe45e"/>',
+	},
+
+	trams: { tram_acorn: "#a8642a" , tram_berry: "#b03a72" , tram_clover: "#3f8a3d" , tram_daisy: "#c98a00" },
+
+	faces: {
+		snail: '<path d="M10 48q0-8 9-8h15l6-14q9-2 9 8l-3 18H16q-6 0-6-4z" fill="#ffe0b8"/><circle cx="25" cy="33" r="14" fill="#c9a8f2"/><path d="M25 33q0-4 4-3 5 2 3 7-4 6-11 2-5-6-1-12 6-6 14-1" fill="none" stroke="#5a349c" stroke-width="3" stroke-linecap="round"/><path d="M42 26l-3-9M48 27l4-8" stroke="#ffe0b8" stroke-width="3" stroke-linecap="round"/><circle cx="39" cy="16" r="3" fill="#2b1a10"/><circle cx="52" cy="18" r="3" fill="#2b1a10"/><path d="M40 36q4 4 7 0" stroke="#7a4a20" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+		toad: '<ellipse cx="32" cy="38" rx="19" ry="15" fill="#b7de8a"/><circle cx="20" cy="22" r="8" fill="#b7de8a"/><circle cx="44" cy="22" r="8" fill="#b7de8a"/><circle cx="20" cy="22" r="4.5" fill="#fff"/><circle cx="44" cy="22" r="4.5" fill="#fff"/><circle cx="21" cy="22" r="2.4" fill="#1c2b14"/><circle cx="43" cy="22" r="2.4" fill="#1c2b14"/><path d="M20 40q12 9 24 0" stroke="#2c5a1a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="26" cy="31" r="2" fill="#7fb04e"/><circle cx="36" cy="29" r="2.5" fill="#7fb04e"/>',
+		robin: '<ellipse cx="32" cy="34" rx="18" ry="19" fill="#8b5e3c"/><ellipse cx="32" cy="40" rx="12" ry="13" fill="#ffb08a"/><circle cx="25" cy="25" r="4.5" fill="#fff"/><circle cx="39" cy="25" r="4.5" fill="#fff"/><circle cx="26" cy="25" r="2.4" fill="#1d120a"/><circle cx="38" cy="25" r="2.4" fill="#1d120a"/><path d="M27 31h10l-5 8z" fill="#ffd23f"/><path d="M14 34q-8 6-4 13 7-2 8-7M50 34q8 6 4 13-7-2-8-7" fill="#6d4628"/><path d="M28 15q4-8 8 0" fill="#6d4628"/>',
+		beetle: '<path d="M24 14l-6-9M40 14l6-9" stroke="#0a2340" stroke-width="3" stroke-linecap="round"/><path d="M12 30l-7-4M12 40H4M14 48l-6 6M52 30l7-4M52 40h8M50 48l6 6" stroke="#0a2340" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="38" rx="19" ry="19" fill="#9fd0ff"/><path d="M32 24v33" stroke="#0a2340" stroke-width="2.5"/><path d="M17 24q15-18 30 0-15 8-30 0z" fill="#0a2340"/><circle cx="26" cy="19" r="3.5" fill="#fff"/><circle cx="38" cy="19" r="3.5" fill="#fff"/><circle cx="26" cy="19" r="1.7" fill="#0a2340"/><circle cx="38" cy="19" r="1.7" fill="#0a2340"/><circle cx="23" cy="36" r="3" fill="#1f63b8"/><circle cx="41" cy="36" r="3" fill="#1f63b8"/><circle cx="25" cy="47" r="3" fill="#1f63b8"/><circle cx="39" cy="47" r="3" fill="#1f63b8"/>',
+		hedgehog: '<path d="M6 46L10 34 7 26l9-2 1-9 9 3 6-8 6 8 9-3 1 9 9 2-3 8 4 12z" fill="#4e2c0a"/><path d="M14 46q0-20 18-20t18 20q-4 10-18 10T14 46z" fill="#ffdcae"/><circle cx="25" cy="39" r="3" fill="#24140a"/><circle cx="39" cy="39" r="3" fill="#24140a"/><ellipse cx="32" cy="45" rx="4" ry="3" fill="#24140a"/><path d="M27 50q5 4 10 0" stroke="#7a4a20" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="45" r="2.5" fill="#f7a58c"/><circle cx="44" cy="45" r="2.5" fill="#f7a58c"/>',
+		newt: '<path d="M18 26L8 16M16 32L4 30M18 38L8 44M46 26l10-10M48 32l12-2M46 38l10 6" stroke="#ff9ec4" stroke-width="5" stroke-linecap="round"/><ellipse cx="32" cy="33" rx="20" ry="17" fill="#ffd3e2"/><circle cx="23" cy="31" r="3.5" fill="#2a1220"/><circle cx="41" cy="31" r="3.5" fill="#2a1220"/><circle cx="24" cy="30" r="1.1" fill="#fff"/><circle cx="42" cy="30" r="1.1" fill="#fff"/><path d="M25 38q7 6 14 0" stroke="#a14a6e" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="18" cy="37" r="2.5" fill="#ff9ec4"/><circle cx="46" cy="37" r="2.5" fill="#ff9ec4"/><path d="M24 50q8 6 16 0l-3 8H27z" fill="#ffd3e2"/>',
+	},
+
+	// What grows on the lawn in the middle of the board.
+	garden: {
+		tree: '<ellipse cx="32" cy="58" rx="20" ry="4" fill="#000" opacity=".15"/><path d="M28 58V36h8v22z" fill="#8a5a2b"/><circle cx="32" cy="22" r="18" fill="#3f8f4a"/><circle cx="20" cy="30" r="11" fill="#4fa257"/><circle cx="44" cy="30" r="11" fill="#357c40"/><circle cx="26" cy="16" r="3" fill="#e2574c"/><circle cx="39" cy="22" r="3" fill="#e2574c"/><circle cx="21" cy="31" r="3" fill="#e2574c"/>',
+		bush: '<ellipse cx="32" cy="56" rx="26" ry="4" fill="#000" opacity=".15"/><circle cx="18" cy="44" r="12" fill="#4fa257"/><circle cx="46" cy="44" r="12" fill="#357c40"/><circle cx="32" cy="36" r="15" fill="#3f8f4a"/><circle cx="24" cy="38" r="3" fill="#fff"/><circle cx="40" cy="34" r="3" fill="#fff"/><circle cx="33" cy="46" r="3" fill="#fff"/>',
+		flowers: '<path d="M16 60V40M32 60V30M48 60V42" stroke="#357c40" stroke-width="3" stroke-linecap="round"/><g fill="#f29ac0"><circle cx="16" cy="32" r="5"/><circle cx="10" cy="37" r="5"/><circle cx="22" cy="37" r="5"/><circle cx="13" cy="43" r="5"/><circle cx="19" cy="43" r="5"/></g><g fill="#fff"><circle cx="32" cy="18" r="6"/><circle cx="25" cy="24" r="6"/><circle cx="39" cy="24" r="6"/><circle cx="28" cy="31" r="6"/><circle cx="36" cy="31" r="6"/></g><g fill="#a98be0"><circle cx="48" cy="34" r="5"/><circle cx="42" cy="39" r="5"/><circle cx="54" cy="39" r="5"/><circle cx="45" cy="45" r="5"/><circle cx="51" cy="45" r="5"/></g><g fill="#f4c430"><circle cx="16" cy="38" r="3.5"/><circle cx="32" cy="25" r="4"/><circle cx="48" cy="40" r="3.5"/></g>',
+		pond: '<ellipse cx="32" cy="42" rx="30" ry="16" fill="#e9d6a6"/><ellipse cx="32" cy="42" rx="26" ry="12.5" fill="#58b7dc"/><path d="M14 46q5-3 9 0M42 36q5-3 9 0" stroke="#d5f0fb" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M24 40q-4-1-5-5 9 4 14 0-1-8 5-9 6 0 6 6 0 13-11 13-7 0-9-5z" fill="#fff6e6"/><path d="M43 31l6 1-5 3z" fill="#f08a3c"/><circle cx="40" cy="30" r="1.4" fill="#223"/>',
+	},
+
+	coin: '<circle cx="32" cy="32" r="28" fill="#d99a00"/><circle cx="32" cy="32" r="22" fill="#ffd34d"/><path d="M32 19c5 7 9 10 9 16a9 9 0 0 1-18 0c0-6 4-9 9-16z" fill="#c78a00"/>',
+
+	// Where the die's dots go, on the 64 square.
+	dots: {
+		1: [ [ 32 , 32 ] ],
+		2: [ [ 19 , 19 ] , [ 45 , 45 ] ],
+		3: [ [ 18 , 18 ] , [ 32 , 32 ] , [ 46 , 46 ] ],
+		4: [ [ 19 , 19 ] , [ 45 , 19 ] , [ 19 , 45 ] , [ 45 , 45 ] ],
+		5: [ [ 18 , 18 ] , [ 46 , 18 ] , [ 32 , 32 ] , [ 18 , 46 ] , [ 46 , 46 ] ],
+		6: [ [ 19 , 16 ] , [ 45 , 16 ] , [ 19 , 32 ] , [ 45 , 32 ] , [ 19 , 48 ] , [ 45 , 48 ] ],
+	},
+
+	node( tag , attrs , children ) {
+		const made = document.createElementNS( this.ns , tag );
+		Object.entries( attrs || {} ).forEach( ( [ key , value ] ) => { if ( value != null ) made.setAttribute( key , String( value ) ); } );
+		( children || [] ).forEach( ( child ) => made.appendChild( child ) );
+		return made;
+	},
+
+	// One <symbol> for each picture, in a hidden <svg>, which every use points at.
+	init() {
+		const parts = [];
+		const add = ( id , body ) => parts.push( '<symbol id="art-' + id + '" viewBox="0 0 64 64">' + body + "</symbol>" );
+		Object.entries( this.spaces ).forEach( ( [ id , body ] ) => add( "space-" + id , body ) );
+		Object.entries( this.symbols ).forEach( ( [ id , body ] ) => add( "symbol-" + id , '<g fill="currentColor">' + body + "</g>" ) );
+		Object.entries( this.faces ).forEach( ( [ id , body ] ) => add( "face-" + id , body ) );
+		Object.entries( this.garden ).forEach( ( [ id , body ] ) => add( "garden-" + id , body ) );
+		add( "coin" , this.coin );
+		const parsed = new DOMParser().parseFromString( '<svg xmlns="' + this.ns + '">' + parts.join( "" ) + "</svg>" , "image/svg+xml" );
+		const sheet = document.importNode( parsed.documentElement , true );
+		sheet.setAttribute( "class" , "art-sheet" );
+		sheet.setAttribute( "aria-hidden" , "true" );
+		document.body.appendChild( sheet );
+	},
+
+	// A tram is one picture in four colors.
+	pictureOf( id ) { return id in this.trams ? "space-tram" : "space-" + id; },
+
+	use( name , x , y , size , attrs ) {
+		return this.node( "use" , Object.assign( { href: "#art-" + name , x: x , y: y , width: size , height: size } , attrs ) );
+	},
+
+	picture( name , classes , attrs ) {
+		return this.node( "svg" , Object.assign( { viewBox: "0 0 64 64" , class: classes || "art" , "aria-hidden": "true" , focusable: "false" } , attrs ) , [ this.use( name , 0 , 0 , 64 ) ] );
+	},
+
+	space( id , classes ) { return this.picture( this.pictureOf( id ) , classes , this.trams[ id ] ? { color: this.trams[ id ] } : {} ); },
+
+	// The parts of a character on its color, for inside another <svg>.
+	badge( character , x , y , size ) {
+		const look = this.characters[ character ] || this.characters.snail;
+		const half = size / 2;
+		return [
+			this.node( "circle" , { cx: x + half , cy: y + half , r: half , fill: "#ffffff" } ),
+			this.node( "circle" , { cx: x + half , cy: y + half , r: half * 0.9 , fill: look.color } ),
+			this.use( "face-" + character , x + size * 0.14 , y + size * 0.14 , size * 0.72 ),
+		];
+	},
+
+	face( character , classes ) {
+		return this.node( "svg" , { viewBox: "0 0 64 64" , class: classes || "art-face" , "aria-hidden": "true" , focusable: "false" } , this.badge( character , 0 , 0 , 64 ) );
+	},
+
+	symbol( group , classes ) {
+		return this.picture( "symbol-" + this.groups[ group ].symbol , classes || "art" );
+	},
+
+	money( amount , classes ) {
+		return Dom.el( "span" , { class: "money " + ( classes || "" ) , children: [ this.picture( "coin" , "money-coin" ) , Dom.el( "span" , { text: amount } ) ] } );
+	},
+
+	die( value ) {
+		const face = this.node( "svg" , { viewBox: "0 0 64 64" , class: "die-face" , "aria-hidden": "true" , focusable: "false" } );
+		this.dots[ value ].forEach( ( [ x , y ] ) => face.appendChild( this.node( "circle" , { cx: x , cy: y , r: 6 , fill: "currentColor" } ) ) );
+		return face;
+	},
+};

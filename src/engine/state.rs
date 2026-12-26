@@ -1,0 +1,216 @@
+//! A whole game, as it is stored.
+
+use macros::schema;
+use serde::{ Deserialize , Serialize };
+use serde_json::Value;
+
+use super::board::{ CARDS , SPACES , START_MONEY , signs_for };
+use super::dice::{ Dice , shuffle };
+
+/// How many log entries the state itself carries.
+const LOG_KEEP: usize = 80;
+
+/// What the game waits for.
+#[schema]
+pub enum Phase {
+	/// The player on turn rolls.
+	Roll,
+	/// The player on turn picks where a free stall goes.
+	Choose,
+	Finished,
+}
+
+/// The closing times a table may have, in rounds; 0 never closes.
+pub const CLOSING_ROUNDS: [ u32; 4 ] = [ 0 , 25 , 50 , 100 ];
+pub const DEFAULT_CLOSING: u32 = 100;
+
+/// A player at the start of a game.
+#[derive( Debug , Clone )]
+pub struct SeatInfo {
+	pub user_id: u64,
+	pub name: String,
+	pub character: String,
+	pub bot: bool,
+	pub level: String,
+}
+
+#[derive( Debug , Clone , Serialize , Deserialize )]
+pub struct Player {
+	pub user_id: u64,
+	pub name: String,
+	pub character: String,
+	pub bot: bool,
+	/// A person's seat the computer plays until they turn it off.
+	pub auto: bool,
+	pub level: String,
+	pub at: usize,
+	pub cash: u32,
+	/// Signs not yet on the board.
+	pub signs: u32,
+}
+
+/// One line of what happened. The lines of the newest version, in order, are
+/// also what the page animates.
+#[schema]
+pub struct LogEntry {
+	pub n: u64,
+	/// The seat that did it, or null for the table.
+	pub seat: Option<usize>,
+	/// started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle,
+	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot,
+	/// seat_person, auto_on or auto_off.
+	pub kind: String,
+	/// The details, by kind: amounts, spaces (0 to 29) and seats.
+	pub args: Value,
+	/// The version of the game this line's move made.
+	pub v: u64,
+}
+
+#[derive( Debug , Clone , Serialize , Deserialize )]
+pub struct State {
+	pub players: Vec<Player>,
+	/// Who owns each space, by seat.
+	pub owners: Vec<Option<usize>>,
+	/// Money in the wishing well.
+	pub well: u32,
+	/// What the bank has given out, less what it took in: the money in play.
+	pub issued: i64,
+	/// Cards by their place in `CARDS`, drawn from the end.
+	pub deck: Vec<usize>,
+	pub used: Vec<usize>,
+	pub phase: Phase,
+	pub turn: usize,
+	/// The seat that went first, and how many rounds have begun.
+	pub first: usize,
+	pub round: u32,
+	/// The park closes after this many rounds and the richest player wins: a
+	/// game between equals could go on for ever. 0 never closes.
+	pub closing: u32,
+	/// Where the free stall may go, in `Phase::Choose`.
+	pub choices: Vec<usize>,
+	/// More than one when they tie.
+	pub winners: Vec<usize>,
+	/// Feeds the computer players' chance decisions. It never leaves the server.
+	pub seed: u64,
+	pub version: u64,
+	pub log_seq: u64,
+	pub log: Vec<LogEntry>,
+}
+
+impl State {
+	/// A new game. Who goes first is drawn by lot.
+	pub fn new( dice: &mut dyn Dice , seats: &[ SeatInfo ] , closing: u32 ) -> State {
+		let signs = signs_for( seats.len() );
+		let mut deck: Vec<usize> = ( 0..CARDS.len() ).collect();
+		shuffle( dice , &mut deck );
+		let first = dice.below( seats.len() );
+		let players: Vec<Player> = seats
+			.iter()
+			.map( |seat| Player {
+				user_id: seat.user_id,
+				name: seat.name.clone(),
+				character: seat.character.clone(),
+				bot: seat.bot,
+				auto: false,
+				level: seat.level.clone(),
+				at: 0,
+				cash: START_MONEY,
+				signs,
+			} )
+			.collect();
+		let mut state = State {
+			issued: i64::from( START_MONEY ) * players.len() as i64,
+			turn: first,
+			first,
+			round: 1,
+			closing,
+			players,
+			owners: vec![ None; SPACES.len() ],
+			well: 0,
+			deck,
+			used: Vec::new(),
+			phase: Phase::Roll,
+			choices: Vec::new(),
+			winners: Vec::new(),
+			seed: dice.next_u64(),
+			version: 0,
+			log_seq: 0,
+			log: Vec::new(),
+		};
+		state.note( Some( state.turn ) , "started" , Value::Null );
+		state.version = 1;
+		state
+	}
+
+	pub fn seat_of( &self , user_id: u64 ) -> Option<usize> {
+		self.players.iter().position( |player| player.user_id == user_id )
+	}
+
+	/// Whether the computer plays this seat now.
+	pub fn is_computer( &self , seat: usize ) -> bool {
+		self.players[ seat ].bot || self.players[ seat ].auto
+	}
+
+	/// Adds a line for the version being made.
+	pub fn note( &mut self , seat: Option<usize> , kind: &str , args: Value ) {
+		self.log_seq += 1;
+		self.log.push( LogEntry {
+			n: self.log_seq,
+			seat,
+			kind: kind.to_string(),
+			args,
+			v: self.version + 1,
+		} );
+		if self.log.len() > LOG_KEEP {
+			self.log.drain( ..self.log.len() - LOG_KEEP );
+		}
+	}
+
+	/// Stops the game with no winner.
+	pub fn end( &mut self ) {
+		if self.phase == Phase::Finished {
+			return;
+		}
+		self.phase = Phase::Finished;
+		self.choices.clear();
+		self.note( None , "ended" , Value::Null );
+		self.version += 1;
+	}
+
+	/// Puts the board back as `earlier` had it. The version and the log go on
+	/// from here, so the history has it as one more step, and who plays each
+	/// seat stays as it is now.
+	pub fn rewind( &mut self , earlier: State , kind: &str , by: &str ) {
+		let now = std::mem::replace( self , earlier );
+		( self.version , self.log_seq , self.log ) = ( now.version , now.log_seq , now.log );
+		for ( player , is ) in self.players.iter_mut().zip( now.players ) {
+			player.user_id = is.user_id;
+			player.name = is.name;
+			player.character = is.character;
+			player.bot = is.bot;
+			player.auto = is.auto;
+			player.level = is.level;
+		}
+		self.note( None , kind , serde_json::json!( { "by": by } ) );
+		self.version += 1;
+	}
+
+	/// Hands a seat to a computer player, or back to a person.
+	pub fn set_seat_bot( &mut self , seat: usize , bot: bool , user_id: u64 , by: &str ) {
+		let player = &mut self.players[ seat ];
+		( player.bot , player.auto , player.user_id ) = ( bot , false , user_id );
+		let kind = if bot { "seat_bot" } else { "seat_person" };
+		self.note( Some( seat ) , kind , serde_json::json!( { "by": by } ) );
+		self.version += 1;
+	}
+
+	/// Has the computer play a person's seat for them, or stop.
+	pub fn set_auto( &mut self , seat: usize , on: bool ) {
+		if self.players[ seat ].auto == on {
+			return;
+		}
+		self.players[ seat ].auto = on;
+		self.note( Some( seat ) , if on { "auto_on" } else { "auto_off" } , Value::Null );
+		self.version += 1;
+	}
+}

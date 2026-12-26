@@ -1,0 +1,215 @@
+// The park: 30 spaces along a path around a lawn, as one SVG. It is ten by
+// seven spaces on a wide table and seven by ten on a tall one, and walks
+// clockwise from the gate in the top left corner either way.
+//
+// Board draws what it is told and knows no rules: Table (table.js) says who
+// owns what and who stands where, and animates.
+const Board = {
+	cell: 100,
+	spaces: null,
+	tall: null,
+	svg: null,
+	// The <g> of each space, owner sign and token.
+	tiles: [],
+	signs: [],
+	tokens: [],
+	// Called with a space's number when it is pressed.
+	onPress: null,
+
+	async init() {
+		if ( !this.spaces ) this.spaces = ( await Api.board() ).spaces;
+	},
+
+	name( at ) {
+		const id = this.spaces[ at ].id;
+		return I18n.get( "spaces." + id );
+	},
+
+	// The column and row of a space.
+	place( at , tall ) {
+		const across = tall ? 7 : 10;
+		const down = tall ? 10 : 7;
+		if ( at < across ) return [ at , 0 ];
+		if ( at < across + down - 1 ) return [ across - 1 , at - across + 1 ];
+		if ( at < 2 * across + down - 2 ) return [ 2 * across + down - 3 - at , down - 1 ];
+		return [ 0 , 30 - at ];
+	},
+
+	center( at ) {
+		const [ column , row ] = this.place( at , this.tall );
+		return [ ( column + 0.5 ) * this.cell , ( row + 0.5 ) * this.cell ];
+	},
+
+	draw( holder , tall ) {
+		if ( this.svg && this.tall === tall ) return;
+		this.tall = tall;
+		const size = tall ? [ 700 , 1000 ] : [ 1000 , 700 ];
+		const [ wide , high ] = size;
+		const n = Art.node.bind( Art );
+		const path = "M50 50H" + ( wide - 50 ) + "V" + ( high - 50 ) + "H50Z";
+		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , [
+			n( "path" , { d: path , class: "board-path-edge" } ),
+			n( "path" , { d: path , class: "board-path" } ),
+			n( "path" , { d: path , class: "board-path-line" } ),
+			...this.garden( wide , high ),
+		] );
+		this.tiles = this.spaces.map( ( space , at ) => this.tile( space , at ) );
+		this.tiles.forEach( ( tile ) => this.svg.appendChild( tile ) );
+		this.signs = this.spaces.map( () => null );
+		this.tokens = [];
+		this.layer = n( "g" , { class: "board-tokens" } );
+		this.svg.appendChild( this.layer );
+		holder.replaceChildren( this.svg );
+	},
+
+	// Trees and flowers in the four corners of the lawn, clear of the middle.
+	garden( wide , high ) {
+		const right = wide - 100;
+		const low = high - 100;
+		return [
+			[ "tree" , 112 , 108 , 92 ] , [ "flowers" , 198 , 122 , 46 ] , [ "bush" , 116 , 196 , 58 ],
+			[ "tree" , right - 104 , 108 , 92 ] , [ "bush" , right - 164 , 116 , 58 ],
+			[ "pond" , 108 , low - 108 , 118 ] , [ "flowers" , 116 , low - 152 , 46 ],
+			[ "tree" , right - 98 , low - 100 , 88 ] , [ "flowers" , right - 148 , low - 58 , 46 ] , [ "bush" , right - 68 , low - 160 , 56 ],
+		].map( ( [ name , x , y , size ] ) => Art.use( "garden-" + name , x , y , size ) );
+	},
+
+	tile( space , at ) {
+		const n = Art.node.bind( Art );
+		const [ column , row ] = this.place( at , this.tall );
+		const group = space.group == null ? null : Art.groups[ space.group ];
+		const parts = [ n( "rect" , { x: 5 , y: 5 , width: 90 , height: 90 , rx: 18 , class: "tile-ground tile-" + space.kind } ) ];
+		if ( group ) {
+			parts.push( n( "path" , { d: "M5 29V23A18 18 0 0 1 23 5H77A18 18 0 0 1 95 23V29Z" , fill: group.color } ) );
+			parts.push( Art.use( "symbol-" + group.symbol , 14 , 9 , 16 , { color: group.ink } ) );
+		}
+		if ( space.price > 0 ) {
+			parts.push( Art.use( "coin" , group ? 56 : 58 , group ? 8 : 10 , 18 ) );
+			parts.push( n( "text" , { x: 78 , y: group ? 24 : 26 , class: "tile-price" , fill: group ? group.ink : "#2c2a24" } ) );
+			parts[ parts.length - 1 ].textContent = String( space.price );
+		}
+		// With the names showing, the picture makes room for one or two lines.
+		const picture = Art.use( Art.pictureOf( space.id ) , 0 , 0 , 100 , { class: "tile-picture" + ( group || space.price ? "" : " is-roomy" ) } );
+		if ( Art.trams[ space.id ] ) picture.setAttribute( "color" , Art.trams[ space.id ] );
+		parts.push( picture );
+		const words = this.name( at ).split( " " );
+		const label = n( "text" , { x: 50 , y: words.length > 1 ? 77 : 85 , class: "tile-name" } );
+		words.forEach( ( word , index ) => {
+			const line = n( "tspan" , { x: 50 , dy: index === 0 ? 0 : 12.5 } );
+			line.textContent = word;
+			label.appendChild( line );
+		} );
+		parts.push( label );
+		parts.push( n( "rect" , { x: 5 , y: 5 , width: 90 , height: 90 , rx: 18 , class: "tile-ring" } ) );
+		const tile = n( "g" , { class: "tile" , transform: "translate(" + column * this.cell + " " + row * this.cell + ")" , role: "button" , tabindex: at === 0 ? 0 : -1 , "data-at": at } , parts );
+		tile.addEventListener( "click" , () => this.onPress && this.onPress( at ) );
+		tile.addEventListener( "keydown" , ( event ) => this.key( event , at ) );
+		return tile;
+	},
+
+	// Tab reaches the board once; the arrows walk along the path.
+	key( event , at ) {
+		if ( event.key === "Enter" || event.key === " " ) {
+			event.preventDefault();
+			event.stopPropagation();
+			if ( this.onPress ) this.onPress( at );
+			return;
+		}
+		const by = { ArrowRight: 1 , ArrowDown: 1 , ArrowLeft: -1 , ArrowUp: -1 }[ event.key ];
+		if ( !by ) return;
+		event.preventDefault();
+		this.focus( ( at + by + 30 ) % 30 );
+	},
+
+	focus( at ) {
+		this.tiles.forEach( ( tile , index ) => tile.setAttribute( "tabindex" , index === at ? 0 : -1 ) );
+		this.tiles[ at ].focus();
+	},
+
+	// Who owns each space: a sign with their character in the corner.
+	setOwners( owners , players ) {
+		owners.forEach( ( owner , at ) => {
+			const now = owner == null ? null : players[ owner ].character;
+			const space = this.spaces[ at ];
+			const label = [ this.name( at ) ];
+			if ( space.price > 0 ) label.push( Words.fill( "table.costs" , { price: space.price } ) );
+			if ( owner != null ) label.push( Words.fill( "table.owned_by" , { name: players[ owner ].name } ) );
+			this.tiles[ at ].setAttribute( "aria-label" , label.join( ", " ) );
+			const shown = this.signs[ at ];
+			if ( ( shown ? shown.getAttribute( "data-who" ) : null ) === now ) return;
+			if ( shown ) shown.remove();
+			this.signs[ at ] = null;
+			if ( !now ) return;
+			const sign = Art.node( "g" , { class: "tile-sign" , "data-who": now } , Art.badge( now , 62 , 30 , 34 ) );
+			this.tiles[ at ].appendChild( sign );
+			this.signs[ at ] = sign;
+		} );
+		// A pair with one owner charges double, and glows for it.
+		this.spaces.forEach( ( space , at ) => {
+			const pair = space.group == null ? [] : owners.filter( ( owner , other ) => this.spaces[ other ].group === space.group );
+			this.tiles[ at ].classList.toggle( "is-pair" , pair.length === 2 && pair[ 0 ] != null && pair[ 0 ] === pair[ 1 ] );
+		} );
+	},
+
+	// The money waiting in the well, on its space.
+	setWell( amount ) {
+		const at = this.spaces.findIndex( ( space ) => space.kind === "well" );
+		const tile = this.tiles[ at ];
+		if ( !this.well || this.well.parentNode !== tile ) {
+			this.well = Art.node( "g" , { class: "tile-well" } , [ Art.use( "coin" , 58 , 6 , 20 ) , Art.node( "text" , { x: 80 , y: 23 , class: "tile-price" , fill: "#2c2a24" } ) ] );
+			tile.appendChild( this.well );
+		}
+		this.well.lastChild.textContent = String( amount );
+	},
+
+	setChoices( choices ) {
+		this.tiles.forEach( ( tile , at ) => {
+			tile.classList.toggle( "is-choice" , choices.includes( at ) );
+			tile.classList.toggle( "is-dim" , choices.length > 0 && !choices.includes( at ) );
+		} );
+	},
+
+	// Everyone's place, spread out where several share a space.
+	setTokens( players , turn ) {
+		while ( this.tokens.length > players.length ) this.tokens.pop().remove();
+		players.forEach( ( player , seat ) => {
+			let token = this.tokens[ seat ];
+			if ( token && token.getAttribute( "data-who" ) !== player.character ) {
+				token.remove();
+				token = null;
+			}
+			if ( !token ) {
+				token = Art.node( "g" , { class: "token" , "data-who": player.character } , [
+					Art.node( "g" , { class: "token-body" } , [
+						Art.node( "ellipse" , { cx: 0 , cy: 25 , rx: 18 , ry: 5 , class: "token-shadow" } ),
+						...Art.badge( player.character , -25 , -25 , 50 ),
+						Art.node( "circle" , { cx: 0 , cy: 0 , r: 25 , class: "token-ring" } ),
+					] ),
+				] );
+				this.tokens[ seat ] = token;
+				this.layer.appendChild( token );
+			}
+			const here = players.map( ( other , index ) => index ).filter( ( index ) => players[ index ].at === player.at );
+			const spread = here.length === 1 ? [ 0 , 12 ] : [ [ -22 , 0 ] , [ 22 , 14 ] , [ -20 , 30 ] , [ 22 , -14 ] ][ here.indexOf( seat ) ];
+			const [ x , y ] = this.center( player.at );
+			token.style.transform = "translate(" + ( x + spread[ 0 ] ) + "px, " + ( y + spread[ 1 ] ) + "px)" + ( here.length > 1 ? " scale(0.8)" : "" );
+			token.classList.toggle( "is-turn" , seat === turn );
+		} );
+		if ( turn != null && this.tokens[ turn ] && this.layer.lastChild !== this.tokens[ turn ] ) this.layer.appendChild( this.tokens[ turn ] );
+	},
+
+	hop( seat ) {
+		const body = this.tokens[ seat ] && this.tokens[ seat ].firstChild;
+		if ( !body || !body.animate ) return;
+		body.animate( [ { transform: "translateY(0)" } , { transform: "translateY(-26px)" } , { transform: "translateY(0)" } ] , { duration: 190 , easing: "ease-in-out" } );
+	},
+
+	flash( at ) {
+		const tile = this.tiles[ at ];
+		tile.classList.remove( "is-hit" );
+		tile.getBoundingClientRect();
+		tile.classList.add( "is-hit" );
+	},
+
+	box( at ) { return this.tiles[ at ].getBoundingClientRect(); },
+};

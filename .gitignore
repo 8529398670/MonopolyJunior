@@ -17,8 +17,11 @@ data/
 !**/lambdas/*/data/
 .claude/
 # Compiled output.
-/target/
-dist/
+/target
+/pocket-park.exe
+/dist
+*.profraw
+*.prof
 
 # What a development run leaves behind.
 .run/

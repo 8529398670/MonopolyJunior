@@ -1,0 +1,546 @@
+use macros::{ route , schema };
+use serde_json::{ Value , json };
+
+use super::paging::Page;
+use crate::db::Tx;
+use crate::engine::board::{ self , Kind as SpaceKind };
+use crate::engine::{ Action , View , view_for };
+use crate::errors::{ Result , invalid_field };
+use crate::http::Ctx;
+use crate::logs::Kind;
+use crate::models::games::{ self , Game , NewGame , Options , Seat , Status , Step };
+use crate::tables;
+use crate::time::Time;
+
+/// A table, without its board.
+#[schema( name = "Game" )]
+pub struct GameRow {
+	pub id: String,
+	pub name: String,
+	/// The account that opened the table and may change it.
+	pub host_id: u64,
+	pub max_players: usize,
+	pub status: Status,
+	pub seats: Vec<Seat>,
+	/// The park closes after this many rounds and the richest player wins; 0 never closes.
+	pub closing: u32,
+	/// How long each move stays up before a computer player's next, in milliseconds.
+	pub pace_ms: u32,
+	/// Whether everyone seated may undo, not only the host.
+	pub undo_all: bool,
+	/// Whether you may undo and redo here.
+	pub may_undo: bool,
+	pub can_undo: bool,
+	pub can_redo: bool,
+	/// Whether the computer players wait after an undo, until someone moves or resumes.
+	pub held: bool,
+	/// The table made by "play again", once there is one.
+	pub next_id: Option<String>,
+	/// Goes up with every change to the table.
+	pub rev: u64,
+	pub created_at: Time,
+	pub updated_at: Time,
+}
+
+fn row( game: &Game , user_id: u64 ) -> GameRow {
+	GameRow {
+		id: game.id.clone(),
+		name: game.name.clone(),
+		host_id: game.host_id,
+		max_players: game.max_players,
+		status: game.status,
+		seats: game.seats.clone(),
+		closing: game.closing,
+		pace_ms: game.pace_ms,
+		undo_all: game.undo_all,
+		may_undo: game.may_undo( user_id ),
+		can_undo: game.undo.can_undo(),
+		can_redo: game.undo.can_redo(),
+		held: game.undo.held && game.bot_has_move(),
+		next_id: game.next_id.clone(),
+		rev: game.rev,
+		created_at: game.created_at,
+		updated_at: game.updated_at,
+	}
+}
+
+#[schema]
+pub struct GameOut {
+	pub ok: bool,
+	pub game: GameRow,
+	/// The board as you see it, or null in a lobby.
+	pub view: Option<View>,
+}
+
+fn reply( game: &Game , user_id: u64 ) -> GameOut {
+	let view = game.state.as_ref().map( |state| view_for( state , state.seat_of( user_id ) ) );
+	GameOut { ok: true , game: row( game , user_id ) , view }
+}
+
+/// Runs a change, tells the pages, and wakes the computer players.
+fn change( c: &Ctx , work: impl FnOnce( &Tx ) -> Result<Game> ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	let scope = c.scope()?;
+	let game = scope.store.write( work )?;
+	c.app.changes.publish( &scope.id , tables::TOPIC );
+	tables::kick( &c.app , &scope.id , &game );
+	Ok( reply( &game , user_id ) )
+}
+
+fn note( c: &Ctx , message: &str , id: &str , detail: Value ) {
+	c.audit( Kind::Ui , message , json!( { "game_id": id , "detail": detail } ) );
+}
+
+#[schema]
+pub struct GameIn {
+	/// The table's id, from list_games.
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+}
+
+#[schema]
+pub struct ListGamesIn {
+	#[field( flatten )]
+	pub page: Page,
+}
+
+#[schema]
+pub struct ListGamesOut {
+	pub games: Vec<GameRow>,
+	pub next: Option<u64>,
+	pub total: u64,
+}
+
+/// Every table, newest first: open ones to join, and games to watch or look back at.
+#[route( "GET /api/games" , summary = "List the tables" , tag = "Games" , mcp = "list_games" )]
+fn list_games( c: &Ctx , input: ListGamesIn ) -> Result<ListGamesOut> {
+	let user_id = c.user_id()?;
+	let cut = input.page.cut( c.store()?.read( games::list )? );
+	Ok( ListGamesOut {
+		games: cut.rows.iter().map( |game| row( game , user_id ) ).collect(),
+		next: cut.next,
+		total: cut.total,
+	} )
+}
+
+#[schema]
+pub struct CreateGameIn {
+	/// The table's name, 1 to 60 characters.
+	#[field( max_length = 60 , error = "name must be 1 to 60 characters" )]
+	pub name: String,
+	/// Seats at the table, 2 to 4.
+	#[field( minimum = 2 , maximum = 4 , default = 4 , error = "max_players must be 2, 3 or 4" )]
+	pub max_players: usize,
+	/// The park closes after this many rounds and the richest player wins: 25, 50, 100, or 0 for never.
+	#[field( default = 100 )]
+	pub closing: u32,
+	/// How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.
+	#[field( default = 2500 )]
+	pub pace_ms: u32,
+	/// Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first one when left out.
+	#[field( omit )]
+	pub character: Option<String>,
+}
+
+/// Open a table and take its first seat. You are its host.
+#[route( "POST /api/games" , summary = "Open a table" , tag = "Games" , mcp = "create_game" )]
+fn create_game( c: &Ctx , input: CreateGameIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	let out = change( c , |tx| {
+		games::create(
+			tx,
+			user_id,
+			NewGame {
+				name: &input.name,
+				max_players: input.max_players,
+				closing: input.closing,
+				pace_ms: input.pace_ms,
+				character: input.character.as_deref(),
+			},
+		)
+	} )?;
+	note( c , "opened a table" , &out.game.id , Value::Null );
+	Ok( out )
+}
+
+#[schema]
+pub struct GetGameIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The rev you have. When the table has not changed since, only changed (false) comes back.
+	#[field( query )]
+	pub rev: Option<u64>,
+}
+
+#[schema]
+pub struct GetGameOut {
+	/// Whether the table is newer than the rev you sent.
+	pub changed: bool,
+	pub game: Option<GameRow>,
+	/// The board as you see it, or null in a lobby.
+	pub view: Option<View>,
+}
+
+/// One table with its board. view.legal says what you may do now, and view.log what happened.
+#[route(
+	"GET /api/games/{id}",
+	summary = "See a table",
+	tag = "Games",
+	errors = [ 404 ],
+	mcp = "get_game",
+	mcp_note = "Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices.",
+)]
+fn get_game( c: &Ctx , input: GetGameIn ) -> Result<GetGameOut> {
+	let user_id = c.user_id()?;
+	let scope = c.scope()?;
+	let game = scope.store.read( |tx| games::get( tx , &input.id ) )?;
+	// A look wakes a table the server was restarted under.
+	tables::kick( &c.app , &scope.id , &game );
+	if input.rev == Some( game.rev ) {
+		return Ok( GetGameOut { changed: false , game: None , view: None } );
+	}
+	let out = reply( &game , user_id );
+	Ok( GetGameOut { changed: true , game: Some( out.game ) , view: out.view } )
+}
+
+#[schema]
+pub struct JoinGameIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first free one when left out.
+	#[field( omit )]
+	pub character: Option<String>,
+}
+
+/// Take a seat at a table that has not started.
+#[route( "POST /api/games/{id}/join" , summary = "Join a table" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "join_game" )]
+fn join_game( c: &Ctx , input: JoinGameIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	let out = change( c , |tx| games::join( tx , &input.id , user_id , input.character.as_deref() ) )?;
+	note( c , "joined a table" , &input.id , Value::Null );
+	Ok( out )
+}
+
+#[schema]
+pub struct LeaveGameOut {
+	pub ok: bool,
+	/// Whether you were the last person there, so the table is gone.
+	pub gone: bool,
+}
+
+/// Give up your seat at a table that has not started. The last person to leave closes it.
+#[route( "POST /api/games/{id}/leave" , summary = "Leave a table" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "leave_game" )]
+fn leave_game( c: &Ctx , input: GameIn ) -> Result<LeaveGameOut> {
+	let user_id = c.user_id()?;
+	let scope = c.scope()?;
+	let left = scope.store.write( |tx| games::leave( tx , &input.id , user_id ) )?;
+	c.app.changes.publish( &scope.id , tables::TOPIC );
+	note( c , "left a table" , &input.id , Value::Null );
+	Ok( LeaveGameOut { ok: true , gone: left.is_none() } )
+}
+
+#[schema]
+pub struct SetCharacterIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// snail, toad, robin, beetle, hedgehog or newt.
+	pub character: String,
+}
+
+/// Choose who you play as, before the game starts. No two players can be the same.
+#[route( "POST /api/games/{id}/character" , summary = "Choose your character" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "set_character" )]
+fn set_character( c: &Ctx , input: SetCharacterIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	change( c , |tx| games::set_character( tx , &input.id , user_id , &input.character ) )
+}
+
+/// Start the game with the players seated now. Only the host may.
+#[route( "POST /api/games/{id}/start" , summary = "Start the game" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "start_game" )]
+fn start_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	let out = change( c , |tx| games::start( tx , &input.id , &by ) )?;
+	note( c , "started a game" , &input.id , Value::Null );
+	Ok( out )
+}
+
+#[schema]
+pub struct MoveIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// roll the die, or place a free stall.
+	#[field( one_of = [ "roll" , "place" ] , error = "action must be roll or place" )]
+	pub action: String,
+	/// With place: the space the free stall goes on, one of view.legal.place.
+	#[field( omit )]
+	pub space: Option<usize>,
+	/// view.version as you last saw it. A move made against an older version is refused.
+	pub version: u64,
+}
+
+/// Make your move: roll the die, or say where a free stall goes.
+#[route( "POST /api/games/{id}/move" , summary = "Make a move" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "game_move" )]
+fn game_move( c: &Ctx , input: MoveIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	let action = match ( input.action.as_str() , input.space ) {
+		( "place" , Some( space ) ) => Action::Place( space ),
+		( "place" , None ) => return Err( invalid_field( "space" , "space must say where the free stall goes" ).into() ),
+		_ => Action::Roll,
+	};
+	change( c , |tx| games::play( tx , &input.id , user_id , input.version , action ) )
+}
+
+/// Stop a game with no winner. It stays, to be looked at. Only the host or an admin may.
+#[route( "POST /api/games/{id}/end" , summary = "End the game" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "end_game" , destructive )]
+fn end_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	let out = change( c , |tx| games::end( tx , &input.id , &by ) )?;
+	note( c , "ended a game" , &input.id , Value::Null );
+	Ok( out )
+}
+
+#[schema]
+pub struct RenameGameIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The new name, 1 to 60 characters.
+	#[field( max_length = 60 , error = "name must be 1 to 60 characters" )]
+	pub name: String,
+}
+
+/// Give a table a new name. Only the host or an admin may.
+#[route( "POST /api/games/{id}/rename" , summary = "Rename a table" , tag = "Games" , errors = [ 403 , 404 ] , mcp = "rename_game" )]
+fn rename_game( c: &Ctx , input: RenameGameIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	change( c , |tx| games::rename( tx , &input.id , &by , &input.name ) )
+}
+
+#[schema]
+pub struct DeleteGameOut {
+	pub ok: bool,
+}
+
+/// Delete a table with its history and chat. restore_game puts it back within ten minutes. Only the
+/// host or an admin may.
+#[route( "POST /api/games/{id}/delete" , summary = "Delete a table" , tag = "Games" , errors = [ 403 , 404 ] , mcp = "delete_game" , destructive )]
+fn delete_game( c: &Ctx , input: GameIn ) -> Result<DeleteGameOut> {
+	let by = c.actor()?.by();
+	let scope = c.scope()?;
+	scope.store.write( |tx| games::delete( tx , &input.id , &by ) )?;
+	c.app.changes.publish( &scope.id , tables::TOPIC );
+	note( c , "deleted a table" , &input.id , Value::Null );
+	Ok( DeleteGameOut { ok: true } )
+}
+
+/// Put back a table deleted in the last ten minutes.
+#[route( "POST /api/games/{id}/restore" , summary = "Restore a table" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "restore_game" )]
+fn restore_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	let out = change( c , |tx| games::restore( tx , &input.id , &by ) )?;
+	note( c , "restored a table" , &input.id , Value::Null );
+	Ok( out )
+}
+
+/// Open a new table like a finished one, with its computer players. Anyone from the old game who
+/// asks after that joins the same new table.
+#[route( "POST /api/games/{id}/again" , summary = "Play again" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "play_again" )]
+fn play_again( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	change( c , |tx| games::play_again( tx , &input.id , user_id ) )
+}
+
+#[schema]
+pub struct AddBotIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// How well it plays. The levels differ only in where a free stall goes, so the edge is small.
+	#[field( one_of = [ "easy" , "normal" , "hard" ] , default = "normal" , error = "level must be easy, normal or hard" )]
+	pub level: String,
+}
+
+/// Seat a computer player before the game starts. Only the host may.
+#[route( "POST /api/games/{id}/bots/add" , summary = "Add a computer player" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "add_bot" )]
+fn add_bot( c: &Ctx , input: AddBotIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	change( c , |tx| games::add_bot( tx , &input.id , &by , &input.level ) )
+}
+
+#[schema]
+pub struct RemoveBotIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The computer player's user_id, from the table's seats.
+	pub user_id: u64,
+}
+
+/// Take a computer player's seat away before the game starts. Only the host may.
+#[route( "POST /api/games/{id}/bots/remove" , summary = "Remove a computer player" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "remove_bot" )]
+fn remove_bot( c: &Ctx , input: RemoveBotIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	change( c , |tx| games::remove_bot( tx , &input.id , &by , input.user_id ) )
+}
+
+#[schema]
+pub struct SeatBotIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The seat, counted from 0.
+	pub seat: usize,
+	/// true hands the seat to a computer player, false gives it back to its person.
+	pub bot: bool,
+}
+
+/// Hand the seat of someone who has gone away to a computer player, or give it back. Only the host or
+/// an admin may.
+#[route( "POST /api/games/{id}/seat-bot" , summary = "Hand a seat to the computer" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "set_seat_bot" )]
+fn set_seat_bot( c: &Ctx , input: SeatBotIn ) -> Result<GameOut> {
+	let ( by , name ) = who( c )?;
+	let out = change( c , |tx| games::set_seat_bot( tx , &input.id , &by , input.seat , input.bot , &name ) )?;
+	note( c , "changed who plays a seat" , &input.id , json!( { "seat": input.seat , "bot": input.bot } ) );
+	Ok( out )
+}
+
+/// Who is asking, and the name the game's log gives them.
+fn who( c: &Ctx ) -> Result<( crate::models::By , String )> {
+	let actor = c.actor()?;
+	Ok( ( actor.by() , actor.user.display_name.clone() ) )
+}
+
+#[schema]
+pub struct AutoplayIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	pub on: bool,
+}
+
+/// Have the computer play your seat for you, or take it back.
+#[route( "POST /api/games/{id}/autoplay" , summary = "Turn autoplay on or off" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "set_autoplay" )]
+fn set_autoplay( c: &Ctx , input: AutoplayIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	change( c , |tx| games::set_auto( tx , &input.id , user_id , input.on ) )
+}
+
+#[schema]
+pub struct GameOptionsIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// 800, 1500, 2500, 4000 or 6000 milliseconds before each computer move.
+	#[field( omit )]
+	pub pace_ms: Option<u32>,
+	/// Rounds until the park closes: 25, 50, 100, or 0 for never.
+	#[field( omit )]
+	pub closing: Option<u32>,
+	/// Whether everyone seated may undo, not only the host.
+	#[field( omit )]
+	pub undo_all: Option<bool>,
+}
+
+/// Change a table's options at any time; what is left out stays. Only the host or an admin may.
+#[route( "POST /api/games/{id}/options" , summary = "Change a table's options" , tag = "Games" , errors = [ 403 , 404 ] , mcp = "set_game_options" )]
+fn set_game_options( c: &Ctx , input: GameOptionsIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	let options = Options { pace_ms: input.pace_ms , closing: input.closing , undo_all: input.undo_all };
+	change( c , |tx| games::set_options( tx , &input.id , &by , options ) )
+}
+
+/// Take back the latest move, whoever made it. The computer players wait until someone moves or
+/// resumes. The host may, and everyone seated when the host has allowed it.
+#[route( "POST /api/games/{id}/undo" , summary = "Undo a move" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "game_undo" )]
+fn undo_move( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let ( by , name ) = who( c )?;
+	change( c , |tx| games::undo_move( tx , &input.id , &by , &name ) )
+}
+
+/// Make the move the latest undo took back again, with the same roll.
+#[route( "POST /api/games/{id}/redo" , summary = "Redo a move" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "game_redo" )]
+fn redo_move( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let ( by , name ) = who( c )?;
+	change( c , |tx| games::redo_move( tx , &input.id , &by , &name ) )
+}
+
+/// Let the computer players go on after an undo. Anyone seated may.
+#[route( "POST /api/games/{id}/resume" , summary = "Resume after an undo" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "resume_game" )]
+fn resume_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	change( c , |tx| games::resume( tx , &input.id , user_id ) )
+}
+
+#[schema]
+pub struct HistoryOut {
+	/// Every move, oldest first.
+	pub steps: Vec<Step>,
+}
+
+/// Every move of a game, with what each one did.
+#[route( "GET /api/games/{id}/history" , summary = "List a game's moves" , tag = "Games" , errors = [ 404 ] , mcp = "get_game_history" )]
+fn get_history( c: &Ctx , input: GameIn ) -> Result<HistoryOut> {
+	let steps = c.store()?.read( |tx| {
+		games::get( tx , &input.id )?;
+		games::steps( tx , &input.id )
+	} )?;
+	Ok( HistoryOut { steps } )
+}
+
+#[schema]
+pub struct VersionIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// A version from the game's history.
+	#[field( path )]
+	pub version: u64,
+}
+
+#[schema]
+pub struct VersionOut {
+	pub view: View,
+}
+
+/// The board as it stood after one move.
+#[route( "GET /api/games/{id}/history/{version}" , summary = "See an earlier board" , tag = "Games" , errors = [ 404 ] , mcp = "get_game_version" )]
+fn get_version( c: &Ctx , input: VersionIn ) -> Result<VersionOut> {
+	let view = c.store()?.read( |tx| {
+		games::get( tx , &input.id )?;
+		games::view_at( tx , &input.id , input.version )
+	} )?;
+	Ok( VersionOut { view } )
+}
+
+/// One space of the park.
+#[schema( name = "GameSpace" )]
+pub struct SpaceRow {
+	/// Its place in walking order, 0 to 29.
+	pub at: usize,
+	pub id: String,
+	/// gate, stall, tram, show, meadow, puddle, well or surprise.
+	pub kind: String,
+	/// The pair a stall belongs to, 0 to 6; null for anything else.
+	pub group: Option<usize>,
+	/// What it costs to buy or visit: a stall, a show or the puddle. 0 for anything else.
+	pub price: u32,
+}
+
+#[schema]
+pub struct BoardOut {
+	pub spaces: Vec<SpaceRow>,
+	/// What passing the gate pays.
+	pub pocket_money: u32,
+	pub start_money: u32,
+}
+
+/// The park: every space in walking order, with what it costs.
+#[route( "GET /api/board" , summary = "See the park's spaces" , tag = "Games" , mcp = "get_board" )]
+fn get_board( _c: &Ctx ) -> Result<BoardOut> {
+	let spaces = board::SPACES.iter().enumerate().map( |( at , space )| {
+		let ( kind , group , price ) = match space.kind {
+			SpaceKind::Gate => ( "gate" , None , 0 ),
+			SpaceKind::Stall { group , price } => ( "stall" , Some( usize::from( group ) ) , price ),
+			SpaceKind::Tram => ( "tram" , None , 0 ),
+			SpaceKind::Show => ( "show" , None , board::SHOW_PRICE ),
+			SpaceKind::Meadow => ( "meadow" , None , 0 ),
+			SpaceKind::Puddle => ( "puddle" , None , board::PUDDLE_PRICE ),
+			SpaceKind::Well => ( "well" , None , 0 ),
+			SpaceKind::Surprise => ( "surprise" , None , 0 ),
+		};
+		SpaceRow { at , id: space.id.to_string() , kind: kind.to_string() , group , price }
+	} );
+	Ok( BoardOut { spaces: spaces.collect() , pocket_money: board::POCKET_MONEY , start_money: board::START_MONEY } )
+}
