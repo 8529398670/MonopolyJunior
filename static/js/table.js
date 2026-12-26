@@ -25,7 +25,8 @@ const Table = {
 		Board.onPress = ( at ) => this.press( at );
 		Dom.onPress( Dom.get( "table-roll" ) , () => this.roll() );
 		Dom.get( "table-info-close" ).addEventListener( "click" , () => this.closeInfo() );
-		new ResizeObserver( () => this.fit() ).observe( Dom.get( "felt" ) );
+		// The stage, not the felt: it also shrinks when the players' cards grow.
+		new ResizeObserver( () => this.fit() ).observe( Dom.get( "table-stage" ) );
 		this.still = window.matchMedia( "(prefers-reduced-motion: reduce)" );
 	},
 
@@ -98,6 +99,8 @@ const Table = {
 		this.hideCard();
 		this.fit();
 		this.paint();
+		// The players' cards have filled in and taken some of the stage.
+		this.fit();
 		this.settle();
 	},
 
