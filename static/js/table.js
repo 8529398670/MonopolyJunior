@@ -36,13 +36,15 @@ const Table = {
 		const wide = stage.clientWidth;
 		const high = stage.clientHeight;
 		if ( !Board.spaces || !this.shown || wide < 50 || high < 50 ) return;
-		const lying = Math.min( wide / 10 , high / 7 );
-		const standing = Math.min( wide / 7 , high / 10 );
+		const [ long , short ] = Board.size( false );
+		const lying = Math.min( wide / long , high / short );
+		const standing = Math.min( wide / short , high / long );
 		const tall = standing > lying;
 		const cell = Math.floor( Math.max( lying , standing ) );
 		const holder = Dom.get( "table-board" );
 		holder.style.setProperty( "--cell" , cell + "px" );
-		holder.classList.toggle( "is-tall" , tall );
+		holder.style.setProperty( "--across" , tall ? short : long );
+		holder.style.setProperty( "--down" , tall ? long : short );
 		holder.classList.toggle( "is-named" , cell >= 74 );
 		const turned = Board.tall !== tall || !Board.svg;
 		Board.draw( Dom.get( "table-map" ) , tall );
@@ -209,7 +211,7 @@ const Table = {
 			player.cash -= args.amount;
 			if ( entry.kind !== "short" ) now.well += args.amount;
 			Sound.play( entry.kind === "puddle" ? "splash" : "pay" );
-			this.fly( this.purse( entry.seat ) , Board.box( entry.kind === "short" ? args.space : 15 ) , args.amount );
+			this.fly( this.purse( entry.seat ) , Board.box( entry.kind === "short" ? args.space : Board.wellAt() ) , args.amount );
 			this.paint();
 			await this.wait( 800 );
 			break;
@@ -227,7 +229,7 @@ const Table = {
 			now.well = 0;
 			if ( args.amount > 0 ) {
 				Sound.play( "win" );
-				this.fly( Board.box( 15 ) , this.purse( entry.seat ) , args.amount );
+				this.fly( Board.box( Board.wellAt() ) , this.purse( entry.seat ) , args.amount );
 			}
 			this.paint();
 			await this.wait( 900 );
@@ -270,9 +272,10 @@ const Table = {
 			await this.wait( 500 );
 			return;
 		}
-		const steps = ( args.to - args.from + 30 ) % 30;
+		const around = Board.spaces.length;
+		const steps = ( args.to - args.from + around ) % around;
 		for ( let count = 1; count <= steps; count += 1 ) {
-			player.at = ( args.from + count ) % 30;
+			player.at = ( args.from + count ) % around;
 			this.paintTokens();
 			Board.hop( seat );
 			Sound.play( "hop" );

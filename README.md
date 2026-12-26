@@ -13,6 +13,7 @@ A game for 2 to 4 players, people or computers, on phones and computers. It
 follows the mechanics of the 1990 amusement park edition
 ([docs/00441_Amusement-Park.md](docs/00441_Amusement-Park.md)).
 
+- Two parks of its own: Amusement Park (32 spaces, 8 pairs), where new tables open, and Clover Park (30 spaces, 7 pairs).
 - Roll, walk, open stalls, and collect from visitors. A pair of stalls pays double.
 - The game ends when somebody runs out of money, or at the table's closing time. The richest player wins.
 - Tables have computer players at three levels, chat, a log, undo and redo, autoplay and a replay.

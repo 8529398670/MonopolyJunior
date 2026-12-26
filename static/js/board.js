@@ -1,11 +1,14 @@
-// The park: 30 spaces along a path around a lawn, as one SVG. It is ten by
-// seven spaces on a wide table and seven by ten on a tall one, and walks
-// clockwise from the gate in the top left corner either way.
+// The park: its spaces along a path around a lawn, as one SVG. It is ten
+// spaces long, and seven or eight across, lying on a wide table and standing on
+// a tall one, and walks clockwise from the gate in the top left corner either way.
 //
 // Board draws what it is told and knows no rules: Table (table.js) says who
 // owns what and who stands where, and animates.
 const Board = {
 	cell: 100,
+	// Every park's spaces, and the one being played in.
+	parks: null,
+	park: null,
 	spaces: null,
 	tall: null,
 	svg: null,
@@ -17,8 +20,27 @@ const Board = {
 	onPress: null,
 
 	async init() {
-		if ( !this.spaces ) this.spaces = ( await Api.board() ).spaces;
+		if ( this.parks ) return;
+		const names = Object.keys( Art.parks );
+		const boards = await Promise.all( names.map( ( name ) => Api.board( name ) ) );
+		this.parks = Object.fromEntries( names.map( ( name , index ) => [ name , boards[ index ].spaces ] ) );
 	},
+
+	// Changes to another park; the next draw() starts afresh.
+	use( park ) {
+		if ( this.park === park ) return;
+		this.park = park;
+		this.spaces = this.parks[ park ];
+		this.svg = null;
+	},
+
+	// How many spaces wide and high it is.
+	size( tall ) {
+		const short = this.spaces.length / 2 - 8;
+		return tall ? [ short , 10 ] : [ 10 , short ];
+	},
+
+	wellAt() { return this.spaces.findIndex( ( space ) => space.kind === "well" ); },
 
 	name( at ) {
 		const id = this.spaces[ at ].id;
@@ -27,12 +49,11 @@ const Board = {
 
 	// The column and row of a space.
 	place( at , tall ) {
-		const across = tall ? 7 : 10;
-		const down = tall ? 10 : 7;
+		const [ across , down ] = this.size( tall );
 		if ( at < across ) return [ at , 0 ];
 		if ( at < across + down - 1 ) return [ across - 1 , at - across + 1 ];
 		if ( at < 2 * across + down - 2 ) return [ 2 * across + down - 3 - at , down - 1 ];
-		return [ 0 , 30 - at ];
+		return [ 0 , this.spaces.length - at ];
 	},
 
 	center( at ) {
@@ -43,8 +64,7 @@ const Board = {
 	draw( holder , tall ) {
 		if ( this.svg && this.tall === tall ) return;
 		this.tall = tall;
-		const size = tall ? [ 700 , 1000 ] : [ 1000 , 700 ];
-		const [ wide , high ] = size;
+		const [ wide , high ] = this.size( tall ).map( ( count ) => count * this.cell );
 		const n = Art.node.bind( Art );
 		const path = "M50 50H" + ( wide - 50 ) + "V" + ( high - 50 ) + "H50Z";
 		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , [
@@ -62,16 +82,39 @@ const Board = {
 		holder.replaceChildren( this.svg );
 	},
 
-	// Trees and flowers in the four corners of the lawn, clear of the middle.
+	// What stands in the four corners of the lawn, clear of the middle.
 	garden( wide , high ) {
 		const right = wide - 100;
 		const low = high - 100;
+		if ( this.park === "amusement" ) return this.fairground( right , low );
 		return [
 			[ "tree" , 112 , 108 , 92 ] , [ "flowers" , 198 , 122 , 46 ] , [ "bush" , 116 , 196 , 58 ],
 			[ "tree" , right - 104 , 108 , 92 ] , [ "bush" , right - 164 , 116 , 58 ],
 			[ "pond" , 108 , low - 108 , 118 ] , [ "flowers" , 116 , low - 152 , 46 ],
 			[ "tree" , right - 98 , low - 100 , 88 ] , [ "flowers" , right - 148 , low - 58 , 46 ] , [ "bush" , right - 68 , low - 160 , 56 ],
 		].map( ( [ name , x , y , size ] ) => Art.use( "garden-" + name , x , y , size ) );
+	},
+
+	fairground( right , low ) {
+		const n = Art.node.bind( Art );
+		const bulbs = [];
+		const colors = [ "#ffd34d" , "#ff8f7a" , "#8fe3d0" , "#f6a8d8" ];
+		// A string of lights along the top of the lawn.
+		const count = Math.round( ( right - 130 ) / 46 );
+		for ( let index = 0; index <= count; index += 1 ) {
+			const part = index / count;
+			bulbs.push( n( "circle" , { cx: 115 + ( right - 130 ) * part , cy: 112 + 26 * 4 * part * ( 1 - part ) , r: 5 , fill: colors[ index % 4 ] } ) );
+		}
+		const middle = ( 115 + right - 15 ) / 2;
+		return [
+			n( "path" , { d: "M115 112Q" + middle + " 164 " + ( right - 15 ) + " 112" , class: "board-string" } ),
+			...bulbs,
+			...[
+				[ "wheel" , 108 , 128 , 122 ] , [ "balloons" , right - 104 , 128 , 92 ],
+				[ "bigtop" , 106 , low - 126 , 122 ] , [ "lamp" , 224 , low - 92 , 84 ],
+				[ "fountain" , right - 116 , low - 112 , 108 ] , [ "lamp" , right - 176 , low - 92 , 84 ],
+			].map( ( [ name , x , y , size ] ) => Art.use( "garden-" + name , x , y , size ) ),
+		];
 	},
 
 	tile( space , at ) {
@@ -118,7 +161,7 @@ const Board = {
 		const by = { ArrowRight: 1 , ArrowDown: 1 , ArrowLeft: -1 , ArrowUp: -1 }[ event.key ];
 		if ( !by ) return;
 		event.preventDefault();
-		this.focus( ( at + by + 30 ) % 30 );
+		this.focus( ( at + by + this.spaces.length ) % this.spaces.length );
 	},
 
 	focus( at ) {
@@ -153,8 +196,7 @@ const Board = {
 
 	// The money waiting in the well, on its space.
 	setWell( amount ) {
-		const at = this.spaces.findIndex( ( space ) => space.kind === "well" );
-		const tile = this.tiles[ at ];
+		const tile = this.tiles[ this.wellAt() ];
 		if ( !this.well || this.well.parentNode !== tile ) {
 			this.well = Art.node( "g" , { class: "tile-well" } , [ Art.use( "coin" , 58 , 6 , 20 ) , Art.node( "text" , { x: 80 , y: 23 , class: "tile-price" , fill: "#2c2a24" } ) ] );
 			tile.appendChild( this.well );

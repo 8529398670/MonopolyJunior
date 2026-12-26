@@ -486,6 +486,10 @@
             "description": "How long each move stays up before a computer player's next, in milliseconds.",
             "type": "integer"
           },
+          "park": {
+            "$ref": "#/components/schemas/GamePark",
+            "description": "The park it is played in; get_board has its spaces."
+          },
           "rev": {
             "description": "Goes up with every change to the table.",
             "type": "integer"
@@ -521,6 +525,7 @@
           "name",
           "next_id",
           "pace_ms",
+          "park",
           "rev",
           "seats",
           "status",
@@ -567,6 +572,13 @@
         ],
         "type": "object"
       },
+      "GamePark": {
+        "enum": [
+          "clover",
+          "amusement"
+        ],
+        "type": "string"
+      },
       "GameSeat": {
         "properties": {
           "bot": {
@@ -607,11 +619,11 @@
       "GameSpace": {
         "properties": {
           "at": {
-            "description": "Its place in walking order, 0 to 29.",
+            "description": "Its place in walking order, from 0.",
             "type": "integer"
           },
           "group": {
-            "description": "The pair a stall belongs to, 0 to 6; null for anything else.",
+            "description": "The pair a stall belongs to, from 0; null for anything else.",
             "type": [
               "integer",
               "null"
@@ -656,7 +668,7 @@
             "items": {
               "properties": {
                 "args": {
-                  "description": "The details, by kind: amounts, spaces (0 to 29) and seats."
+                  "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
                   "description": "started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
@@ -735,7 +747,7 @@
             "items": {
               "properties": {
                 "args": {
-                  "description": "The details, by kind: amounts, spaces (0 to 29) and seats."
+                  "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
                   "description": "started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
@@ -768,7 +780,7 @@
             "type": "array"
           },
           "owners": {
-            "description": "The seat that owns each space, 0 to 29, or null.",
+            "description": "The seat that owns each space of the park, or null.",
             "items": {
               "type": [
                 "integer",
@@ -776,6 +788,10 @@
               ]
             },
             "type": "array"
+          },
+          "park": {
+            "$ref": "#/components/schemas/GamePark",
+            "description": "The park it is played in; get_board has its spaces."
           },
           "phase": {
             "enum": [
@@ -789,7 +805,7 @@
             "items": {
               "properties": {
                 "at": {
-                  "description": "The space they stand on, 0 to 29.",
+                  "description": "The space they stand on, by its place in the park.",
                   "type": "integer"
                 },
                 "auto": {
@@ -870,6 +886,7 @@
           "legal",
           "log",
           "owners",
+          "park",
           "phase",
           "players",
           "round",
@@ -9364,8 +9381,19 @@
     },
     "/api/board": {
       "get": {
-        "description": "The park: every space in walking order, with what it costs.",
+        "description": "A park: every space in walking order, with what it costs.",
         "operationId": "get_api_board",
+        "parameters": [
+          {
+            "description": "Which park: amusement or clover. A table's own is in its park.",
+            "in": "query",
+            "name": "park",
+            "schema": {
+              "$ref": "#/components/schemas/GamePark",
+              "default": "amusement"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9397,6 +9425,9 @@
             },
             "description": "Success"
           },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
           "401": {
             "$ref": "#/components/responses/E401"
           },
@@ -9415,7 +9446,7 @@
             "apiKey": []
           }
         ],
-        "summary": "See the park's spaces",
+        "summary": "See a park's spaces",
         "tags": [
           "Games"
         ]
@@ -11823,6 +11854,11 @@
                     "default": 2500,
                     "description": "How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.",
                     "type": "integer"
+                  },
+                  "park": {
+                    "$ref": "#/components/schemas/GamePark",
+                    "default": "amusement",
+                    "description": "The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7."
                   }
                 },
                 "required": [

@@ -4,7 +4,7 @@ use serde_json::{ Value , json };
 use super::paging::Page;
 use crate::db::Tx;
 use crate::engine::board::{ self , Kind as SpaceKind };
-use crate::engine::{ Action , View , view_for };
+use crate::engine::{ Action , Park , View , view_for };
 use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
@@ -24,6 +24,8 @@ pub struct GameRow {
 	pub seats: Vec<Seat>,
 	/// The park closes after this many rounds and the richest player wins; 0 never closes.
 	pub closing: u32,
+	/// The park it is played in; get_board has its spaces.
+	pub park: Park,
 	/// How long each move stays up before a computer player's next, in milliseconds.
 	pub pace_ms: u32,
 	/// Whether everyone seated may undo, not only the host.
@@ -51,6 +53,7 @@ fn row( game: &Game , user_id: u64 ) -> GameRow {
 		status: game.status,
 		seats: game.seats.clone(),
 		closing: game.closing,
+		park: game.park,
 		pace_ms: game.pace_ms,
 		undo_all: game.undo_all,
 		may_undo: game.may_undo( user_id ),
@@ -134,6 +137,9 @@ pub struct CreateGameIn {
 	/// The park closes after this many rounds and the richest player wins: 25, 50, 100, or 0 for never.
 	#[field( default = 100 )]
 	pub closing: u32,
+	/// The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7.
+	#[field( default = Park::Amusement )]
+	pub park: Park,
 	/// How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.
 	#[field( default = 2500 )]
 	pub pace_ms: u32,
@@ -154,6 +160,7 @@ fn create_game( c: &Ctx , input: CreateGameIn ) -> Result<GameOut> {
 				name: &input.name,
 				max_players: input.max_players,
 				closing: input.closing,
+				park: input.park,
 				pace_ms: input.pace_ms,
 				character: input.character.as_deref(),
 			},
@@ -507,15 +514,22 @@ fn get_version( c: &Ctx , input: VersionIn ) -> Result<VersionOut> {
 /// One space of the park.
 #[schema( name = "GameSpace" )]
 pub struct SpaceRow {
-	/// Its place in walking order, 0 to 29.
+	/// Its place in walking order, from 0.
 	pub at: usize,
 	pub id: String,
 	/// gate, stall, tram, show, meadow, puddle, well or surprise.
 	pub kind: String,
-	/// The pair a stall belongs to, 0 to 6; null for anything else.
+	/// The pair a stall belongs to, from 0; null for anything else.
 	pub group: Option<usize>,
 	/// What it costs to buy or visit: a stall, a show or the puddle. 0 for anything else.
 	pub price: u32,
+}
+
+#[schema]
+pub struct GetBoardIn {
+	/// Which park: amusement or clover. A table's own is in its park.
+	#[field( query , default = Park::Amusement )]
+	pub park: Park,
 }
 
 #[schema]
@@ -526,10 +540,10 @@ pub struct BoardOut {
 	pub start_money: u32,
 }
 
-/// The park: every space in walking order, with what it costs.
-#[route( "GET /api/board" , summary = "See the park's spaces" , tag = "Games" , mcp = "get_board" )]
-fn get_board( _c: &Ctx ) -> Result<BoardOut> {
-	let spaces = board::SPACES.iter().enumerate().map( |( at , space )| {
+/// A park: every space in walking order, with what it costs.
+#[route( "GET /api/board" , summary = "See a park's spaces" , tag = "Games" , mcp = "get_board" )]
+fn get_board( _c: &Ctx , input: GetBoardIn ) -> Result<BoardOut> {
+	let spaces = input.park.spaces().iter().enumerate().map( |( at , space )| {
 		let ( kind , group , price ) = match space.kind {
 			SpaceKind::Gate => ( "gate" , None , 0 ),
 			SpaceKind::Stall { group , price } => ( "stall" , Some( usize::from( group ) ) , price ),

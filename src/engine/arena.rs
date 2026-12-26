@@ -4,7 +4,7 @@
 
 use super::board::signs_for;
 use super::dice::{ Dice , SeededDice };
-use super::{ DEFAULT_CLOSING , LEVELS , MAX_PLAYERS , MIN_PLAYERS , Phase , SeatInfo , State , apply , bot_next };
+use super::{ DEFAULT_CLOSING , LEVELS , MAX_PLAYERS , MIN_PLAYERS , Park , Phase , SeatInfo , State , apply , bot_next };
 
 /// A game longer than this does not end.
 const MOVE_LIMIT: u64 = 2_000;
@@ -27,7 +27,7 @@ pub fn check( state: &State ) -> Result<() , String> {
 	}
 	let mut cards: Vec<usize> = state.deck.iter().chain( &state.used ).copied().collect();
 	cards.sort_unstable();
-	if cards != ( 0..super::board::CARDS.len() ).collect::<Vec<_>>() {
+	if cards != ( 0..state.park.cards().len() ).collect::<Vec<_>>() {
 		return Err( "a card is missing or twice in the deck".into() );
 	}
 	if ( state.phase == Phase::Choose ) != ( state.choices.len() > 1 ) {
@@ -47,7 +47,7 @@ pub struct Played {
 }
 
 /// Plays one game to its end.
-pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 ) -> Result<Played , String> {
+pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 , park: Park ) -> Result<Played , String> {
 	let mut dice = SeededDice( seed.wrapping_mul( 0xd134_2543_de82_ef95 ) );
 	let seats: Vec<SeatInfo> = levels
 		.iter()
@@ -60,7 +60,7 @@ pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 ) -> Result<Played , S
 			level: level.to_string(),
 		} )
 		.collect();
-	let mut state = State::new( &mut dice as &mut dyn Dice , &seats , closing );
+	let mut state = State::new( &mut dice as &mut dyn Dice , &seats , closing , park );
 	let ( first , mut moves , mut choices ) = ( state.turn , 0 , 0 );
 	while state.phase != Phase::Finished {
 		check( &state ).map_err( |fault| format!( "seed {seed}, version {}: {fault}" , state.version ) )?;
@@ -76,11 +76,15 @@ pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 ) -> Result<Played , S
 	Ok( Played { state , moves , first , choices } )
 }
 
-/// The `arena` command: prints a report for each table size.
+/// The `arena` command: prints a report for each park and table size.
 pub fn run( games: u64 ) -> Result<() , String> {
 	let reports: Vec<Result<String , String>> = std::thread::scope( |scope| {
 		let tables: Vec<_> =
-			( MIN_PLAYERS..=MAX_PLAYERS ).map( |count| scope.spawn( move || report( count , games ) ) ).collect();
+			[ Park::Amusement , Park::Clover ]
+				.into_iter()
+				.flat_map( |park| ( MIN_PLAYERS..=MAX_PLAYERS ).map( move |count| ( park , count ) ) )
+				.map( |( park , count )| scope.spawn( move || report( park , count , games ) ) )
+				.collect();
 		tables.into_iter().map( |table| table.join().expect( "the arena stopped" ) ).collect()
 	} );
 	for report in reports {
@@ -89,14 +93,14 @@ pub fn run( games: u64 ) -> Result<() , String> {
 	Ok( () )
 }
 
-fn report( count: usize , games: u64 ) -> Result<String , String> {
+fn report( park: Park , count: usize , games: u64 ) -> Result<String , String> {
 	let ( mut lengths , mut choices , mut ties , mut closed ) = ( Vec::new() , 0 , 0 , 0 );
 	let mut by_order = vec![ 0.0; count ];
 	let ( mut wins , mut sat ) = ( [ 0.0; 3 ] , [ 0.0; 3 ] );
 	for seed in 0..games {
 		let level = |seat: usize| ( seat + seed as usize ) % LEVELS.len();
 		let levels: Vec<&str> = ( 0..count ).map( |seat| LEVELS[ level( seat ) ] ).collect();
-		let played = play( &levels , seed , DEFAULT_CLOSING )?;
+		let played = play( &levels , seed , DEFAULT_CLOSING , park )?;
 		lengths.push( played.moves );
 		choices += played.choices;
 		closed += u64::from( played.state.log.iter().any( |line| line.kind == "closing" ) );
@@ -118,7 +122,7 @@ fn report( count: usize , games: u64 ) -> Result<String , String> {
 	let levels: Vec<String> =
 		( 0..3 ).map( |at| format!( "{} {}" , LEVELS[ at ] , percent( wins[ at ] , sat[ at ] ) ) ).collect();
 	Ok( format!(
-		"{count} players, {games} games\n  moves: half end by {}, 90% by {}, 99% by {}; ended by closing time {}\n  \
+		"{park:?}, {count} players, {games} games\n  moves: half end by {}, 90% by {}, 99% by {}; ended by closing time {}\n  \
 		 choices a game: {:.2}; ties: {}\n  wins by turn order: {}\n  wins by level: {}",
 		at( 0.5 ),
 		at( 0.9 ),

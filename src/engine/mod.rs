@@ -11,6 +11,7 @@ mod state;
 mod tests;
 mod view;
 
+pub use board::Park;
 pub use bot::{ LEVELS , bot_next , valid_level };
 pub use dice::SystemDice;
 pub use moves::{ Action , RuleError , apply };

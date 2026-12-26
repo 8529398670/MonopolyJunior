@@ -1,7 +1,20 @@
-//! The park as data: its spaces in walking order, and the surprise cards.
+//! The parks as data: their spaces in walking order, and their surprise cards.
 //!
 //! The words for each `id` are in config/language.yaml, and its picture in
 //! static/js/art.js.
+
+use macros::schema;
+
+/// The parks a table can be played in.
+#[schema( name = "GamePark" )]
+#[derive( Default )]
+pub enum Park {
+	/// 30 spaces and 7 pairs. Games stored before there was a choice are here.
+	#[default]
+	Clover,
+	/// Amusement Park: 32 spaces and 8 pairs. New tables open here.
+	Amusement,
+}
 
 /// What happens on a space.
 #[derive( Debug , Clone , Copy , PartialEq , Eq )]
@@ -43,8 +56,6 @@ pub const START_MONEY: u32 = 31;
 pub const POCKET_MONEY: u32 = 2;
 pub const SHOW_PRICE: u32 = 2;
 pub const PUDDLE_PRICE: u32 = 3;
-#[cfg( test )]
-pub const GROUPS: u8 = 7;
 
 /// Signs each player may put up.
 pub const fn signs_for( players: usize ) -> u32 {
@@ -59,7 +70,7 @@ const fn other( id: &'static str , kind: Kind ) -> Space {
 	Space { id , kind }
 }
 
-pub const SPACES: [ Space; 30 ] = [
+const CLOVER_SPACES: [ Space; 30 ] = [
 	other( "gate" , Kind::Gate ),
 	stall( "lemonade" , 0 , 1 ),
 	other( "surprise" , Kind::Surprise ),
@@ -92,10 +103,8 @@ pub const SPACES: [ Space; 30 ] = [
 	stall( "volcano" , 6 , 5 ),
 ];
 
-pub const MEADOW: usize = 9;
-
-/// The deck: two free stalls for each group, and ten trips.
-pub const CARDS: [ Card; 24 ] = [
+/// Two free stalls for each group, and ten trips.
+const CLOVER_CARDS: [ Card; 24 ] = [
 	Card::FreeStall( 0 ),
 	Card::FreeStall( 0 ),
 	Card::FreeStall( 1 ),
@@ -122,19 +131,104 @@ pub const CARDS: [ Card; 24 ] = [
 	Card::GoTo( 24 ),
 ];
 
-/// The two stalls of a group.
-pub fn pair( group: u8 ) -> [ usize; 2 ] {
-	let mut found = SPACES.iter().enumerate().filter_map( |( at , space )| match space.kind {
-		Kind::Stall { group: of , .. } if of == group => Some( at ),
-		_ => None,
-	} );
-	[ found.next().expect( "a pair" ) , found.next().expect( "a pair" ) ]
-}
+const AMUSEMENT_SPACES: [ Space; 32 ] = [
+	other( "gate" , Kind::Gate ),
+	stall( "toffee" , 0 , 1 ),
+	stall( "kites" , 0 , 1 ),
+	other( "surprise" , Kind::Surprise ),
+	stall( "hoops" , 1 , 2 ),
+	other( "tram_acorn" , Kind::Tram ),
+	stall( "ducks" , 1 , 2 ),
+	other( "fireflies" , Kind::Show ),
+	stall( "teacups" , 2 , 2 ),
+	other( "meadow" , Kind::Meadow ),
+	stall( "haymaze" , 2 , 2 ),
+	other( "surprise" , Kind::Surprise ),
+	other( "tram_berry" , Kind::Tram ),
+	stall( "helter" , 3 , 3 ),
+	stall( "marbles" , 3 , 3 ),
+	other( "surprise" , Kind::Surprise ),
+	other( "well" , Kind::Well ),
+	stall( "owls" , 4 , 3 ),
+	stall( "crystal" , 4 , 3 ),
+	other( "tram_clover" , Kind::Tram ),
+	other( "surprise" , Kind::Surprise ),
+	stall( "airship" , 5 , 4 ),
+	other( "brass" , Kind::Show ),
+	stall( "dragons" , 5 , 4 ),
+	other( "surprise" , Kind::Surprise ),
+	other( "puddle" , Kind::Puddle ),
+	stall( "bouncer" , 6 , 4 ),
+	stall( "starswing" , 6 , 4 ),
+	other( "tram_daisy" , Kind::Tram ),
+	stall( "thunder" , 7 , 5 ),
+	other( "surprise" , Kind::Surprise ),
+	stall( "lighthouse" , 7 , 5 ),
+];
 
-/// The price of a stall; 0 for any other space.
-pub fn price( at: usize ) -> u32 {
-	match SPACES[ at ].kind {
-		Kind::Stall { price , .. } => price,
-		_ => 0,
+/// Two free stalls for each group, and eight trips.
+const AMUSEMENT_CARDS: [ Card; 24 ] = [
+	Card::FreeStall( 0 ),
+	Card::FreeStall( 0 ),
+	Card::FreeStall( 1 ),
+	Card::FreeStall( 1 ),
+	Card::FreeStall( 2 ),
+	Card::FreeStall( 2 ),
+	Card::FreeStall( 3 ),
+	Card::FreeStall( 3 ),
+	Card::FreeStall( 4 ),
+	Card::FreeStall( 4 ),
+	Card::FreeStall( 5 ),
+	Card::FreeStall( 5 ),
+	Card::FreeStall( 6 ),
+	Card::FreeStall( 6 ),
+	Card::FreeStall( 7 ),
+	Card::FreeStall( 7 ),
+	Card::GoTo( 0 ),
+	Card::GoTo( 7 ),
+	Card::GoTo( 12 ),
+	Card::GoTo( 16 ),
+	Card::GoTo( 21 ),
+	Card::GoTo( 22 ),
+	Card::GoTo( 25 ),
+	Card::GoTo( 31 ),
+];
+
+impl Park {
+	pub fn spaces( self ) -> &'static [ Space ] {
+		match self {
+			Park::Clover => &CLOVER_SPACES,
+			Park::Amusement => &AMUSEMENT_SPACES,
+		}
+	}
+
+	/// The whole deck, unshuffled.
+	pub fn cards( self ) -> &'static [ Card ] {
+		match self {
+			Park::Clover => &CLOVER_CARDS,
+			Park::Amusement => &AMUSEMENT_CARDS,
+		}
+	}
+
+	/// Where the puddle sends people.
+	pub fn meadow( self ) -> usize {
+		self.spaces().iter().position( |space| space.kind == Kind::Meadow ).expect( "a meadow" )
+	}
+
+	/// The two stalls of a group.
+	pub fn pair( self , group: u8 ) -> [ usize; 2 ] {
+		let mut found = self.spaces().iter().enumerate().filter_map( |( at , space )| match space.kind {
+			Kind::Stall { group: of , .. } if of == group => Some( at ),
+			_ => None,
+		} );
+		[ found.next().expect( "a pair" ) , found.next().expect( "a pair" ) ]
+	}
+
+	/// The price of a stall; 0 for any other space.
+	pub fn price( self , at: usize ) -> u32 {
+		match self.spaces()[ at ].kind {
+			Kind::Stall { price , .. } => price,
+			_ => 0,
+		}
 	}
 }

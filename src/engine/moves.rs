@@ -2,9 +2,7 @@
 
 use serde_json::json;
 
-use super::board::{
-	CARDS , Card , Kind , MEADOW , POCKET_MONEY , PUDDLE_PRICE , SHOW_PRICE , SPACES , pair,
-};
+use super::board::{ Card , Kind , POCKET_MONEY , PUDDLE_PRICE , SHOW_PRICE };
 use super::dice::Dice;
 use super::state::{ Phase , State };
 
@@ -45,7 +43,7 @@ pub fn apply(
 		( Action::Roll , Phase::Roll ) => {
 			let steps = dice.below( 6 ) + 1;
 			state.note( Some( seat ) , "rolled" , json!( { "die": steps } ) );
-			state.walk( seat , ( state.players[ seat ].at + steps ) % SPACES.len() );
+			state.walk( seat , ( state.players[ seat ].at + steps ) % state.park.spaces().len() );
 			state.land( seat );
 		}
 		( Action::Roll , _ ) => return Err( RuleError( "choose where your free stall goes first" ) ),
@@ -79,7 +77,7 @@ impl State {
 	/// still to do.
 	fn land( &mut self , seat: usize ) {
 		let at = self.players[ seat ].at;
-		match SPACES[ at ].kind {
+		match self.park.spaces()[ at ].kind {
 			Kind::Gate | Kind::Meadow => {}
 			Kind::Tram => {
 				self.note( Some( seat ) , "again" , json!( { "space": at } ) );
@@ -91,8 +89,9 @@ impl State {
 			}
 			Kind::Puddle => {
 				if self.pay( seat , To::Well , PUDDLE_PRICE , "puddle" , json!( { "space": at } ) ) {
-					self.players[ seat ].at = MEADOW;
-					self.note( Some( seat ) , "moved" , json!( { "from": at , "to": MEADOW , "carried": true } ) );
+					let meadow = self.park.meadow();
+					self.players[ seat ].at = meadow;
+					self.note( Some( seat ) , "moved" , json!( { "from": at , "to": meadow , "carried": true } ) );
 				}
 			}
 			Kind::Well => {
@@ -132,8 +131,8 @@ impl State {
 
 	/// Whether `seat` owns both stalls of the pair `at` belongs to.
 	pub fn owns_pair( &self , seat: usize , at: usize ) -> bool {
-		match SPACES[ at ].kind {
-			Kind::Stall { group , .. } => pair( group ).iter().all( |at| self.owners[ *at ] == Some( seat ) ),
+		match self.park.spaces()[ at ].kind {
+			Kind::Stall { group , .. } => self.park.pair( group ).iter().all( |at| self.owners[ *at ] == Some( seat ) ),
 			_ => false,
 		}
 	}
@@ -180,7 +179,7 @@ impl State {
 			}
 			let card = self.deck.pop().expect( "the deck never loses a card" );
 			self.used.push( card );
-			match CARDS[ card ] {
+			match self.park.cards()[ card ] {
 				Card::GoTo( to ) => {
 					self.note( Some( seat ) , "card" , json!( { "go_to": to } ) );
 					self.walk( seat , to );
@@ -214,7 +213,7 @@ impl State {
 	/// Where a free stall may go: the empty stalls of the pair or, with none,
 	/// a rival's when the pair is split between two players.
 	fn free_places( &self , seat: usize , group: u8 ) -> Vec<usize> {
-		let both = pair( group );
+		let both = self.park.pair( group );
 		let empty: Vec<usize> = both.into_iter().filter( |at| self.owners[ *at ].is_none() ).collect();
 		if !empty.is_empty() {
 			return empty;

@@ -3,6 +3,7 @@
 
 use macros::schema;
 
+use super::board::Park;
 use super::state::{ LogEntry , Phase , State };
 
 #[schema]
@@ -15,7 +16,7 @@ pub struct PlayerView {
 	pub auto: bool,
 	/// How well a bot plays: easy, normal or hard. Empty for a person.
 	pub level: String,
-	/// The space they stand on, 0 to 29.
+	/// The space they stand on, by its place in the park.
 	pub at: usize,
 	pub cash: u32,
 	/// Signs they have left to put up.
@@ -35,8 +36,10 @@ pub struct Legal {
 pub struct View {
 	/// Your seat, or null when you are watching.
 	pub you: Option<usize>,
+	/// The park it is played in; get_board has its spaces.
+	pub park: Park,
 	pub players: Vec<PlayerView>,
-	/// The seat that owns each space, 0 to 29, or null.
+	/// The seat that owns each space of the park, or null.
 	pub owners: Vec<Option<usize>>,
 	/// Money in the wishing well, for whoever lands on it.
 	pub well: u32,
@@ -59,6 +62,7 @@ pub fn view_for( state: &State , you: Option<usize> ) -> View {
 	let on_turn = you == Some( state.turn );
 	View {
 		you,
+		park: state.park,
 		players: state
 			.players
 			.iter()

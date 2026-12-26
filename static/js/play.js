@@ -77,6 +77,8 @@ const Play = {
 		if ( Nav.current() !== "play" || game.id !== this.id() ) return;
 		if ( this.game && this.game.id === game.id && game.rev < this.game.rev ) return;
 		this.game = game;
+		Board.use( game.park );
+		Dom.get( "felt" ).setAttribute( "data-park" , game.park );
 		const lobby = game.status === "lobby";
 		Dom.show( Dom.get( "table-lobby" ) , lobby );
 		Dom.show( Dom.get( "table-play" ) , !lobby );

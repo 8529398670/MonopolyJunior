@@ -9,7 +9,7 @@ fn by( id: u64 ) -> By {
 }
 
 fn new_game( name: &str ) -> NewGame<'_> {
-	NewGame { name , max_players: 3 , closing: 100 , pace_ms: 2500 , character: None }
+	NewGame { name , max_players: 3 , closing: 100 , park: Park::Amusement , pace_ms: 2500 , character: None }
 }
 
 fn status_of<T: std::fmt::Debug>( result: Result<T> ) -> u16 {

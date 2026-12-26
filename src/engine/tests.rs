@@ -1,4 +1,4 @@
-use super::board::{ CARDS , Card , GROUPS , Kind , MEADOW , SPACES , START_MONEY , pair , price };
+use super::board::{ Card , Kind , START_MONEY };
 use super::dice::Dice;
 use super::*;
 
@@ -25,7 +25,7 @@ fn game( players: usize ) -> State {
 			level: String::new(),
 		} )
 		.collect();
-	let mut state = State::new( &mut dice::SeededDice( 7 ) , &seats , 0 );
+	let mut state = State::new( &mut dice::SeededDice( 7 ) , &seats , 0 , Park::Clover );
 	( state.turn , state.first ) = ( 0 , 0 );
 	state
 }
@@ -44,7 +44,7 @@ fn give( state: &mut State , seat: usize , at: usize ) {
 
 /// Puts `card` on top of the deck.
 fn stack( state: &mut State , card: Card ) {
-	let at = state.deck.iter().position( |at| CARDS[ *at ] == card ).unwrap();
+	let at = state.deck.iter().position( |at| state.park.cards()[ *at ] == card ).unwrap();
 	let card = state.deck.remove( at );
 	state.deck.push( card );
 }
@@ -55,18 +55,51 @@ fn set_cash( state: &mut State , seat: usize , cash: u32 ) {
 }
 
 #[test]
-fn the_board_is_whole() {
-	for group in 0..GROUPS {
-		let [ a , b ] = pair( group );
-		assert_eq!( price( a ) , price( b ) );
-	}
-	assert_eq!( SPACES[ MEADOW ].kind , Kind::Meadow );
-	// A card never sends anyone to another card.
-	for card in CARDS {
-		if let Card::GoTo( to ) = card {
-			assert_ne!( SPACES[ to ].kind , Kind::Surprise );
+fn every_park_is_whole() {
+	for ( park , length , groups ) in [ ( Park::Clover , 30 , 7 ) , ( Park::Amusement , 32 , 8 ) ] {
+		let spaces = park.spaces();
+		assert_eq!( spaces.len() , length );
+		assert_eq!( spaces[ 0 ].kind , Kind::Gate );
+		for kind in [ Kind::Gate , Kind::Meadow , Kind::Puddle , Kind::Well ] {
+			assert_eq!( spaces.iter().filter( |space| space.kind == kind ).count() , 1 );
+		}
+		for group in 0..groups {
+			let [ a , b ] = park.pair( group );
+			assert_eq!( park.price( a ) , park.price( b ) );
+		}
+		let stalls = spaces.iter().filter( |space| matches!( space.kind , Kind::Stall { .. } ) ).count();
+		assert_eq!( stalls , usize::from( groups ) * 2 );
+		assert_eq!( park.cards().len() , 24 );
+		// A card never sends anyone to another card.
+		for card in park.cards() {
+			match card {
+				Card::GoTo( to ) => assert_ne!( spaces[ *to ].kind , Kind::Surprise ),
+				Card::FreeStall( group ) => assert!( *group < groups ),
+			}
 		}
 	}
+}
+
+#[test]
+fn a_game_stored_without_a_park_goes_on_in_the_first_one() {
+	let mut stored = serde_json::to_value( game( 2 ) ).unwrap();
+	stored.as_object_mut().unwrap().remove( "park" );
+	let mut state: State = serde_json::from_value( stored ).unwrap();
+	assert_eq!( state.park , Park::Clover );
+	roll( &mut state , 1 );
+	assert_eq!( state.owners[ 1 ] , Some( 0 ) );
+}
+
+#[test]
+fn the_amusement_park_goes_around_at_its_own_length() {
+	let mut state = game( 2 );
+	( state.park , state.owners ) = ( Park::Amusement , vec![ None; 32 ] );
+	state.players[ 0 ].at = 31;
+	roll( &mut state , 1 );
+	assert_eq!( ( state.players[ 0 ].at , state.players[ 0 ].cash ) , ( 0 , START_MONEY + 2 ) );
+	state.players[ 1 ].at = 22;
+	roll( &mut state , 3 );
+	assert_eq!( ( state.players[ 1 ].at , state.well ) , ( 9 , 3 ) );
 }
 
 #[test]
@@ -116,7 +149,7 @@ fn shows_and_the_puddle_fill_the_well() {
 	state.players[ 1 ].at = 20;
 	roll( &mut state , 4 );
 	// Carried from 24 back to the meadow: not past the gate, so no pocket money.
-	assert_eq!( ( state.players[ 1 ].at , state.players[ 1 ].cash ) , ( MEADOW , START_MONEY - 3 ) );
+	assert_eq!( ( state.players[ 1 ].at , state.players[ 1 ].cash ) , ( state.park.meadow() , START_MONEY - 3 ) );
 	assert_eq!( state.well , 5 );
 	state.players[ 0 ].at = 14;
 	roll( &mut state , 1 );
@@ -275,6 +308,7 @@ fn a_rewind_keeps_the_log_going_and_the_players_as_they_are() {
 fn bots_play_whole_games_by_the_rules() {
 	for seed in 0..400 {
 		let count = MIN_PLAYERS + seed as usize % 3;
-		arena::play( &[ "hard" , "easy" , "normal" , "easy" ][ ..count ] , seed , DEFAULT_CLOSING ).unwrap();
+		arena::play( &[ "hard" , "easy" , "normal" , "easy" ][ ..count ] , seed , DEFAULT_CLOSING , Park::Clover ).unwrap();
+		arena::play( &[ "hard" , "easy" , "normal" , "easy" ][ ..count ] , seed , DEFAULT_CLOSING , Park::Amusement ).unwrap();
 	}
 }

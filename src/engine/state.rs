@@ -4,7 +4,7 @@ use macros::schema;
 use serde::{ Deserialize , Serialize };
 use serde_json::Value;
 
-use super::board::{ CARDS , SPACES , START_MONEY , signs_for };
+use super::board::{ Park , START_MONEY , signs_for };
 use super::dice::{ Dice , shuffle };
 
 /// How many log entries the state itself carries.
@@ -60,7 +60,7 @@ pub struct LogEntry {
 	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot,
 	/// seat_person, auto_on or auto_off.
 	pub kind: String,
-	/// The details, by kind: amounts, spaces (0 to 29) and seats.
+	/// The details, by kind: amounts, spaces by their place in the park and seats.
 	pub args: Value,
 	/// The version of the game this line's move made.
 	pub v: u64,
@@ -68,6 +68,8 @@ pub struct LogEntry {
 
 #[derive( Debug , Clone , Serialize , Deserialize )]
 pub struct State {
+	#[serde( default )]
+	pub park: Park,
 	pub players: Vec<Player>,
 	/// Who owns each space, by seat.
 	pub owners: Vec<Option<usize>>,
@@ -75,7 +77,7 @@ pub struct State {
 	pub well: u32,
 	/// What the bank has given out, less what it took in: the money in play.
 	pub issued: i64,
-	/// Cards by their place in `CARDS`, drawn from the end.
+	/// Cards by their place in the park's deck, drawn from the end.
 	pub deck: Vec<usize>,
 	pub used: Vec<usize>,
 	pub phase: Phase,
@@ -99,9 +101,9 @@ pub struct State {
 
 impl State {
 	/// A new game. Who goes first is drawn by lot.
-	pub fn new( dice: &mut dyn Dice , seats: &[ SeatInfo ] , closing: u32 ) -> State {
+	pub fn new( dice: &mut dyn Dice , seats: &[ SeatInfo ] , closing: u32 , park: Park ) -> State {
 		let signs = signs_for( seats.len() );
-		let mut deck: Vec<usize> = ( 0..CARDS.len() ).collect();
+		let mut deck: Vec<usize> = ( 0..park.cards().len() ).collect();
 		shuffle( dice , &mut deck );
 		let first = dice.below( seats.len() );
 		let players: Vec<Player> = seats
@@ -119,13 +121,14 @@ impl State {
 			} )
 			.collect();
 		let mut state = State {
+			park,
 			issued: i64::from( START_MONEY ) * players.len() as i64,
 			turn: first,
 			first,
 			round: 1,
 			closing,
 			players,
-			owners: vec![ None; SPACES.len() ],
+			owners: vec![ None; park.spaces().len() ],
 			well: 0,
 			deck,
 			used: Vec::new(),

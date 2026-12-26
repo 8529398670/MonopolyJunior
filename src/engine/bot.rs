@@ -1,7 +1,7 @@
 //! Computer players. The only choice in the game is where a free stall goes,
 //! so that is all the levels differ in.
 
-use super::board::{ Kind , SPACES , pair , price };
+use super::board::Kind;
 use super::dice::{ Dice , SeededDice };
 use super::moves::Action;
 use super::state::{ Phase , State };
@@ -53,16 +53,17 @@ fn rival_cash( state: &State , at: usize ) -> u32 {
 /// How many rivals could land on `at` with their next roll, less the chance of
 /// buying its empty twin with one's own.
 fn reach( state: &State , seat: usize , at: usize ) -> u32 {
-	let within = |from: usize , to: usize| ( 1..=6 ).contains( &( ( to + SPACES.len() - from ) % SPACES.len() ) );
+	let around = state.park.spaces().len();
+	let within = |from: usize , to: usize| ( 1..=6 ).contains( &( ( to + around - from ) % around ) );
 	let rivals = ( 0..state.players.len() )
 		.filter( |other| *other != seat && within( state.players[ *other ].at , at ) )
 		.count() as u32;
-	let twin = match SPACES[ at ].kind {
-		Kind::Stall { group , .. } => pair( group ).into_iter().find( |other| *other != at ),
+	let twin = match state.park.spaces()[ at ].kind {
+		Kind::Stall { group , .. } => state.park.pair( group ).into_iter().find( |other| *other != at ),
 		_ => None,
 	};
 	let buys_twin = twin.is_some_and( |twin| {
-		state.owners[ twin ].is_none() && within( state.players[ seat ].at , twin ) && state.players[ seat ].cash > price( twin )
+		state.owners[ twin ].is_none() && within( state.players[ seat ].at , twin ) && state.players[ seat ].cash > state.park.price( twin )
 	} );
 	rivals * 2 + u32::from( buys_twin )
 }

@@ -4467,7 +4467,7 @@ Change a message of your own.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
-| GET | [`/api/board`](#get-apiboard) | See the park's spaces | browser session or API key, anyone signed in |
+| GET | [`/api/board`](#get-apiboard) | See a park's spaces | browser session or API key, anyone signed in |
 | GET | [`/api/games`](#get-apigames) | List the tables | browser session or API key, anyone signed in |
 | POST | [`/api/games`](#post-apigames) | Open a table | browser session or API key, anyone signed in |
 | GET | [`/api/games/{id}`](#get-apigamesid) | See a table | browser session or API key, anyone signed in |
@@ -4494,15 +4494,21 @@ Change a message of your own.
 
 ### GET /api/board
 
-See the park's spaces
+See a park's spaces
 
-The park: every space in walking order, with what it costs.
+A park: every space in walking order, with what it costs.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`get_board`](mcp.md#get_board) |
-| Errors | 401, 429, 503 |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `park` | query | [`GamePark`](#gamepark) | no | default `amusement` | Which park: amusement or clover. A table's own is in its park. |
 
 **Reply 200**: Success
 
@@ -4561,6 +4567,7 @@ Open a table and take its first seat. You are its host.
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
+| `park` | [`GamePark`](#gamepark) | no | default `amusement` | The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7. |
 
 **Reply 200**: Success
 
@@ -5780,6 +5787,7 @@ The shapes the routes above refer to by name.
 | `name` | string | yes |  |  |
 | `next_id` | string or null | yes |  | The table made by "play again", once there is one. |
 | `pace_ms` | integer | yes |  | How long each move stays up before a computer player's next, in milliseconds. |
+| `park` | [`GamePark`](#gamepark) | yes |  | The park it is played in; get_board has its spaces. |
 | `rev` | integer | yes |  | Goes up with every change to the table. |
 | `seats` | array of [`GameSeat`](#gameseat) | yes |  |  |
 | `status` | [`GameStatus`](#gamestatus) | yes |  |  |
@@ -5798,6 +5806,10 @@ The shapes the routes above refer to by name.
 | `text` | string | yes |  | Empty when it was deleted. |
 | `user_id` | integer | yes |  |  |
 
+### GamePark
+
+String.
+
 ### GameSeat
 
 | Field | Type | Required | Limits | Description |
@@ -5813,8 +5825,8 @@ The shapes the routes above refer to by name.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `at` | integer | yes |  | Its place in walking order, 0 to 29. |
-| `group` | integer or null | yes |  | The pair a stall belongs to, 0 to 6; null for anything else. |
+| `at` | integer | yes |  | Its place in walking order, from 0. |
+| `group` | integer or null | yes |  | The pair a stall belongs to, from 0; null for anything else. |
 | `id` | string | yes |  |  |
 | `kind` | string | yes |  | gate, stall, tram, show, meadow, puddle, well or surprise. |
 | `price` | integer | yes |  | What it costs to buy or visit: a stall, a show or the puddle. 0 for anything else. |
@@ -5829,7 +5841,7 @@ String.
 |---|---|---|---|---|
 | `at` | string (date-time) | yes |  |  |
 | `log` | array of object | yes |  |  |
-| `log[].args` | any | yes |  | The details, by kind: amounts, spaces (0 to 29) and seats. |
+| `log[].args` | any | yes |  | The details, by kind: amounts, spaces by their place in the park and seats. |
 | `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
@@ -5846,15 +5858,16 @@ String.
 | `legal.place` | array of integer | yes |  | The spaces your free stall may go on; send one with the place action. |
 | `legal.roll` | boolean | yes |  |  |
 | `log` | array of object | yes |  |  |
-| `log[].args` | any | yes |  | The details, by kind: amounts, spaces (0 to 29) and seats. |
+| `log[].args` | any | yes |  | The details, by kind: amounts, spaces by their place in the park and seats. |
 | `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
-| `owners` | array of integer or null | yes |  | The seat that owns each space, 0 to 29, or null. |
+| `owners` | array of integer or null | yes |  | The seat that owns each space of the park, or null. |
+| `park` | [`GamePark`](#gamepark) | yes |  | The park it is played in; get_board has its spaces. |
 | `phase` | string | yes | one of `roll`, `choose`, `finished` |  |
 | `players` | array of object | yes |  |  |
-| `players[].at` | integer | yes |  | The space they stand on, 0 to 29. |
+| `players[].at` | integer | yes |  | The space they stand on, by its place in the park. |
 | `players[].auto` | boolean | yes |  | Whether the computer is playing this person's seat for them. |
 | `players[].bot` | boolean | yes |  |  |
 | `players[].cash` | integer | yes |  |  |

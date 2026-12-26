@@ -78,7 +78,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`game_move`](#game_move) | [`POST /api/games/{id}/move`](api.md#post-apigamesidmove) | any key | Make a move |
 | [`game_redo`](#game_redo) | [`POST /api/games/{id}/redo`](api.md#post-apigamesidredo) | any key | Redo a move |
 | [`game_undo`](#game_undo) | [`POST /api/games/{id}/undo`](api.md#post-apigamesidundo) | any key | Undo a move |
-| [`get_board`](#get_board) | [`GET /api/board`](api.md#get-apiboard) | any key | See the park's spaces |
+| [`get_board`](#get_board) | [`GET /api/board`](api.md#get-apiboard) | any key | See a park's spaces |
 | [`get_game`](#get_game) | [`GET /api/games/{id}`](api.md#get-apigamesid) | any key | See a table |
 | [`get_game_history`](#get_game_history) | [`GET /api/games/{id}/history`](api.md#get-apigamesidhistory) | any key | List a game's moves |
 | [`get_game_version`](#get_game_version) | [`GET /api/games/{id}/history/{version}`](api.md#get-apigamesidhistoryversion) | any key | See an earlier board |
@@ -1009,6 +1009,7 @@ Open a table and take its first seat. You are its host.
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
+| `park` | string | no | one of `clover`, `amusement`; default `amusement` | The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7. |
 
 ## create_my_login_link
 
@@ -1319,7 +1320,7 @@ Take back the latest move, whoever made it. The computer players wait until some
 
 ## get_board
 
-The park: every space in walking order, with what it costs.
+A park: every space in walking order, with what it costs.
 
 |  |  |
 |---|---|
@@ -1331,6 +1332,7 @@ The park: every space in walking order, with what it costs.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `park` | string | no | one of `clover`, `amusement`; default `amusement` | Which park: amusement or clover. A table's own is in its park. |
 
 ## get_game
 

@@ -2332,6 +2332,15 @@
             "default": 2500,
             "description": "How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.",
             "type": "integer"
+          },
+          "park": {
+            "default": "amusement",
+            "description": "The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7.",
+            "enum": [
+              "clover",
+              "amusement"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -2954,17 +2963,27 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
-        "title": "See the park's spaces"
+        "title": "See a park's spaces"
       },
-      "description": "The park: every space in walking order, with what it costs.",
+      "description": "A park: every space in walking order, with what it costs.",
       "inputSchema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "park": {
+            "default": "amusement",
+            "description": "Which park: amusement or clover. A table's own is in its park.",
+            "enum": [
+              "clover",
+              "amusement"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "name": "get_board",
       "route": "GET /api/board",
-      "title": "See the park's spaces"
+      "title": "See a park's spaces"
     },
     {
       "adminOnly": false,
