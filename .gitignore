@@ -59,3 +59,6 @@ $RECYCLE.BIN/
 node_modules/
 test-results/
 playwright-report/
+
+# Official Hasbro PDFs. Get them with ./download-official-docs.sh
+/official-docs/
