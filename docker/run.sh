@@ -86,7 +86,7 @@ resolve_data_dir
 # (confirm_docker_changes), and on top of that: never the root or a home directory, and only a
 # directory that is new, empty, or already this app's (it has control.db or the
 # marker this script leaves).
-DATA_MARKER=".pocket-park-data"
+DATA_MARKER=".monopoly-junior-data"
 case "$DATA_DIR" in
 	""|"/"|"$HOME"|"$( dirname "$HOME" )")
 		echo "ERROR: docker.data_dir is ${DATA_DIR:-/}, which would hand that whole directory to" >&2

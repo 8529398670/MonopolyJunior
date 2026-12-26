@@ -38,10 +38,10 @@ rem
 rem Where it differs from run.sh, Windows forces it:
 rem
 rem   - A running .exe cannot be overwritten. The build goes to .run\ and is
-rem     copied over pocket-park.exe only once the old server has exited;
+rem     copied over monopoly-junior.exe only once the old server has exited;
 rem     one-off runs use the copy in .run\ and never touch the server's.
 rem   - There is no pid file. The old server is whatever process is running
-rem     this checkout's pocket-park.exe, which a full path pins down
+rem     this checkout's monopoly-junior.exe, which a full path pins down
 rem     exactly, so a stale pid can never point at something else.
 rem   - Windows cannot send SIGTERM to another console's process, so the old
 rem     server is killed rather than drained. redb is crash-safe, and the
@@ -58,7 +58,7 @@ rem the value is printed, not run. Validate already refuses those characters.
 cd /d "%~dp0.."
 
 
-set "BINARY=%CD%\pocket-park.exe"
+set "BINARY=%CD%\monopoly-junior.exe"
 set "RUN_DIR=%CD%\.run"
 set "BUILT=%RUN_DIR%\target\debug\server.exe"
 
@@ -76,7 +76,7 @@ rem what changed. This is the dev profile, not --release, as in scripts/lib.sh:
 rem Cargo.toml compiles the dependencies optimized even in dev, they are cached
 rem after the first build, and an edit recompiles only this crate,
 rem incrementally. The build goes into .run\target so the running server's .exe
-rem is never touched; it is copied over pocket-park.exe once the old server
+rem is never touched; it is copied over monopoly-junior.exe once the old server
 rem has exited.
 rem
 rem This happens before anything is stopped, so a build error leaves the server
@@ -121,7 +121,7 @@ if not defined config_file exit /b 1
 
 rem First run on this checkout: config\config.yaml is gitignored, so a fresh
 rem clone has none. Without one here the binary would quietly create
-rem %USERPROFILE%\.config\pocket-park\config.yaml instead, which is the
+rem %USERPROFILE%\.config\monopoly-junior\config.yaml instead, which is the
 rem right thing for a portable binary and the wrong one for a checkout. Write it
 rem here and stop, like docker\run.sh, so it gets looked at before the first start.
 if "%config_exists%"=="true" goto migrate
@@ -170,7 +170,7 @@ exit /b 1
 
 :stop_old
 rem Stop the copy this checkout started last: any process whose image is this
-rem checkout's pocket-park.exe. The path goes to PowerShell through the
+rem checkout's monopoly-junior.exe. The path goes to PowerShell through the
 rem environment rather than inside the command, so no character in it (a
 rem quote in a user name, say) can break the quoting.
 set "RUN_EXE=%BINARY%"
@@ -217,7 +217,7 @@ if not "%language_on_disk%"=="true" set "LANGUAGE_NOTE=embedded copy  (no file a
 set "CONTROL_NOTE=%control_socket_path%  (manage works while it runs)"
 if not "%control_socket%"=="true" set "CONTROL_NOTE=off (server.control_socket: false) -- manage needs the server stopped"
 
-echo Starting pocket-park %VERSION% (commit %COMMIT%)
+echo Starting monopoly-junior %VERSION% (commit %COMMIT%)
 setlocal EnableDelayedExpansion
 echo(  url       !url!
 endlocal

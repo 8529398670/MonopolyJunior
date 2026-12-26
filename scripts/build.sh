@@ -88,7 +88,7 @@ triple_for() {
 HOST_TRIPLE="$( rustc -vV | sed -n 's/^host: //p' )"
 
 # Version metadata, stamped into the binary and readable later with
-# `./pocket-park version`. Being able to ask a binary what it is beats
+# `./monopoly-junior version`. Being able to ask a binary what it is beats
 # guessing from a filename once a few copies are in circulation. It reaches the
 # compiler as BUILD_* variables, which the program reads with option_env!; the
 # running server reads no environment.
@@ -218,10 +218,10 @@ To run one (<os> and <arch> as in its file name):
 
 That is the whole command. No files need to sit beside it -- the frontend is
 compiled in. Its one config file is ./config/config.yaml if there is one under
-the directory it is started from, else ~/.config/pocket-park/config.yaml,
+the directory it is started from, else ~/.config/monopoly-junior/config.yaml,
 which it creates on first run along with the rest of its state:
 
-  ~/.config/pocket-park/
+  ~/.config/monopoly-junior/
     config.yaml     every setting; the owner can change most of them from
                     the Settings screen while it runs (mode 0600)
     secret.key      the key that encrypts the database (mode 0600)

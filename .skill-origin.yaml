@@ -2,8 +2,8 @@
 # updates it. Commit it: it is how an update knows where this app started.
 skill: rust-webserver
 commit: 341f57e3d7f07602d158224db7bda62dc43c40a4
-project_name: "Pocket Park"
-slug: pocket-park
+project_name: "Monopoly Junior"
+slug: monopoly-junior
 port: 28430
 features: [files, api_keys, mcp, webhooks, invite_links, passwords, two_factor, metrics, backups]
 pruned: []

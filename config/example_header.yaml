@@ -10,7 +10,7 @@
 #
 # There is no key to fill in: the secret key lives in config/secret.key, which
 # the server writes on its first start (as long as there is no database yet).
-# Or skip the copy: `pocket-park config init` (or `cargo run -- config init`)
+# Or skip the copy: `monopoly-junior config init` (or `cargo run -- config init`)
 # writes config/config.yaml and config/secret.key in one go. scripts/run.sh
 # and docker/run.sh do that for you on their first run.
 #

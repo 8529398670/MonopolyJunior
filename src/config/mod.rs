@@ -45,7 +45,7 @@ pub fn name() -> &'static str {
 }
 
 fn fill_placeholders( text: &str ) -> String {
-	text.replace( "pocket-park" , slug() ).replace( "Pocket Park" , name() )
+	text.replace( "monopoly-junior" , slug() ).replace( "Monopoly Junior" , name() )
 }
 
 /// `config/defaults.yaml`, embedded, with the project's name filled in.

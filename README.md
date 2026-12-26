@@ -1,13 +1,13 @@
 # Monopoly Junior
 
-Two things live here: **Pocket Park**, a multiplayer browser game, and a rules
-reference for the different editions of Monopoly Junior.
+Two things live here: a multiplayer browser game, and a rules reference for the
+different editions of Monopoly Junior.
 
 This is not an official Hasbro project. MONOPOLY is a trademark of Hasbro. The
-game uses its own name, board layout, characters, wording and pictures. Nothing
+game uses its own board layout, characters, wording and pictures. Nothing
 from `docs/` or `official-docs/` is shown in it or built into its image.
 
-## Pocket Park
+## The game
 
 A game for 2 to 4 players, people or computers, on phones and computers. It
 follows the mechanics of the 1990 amusement park edition

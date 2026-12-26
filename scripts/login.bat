@@ -104,7 +104,7 @@ set "MANAGE_ARGS=reissue-login --user-id %USER_ID%%LINK_FLAGS%"
 if defined NEW_NAME set MANAGE_ARGS=create-login --name "%NEW_NAME%" --role %ROLE%%LINK_FLAGS%
 if "%LIST%"=="true" (set "MANAGE_ARGS=list-users" & set "START=false")
 
-set "BINARY=%CD%\pocket-park.exe"
+set "BINARY=%CD%\monopoly-junior.exe"
 set "RUN_DIR=%CD%\.run"
 set "BUILT=%RUN_DIR%\target\debug\server.exe"
 if not exist "%RUN_DIR%" mkdir "%RUN_DIR%"
@@ -132,7 +132,7 @@ exit /b 1
 :have_config
 
 rem Is this checkout's server running? Any process whose image is its
-rem pocket-park.exe -- the same test scripts\run.bat stops it by.
+rem monopoly-junior.exe -- the same test scripts\run.bat stops it by.
 set "RUN_EXE=%BINARY%"
 set "LOCAL_PID="
 for /f "delims=" %%p in ('powershell -NoProfile -Command "@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $env:RUN_EXE })[0].ProcessId" 2^>nul') do set "LOCAL_PID=%%p"

@@ -24,8 +24,8 @@ config/.config.yaml.*
 docker/
 scripts/
 misc/
-/pocket-park
-/pocket-park.exe
+/monopoly-junior
+/monopoly-junior.exe
 # Rules notes and downloaded rulebooks: reference for development only.
 docs/
 official-docs/

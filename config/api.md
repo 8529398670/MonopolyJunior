@@ -1,4 +1,4 @@
-# Pocket Park API
+# Monopoly Junior API
 
 Every route this server answers, apart from the pages at /login/*, /join/*, /i/{scope} and /docs/*. Generated from the code by scripts/api_docs.sh: an app's own routes get their docs the same way, and a test fails until they do.
 

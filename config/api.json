@@ -2773,7 +2773,7 @@
   },
   "info": {
     "description": "Every route this server answers, apart from the pages at /login/*, /join/*, /i/{scope} and /docs/*. Generated from the code by scripts/api_docs.sh: an app's own routes get their docs the same way, and a test fails until they do.",
-    "title": "Pocket Park API",
+    "title": "Monopoly Junior API",
     "version": "1.0.0"
   },
   "openapi": "3.1.0",

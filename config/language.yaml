@@ -13,7 +13,7 @@
 # the signed-out page needs text too. Never put anything secret in it.
 
 app:
-  title: "Pocket Park"
+  title: "Monopoly Junior"
   tagline: "Stalls, trams and surprises for 2 to 4."
   # Shown to an account with the viewer role, above every screen.
   view_only_badge: "View only"

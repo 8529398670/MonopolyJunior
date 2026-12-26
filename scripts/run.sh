@@ -67,7 +67,7 @@ read_server_config
 
 # First run on this checkout: config/config.yaml is gitignored, so a fresh
 # clone has none. Without one here the binary would quietly create
-# ~/.config/pocket-park/config.yaml instead, which is the right thing for
+# ~/.config/monopoly-junior/config.yaml instead, which is the right thing for
 # a portable binary and the wrong one for a checkout. Write it here and stop,
 # like docker/run.sh, so it gets looked at before the first start.
 if [ "$config_exists" != "true" ]; then

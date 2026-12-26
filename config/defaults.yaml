@@ -1,4 +1,4 @@
-# Pocket Park -- the one configuration file.
+# Monopoly Junior -- the one configuration file.
 #
 # Everything is configured here: the server, the Docker container, and the
 # portable build. Nothing reads environment variables. Every key is optional;
@@ -22,15 +22,15 @@
 #
 #   ./config/config.yaml               a source checkout; also what every
 #                                      script in scripts/ and docker/ reads
-#   ~/.config/pocket-park/config.yaml   a portable binary run anywhere else
+#   ~/.config/monopoly-junior/config.yaml   a portable binary run anywhere else
 #
 # If neither exists the server writes the second one, and a secret.key beside
-# it, on first run. `pocket-park config init` writes both into ./config/
-# the same way, and `pocket-park config check` validates whichever is in use.
+# it, on first run. `monopoly-junior config init` writes both into ./config/
+# the same way, and `monopoly-junior config check` validates whichever is in use.
 #
 # Relative paths resolve against the project directory: the folder that holds
 # config/ (in a checkout, and /app in the container), or the folder holding
-# this file when it is not in a config/ folder (~/.config/pocket-park/).
+# this file when it is not in a config/ folder (~/.config/monopoly-junior/).
 #
 # An unknown key is an error, not a silently ignored typo.
 
@@ -38,7 +38,7 @@ app:
   # The app's name where the server needs one: the brand icon and the web
   # manifest, the startup log, backups, and the MCP server's name. The page
   # title is not this: it is app.title in language.yaml. [restart]
-  name: "Pocket Park"
+  name: "Monopoly Junior"
 
   # Where this app's source lives, e.g. https://github.com/you/app -- just the
   # repository, no /tree or /blob path. Links to files in it, such as the API
@@ -90,7 +90,7 @@ server:
   public_url: ""
 
   # Where the database, the control socket and app storage live. Empty means
-  # ~/.config/pocket-park/. Ignored inside the container, which always
+  # ~/.config/monopoly-junior/. Ignored inside the container, which always
   # uses /app/data (mounted from docker.data_dir) and keeps the socket on its
   # tmpfs. [restart]
   app_dir: ""
@@ -112,7 +112,7 @@ server:
   # Named per project: browsers share cookies across every port on a host,
   # so two local projects both using "session" would log each other out.
   # Changing it signs everyone out. [restart]
-  cookie_name: pocket-park_session
+  cookie_name: monopoly-junior_session
 
   # The app runs behind Cloudflare Tunnel: cloudflared on the host, the app
   # in Docker published on docker.bind_address (127.0.0.1), so cloudflared
@@ -335,8 +335,8 @@ transfer:
 # [scripts] Read by docker/run.sh, which applies a change the next time it
 # runs. Edit these on the host: inside the container they are read-only.
 docker:
-  image: pocket-park
-  container: pocket-park
+  image: monopoly-junior
+  container: monopoly-junior
 
   # The host side of the published port. 127.0.0.1 keeps it reachable only
   # from this machine -- put nginx/Caddy/Traefik in front for TLS. The
@@ -359,7 +359,7 @@ docker:
 
 # [scripts] Read by scripts/build.sh.
 build:
-  binary_name: pocket-park
+  binary_name: monopoly-junior
   output_dir: dist
 
   # `scripts/build.sh <os/arch> ...` overrides this list for one run.

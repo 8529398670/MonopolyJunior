@@ -1,4 +1,4 @@
-# Pocket Park MCP tools
+# Monopoly Junior MCP tools
 
 This file is generated: do not edit it. Change the tools next to their handlers and run `scripts/api_docs.sh`. Every route is in [api.md](api.md).
 

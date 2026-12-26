@@ -4,10 +4,10 @@
 use std::sync::LazyLock;
 
 /// The name people see.
-pub const NAME: &str = "Pocket Park";
+pub const NAME: &str = "Monopoly Junior";
 
 /// The name machines see: the app directory, the binary, the image.
-pub const SLUG: &str = "pocket-park";
+pub const SLUG: &str = "monopoly-junior";
 
 /// Which build is running (OPS-11).
 #[derive( Debug , Clone , PartialEq , Eq )]
