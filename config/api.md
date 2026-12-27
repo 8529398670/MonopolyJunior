@@ -20,6 +20,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Chat](#chat)
 - [Games](#games)
 - [Instances](#instances)
+- [Messages](#messages)
 - [Schemas](#schemas)
 
 ## Calling the API
@@ -49,6 +50,9 @@ An error reply is a JSON object whose `error` says what went wrong.
 
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
+| POST | [`/api/account/avatar`](#post-apiaccountavatar) | Set your avatar | browser session or API key, anyone signed in |
+| POST | [`/api/account/avatar/clear`](#post-apiaccountavatarclear) | Remove your avatar | browser session or API key, anyone signed in |
+| POST | [`/api/account/avatar/image`](#post-apiaccountavatarimage) | Upload an avatar picture | browser session or API key, anyone signed in |
 | POST | [`/api/account/login-link`](#post-apiaccountlogin-link) | A login link for yourself | browser session or API key, anyone signed in |
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | POST | [`/api/account/password`](#post-apiaccountpassword) | Set or clear your password | browser session only, anyone signed in |
@@ -74,6 +78,89 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/logs/events`](#post-apilogsevents) | Record what happened on the page | browser session or API key, anyone signed in |
 | GET | [`/api/me`](#get-apime) | Who am I | browser session or API key, anyone signed in |
 | GET | [`/api/team`](#get-apiteam) | List team | browser session or API key, anyone signed in |
+
+### POST /api/account/avatar
+
+Set your avatar
+
+An icon or an emoji on one of 12 colors. It replaces a picture.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_avatar`](mcp.md#set_avatar) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `color` | integer | no | 0 to 11; default `0` | The background: 0 to 11. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `emoji` | string or null | no |  | For an emoji: a single emoji. |
+| `icon` | string or null | no |  | For an icon: one the account screen offers, a Bootstrap icon's name without bi-, such as star-fill. |
+| `kind` | string | yes | one of `icon`, `emoji` |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `person` | [`Person`](#person) | yes |  | You, with the avatar as it is now. |
+
+### POST /api/account/avatar/clear
+
+Remove your avatar
+
+Back to your initials.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`clear_avatar`](mcp.md#clear_avatar) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `person` | [`Person`](#person) | yes |  | You, with the avatar as it is now. |
+
+### POST /api/account/avatar/image
+
+Upload an avatar picture
+
+The body is a PNG of at most 2048 by 2048 pixels, within server.body_limit_bytes. It is cropped to a square and kept at 128 by 128; nothing else from the file is kept. A browser session sends its csrf token in the X-CSRF-Token header.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Picture bytes: MCP messages are JSON. Send the file to this address with the same key. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Request body**
+
+Raw bytes, as `application/octet-stream`.
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `person` | [`Person`](#person) | yes |  | You, with the avatar as it is now. |
 
 ### POST /api/account/login-link
 
@@ -5879,6 +5966,245 @@ The disk, and each instance's share
 | `instances[].bytes` | integer | yes |  | Everything in the instance's folder: database, files and log. |
 | `instances[].iid` | string | yes |  |  |
 
+## Messages
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/conversations`](#get-apiconversations) | List your conversations | browser session or API key, anyone signed in |
+| GET | [`/api/conversations/{user_id}`](#get-apiconversationsuser_id) | Read a conversation | browser session or API key, anyone signed in |
+| POST | [`/api/conversations/{user_id}/messages`](#post-apiconversationsuser_idmessages) | Send a direct message | browser session or API key, anyone signed in |
+| POST | [`/api/conversations/{user_id}/messages/{seq}/delete`](#post-apiconversationsuser_idmessagesseqdelete) | Delete a direct message | browser session or API key, anyone signed in |
+| POST | [`/api/conversations/{user_id}/messages/{seq}/edit`](#post-apiconversationsuser_idmessagesseqedit) | Edit a direct message | browser session or API key, anyone signed in |
+| POST | [`/api/conversations/{user_id}/read`](#post-apiconversationsuser_idread) | Mark a conversation read | browser session or API key, anyone signed in |
+| GET | [`/api/people`](#get-apipeople) | List the people here | browser session or API key, anyone signed in |
+| GET | [`/api/people/{user_id}/avatar.png`](#get-apipeopleuser_idavatarpng) | Someone's avatar picture | browser session or API key, anyone signed in |
+
+### GET /api/conversations
+
+List your conversations
+
+Your direct messages: who with, the newest message and how many you have not read.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_conversations`](mcp.md#list_conversations) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `conversations` | array of [`Conversation`](#conversation) | yes |  | The one with the newest message first. |
+| `unread` | integer | yes |  | Unread messages in all of them. |
+
+### GET /api/conversations/{user_id}
+
+Read a conversation
+
+Your messages with one person. Only the two of you can read them. Reading them here does not mark them read: mark_conversation_read does.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_conversation`](mcp.md#get_conversation) |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes | at least 1 | The other person's id, from list_people. |
+| `before` | query | integer | no | at least 1 | Only messages before this seq: the oldest one you have. |
+| `limit` | query | integer | no | 1 to 200; default `50` | Messages to return. Default 50. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `can_write` | boolean | yes |  | Whether they can still be written to. |
+| `messages` | array of [`DirectMessage`](#directmessage) | yes |  | The newest ones, oldest first. |
+| `more` | boolean | yes |  | Whether there are older ones. |
+| `read_seq` | integer | yes |  | The newest seq you have read. |
+| `with` | [`Person`](#person) | yes |  |  |
+
+### POST /api/conversations/{user_id}/messages
+
+Send a direct message
+
+Write to one person. Only the two of you can read it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`send_direct_message`](mcp.md#send_direct_message) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes | at least 1 | The other person's id, from list_people. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `text` | string | yes | at most 2000 characters | 1 to 2000 characters. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `message` | [`DirectMessage`](#directmessage) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+
+### POST /api/conversations/{user_id}/messages/{seq}/delete
+
+Delete a direct message
+
+Take back a message of your own, for both of you. It cannot be undone.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`delete_direct_message`](mcp.md#delete_direct_message) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes | at least 1 | The other person's id. |
+| `seq` | path | integer | yes |  | The message's seq. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `message` | [`DirectMessage`](#directmessage) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+
+### POST /api/conversations/{user_id}/messages/{seq}/edit
+
+Edit a direct message
+
+Change a message of your own.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`edit_direct_message`](mcp.md#edit_direct_message) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes | at least 1 | The other person's id. |
+| `seq` | path | integer | yes |  | The message's seq. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `text` | string | yes | at most 2000 characters | 1 to 2000 characters. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `message` | [`DirectMessage`](#directmessage) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+
+### POST /api/conversations/{user_id}/read
+
+Mark a conversation read
+
+Mark a conversation read up to a message. It never goes back.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`mark_conversation_read`](mcp.md#mark_conversation_read) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes | at least 1 | The other person's id. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `seq` | integer | yes |  | The newest message you have seen. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `read_seq` | integer | yes |  |  |
+
+### GET /api/people
+
+List the people here
+
+Everyone with an account that works, yourself included, with their avatars.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_people`](mcp.md#list_people) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `people` | array of [`Person`](#person) | yes |  | By name. |
+| `total` | integer | yes |  |  |
+
+### GET /api/people/{user_id}/avatar.png
+
+Someone's avatar picture
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: Picture bytes: MCP messages are JSON. GET this address with the same key. |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `user_id` | path | integer | yes | at least 1 |  |
+| `v` | query | integer | no |  | The picture's version, from the avatar's image: a new picture has a new address. |
+
+**Reply 200**: 128 by 128 pixels
+
+Text, as `image/png`.
+
 ## Schemas
 
 The shapes the routes above refer to by name.
@@ -5934,6 +6260,16 @@ The shapes the routes above refer to by name.
 | `usage` | string | yes |  |  |
 | `user_id` | integer | yes |  |  |
 
+### Avatar
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `color` | integer | yes |  | The background: a number into the page's 12 colors, from 0. |
+| `emoji` | string | no |  | For an emoji: the one emoji. |
+| `icon` | string | no |  | For an icon: a Bootstrap icon's name without bi-. |
+| `image` | integer | no |  | For a picture: its version, for the v of its address. It changes with every picture. |
+| `kind` | string | yes | one of `icon`, `emoji`, `image` |  |
+
 ### BulkReply
 
 | Field | Type | Required | Limits | Description |
@@ -5952,6 +6288,29 @@ The shapes the routes above refer to by name.
 | `reply` | object | no |  | When it worked: the route's own reply, if it has one. |
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
+
+### Conversation
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `can_write` | boolean | yes |  | Whether they can still be written to. |
+| `last_at` | string (date-time) | yes |  |  |
+| `last_deleted` | boolean | yes |  |  |
+| `last_mine` | boolean | yes |  | Whether you wrote the newest message. |
+| `last_text` | string | yes |  | The start of the newest message. Empty when it was deleted. |
+| `unread` | integer | yes |  | Messages from them you have not read, counted up to 100. |
+| `with` | [`Person`](#person) | yes |  | The other person. |
+
+### DirectMessage
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `deleted` | boolean | yes |  |  |
+| `edited` | boolean | yes |  |  |
+| `seq` | integer | yes |  | Its number in this conversation; higher is newer. |
+| `text` | string | yes |  | Empty when it was deleted. |
+| `user_id` | integer | yes |  | Who wrote it. |
 
 ### Error
 
@@ -6337,6 +6696,14 @@ One of these:
 | `revoked_at` | string (date-time) | no |  |  |
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
+
+### Person
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `avatar` | [`Avatar`](#avatar) | no |  | Absent when they have not set one: their initials are shown. |
+| `display_name` | string | yes |  |  |
+| `id` | integer | yes |  |  |
 
 ### PortalAccount
 

@@ -26,6 +26,11 @@ const Play = {
 			if ( Table.replaying && Replay.playing ) Replay.next();
 		};
 		Changes.watch( "games" , { screen: "play" , refresh: () => this.load() } );
+		window.addEventListener( "people-changed" , () => {
+			if ( !this.game ) return;
+			if ( this.game.status === "lobby" ) this.renderLobby();
+			this.renderPlayers();
+		} );
 		window.addEventListener( "nav" , () => this.onNav() );
 	},
 
@@ -162,7 +167,7 @@ const Play = {
 		const seats = game.seats.map( ( seat ) => Dom.el( "li" , { class: "lobby-seat" , children: [
 			Art.face( seat.character , "player-face" ),
 			Dom.el( "span" , { class: "lobby-seat-name" , children: [
-				Dom.el( "span" , { class: "fw-semibold text-truncate" , text: seat.name } ),
+				Dom.el( "span" , { class: "fw-semibold d-flex align-items-center gap-1 min-w-0" , children: [ !seat.bot && Avatar.of( seat.user_id , seat.name , "xs" ) , Dom.el( "span" , { class: "text-truncate" , text: seat.name } ) ].filter( Boolean ) } ),
 				Dom.el( "span" , { class: "small text-body-secondary" , text: seat.bot ? Words.fill( "games.bot_level" , { level: I18n.get( "games.levels." + seat.level ) } ) : I18n.get( "characters." + seat.character ) } ),
 			] } ),
 			seat.user_id === game.host_id && Dom.badge( I18n.get( "games.host_badge" ) , "secondary" ),
@@ -273,6 +278,7 @@ const Play = {
 				player && player.auto && Dom.badge( I18n.get( "play.auto_badge" ) , "info" ),
 			].filter( Boolean );
 			const stalls = view ? Board.spaces.map( ( space , at ) => ( view.owners[ at ] === index ? Board.name( at ) : null ) ).filter( Boolean ) : [];
+			const write = !seat.bot && seat.user_id !== this.me.id && Avatar.people.has( seat.user_id ) && Dom.el( "a" , { class: "btn btn-sm btn-link ms-auto" , attrs: { href: "/messages/" + seat.user_id , "data-write": "" , "aria-label": Words.fill( "direct.write" , { name: seat.name } ) , title: Words.fill( "direct.write" , { name: seat.name } ) } , children: [ Dom.el( "i" , { class: "bi bi-envelope" , attrs: { "aria-hidden": "true" } } ) ] } );
 			let swap = null;
 			if ( manage && seat.user_id !== this.me.id && ( !seat.bot || seat.human ) ) {
 				swap = Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: I18n.get( seat.bot ? "play.seat_back" : "play.seat_bot" ) , attrs: { type: "button" , "data-write": "" } , on: { click: () => this.act( "seat-bot" , { seat: index , bot: !seat.bot } ) } } );
@@ -290,7 +296,7 @@ const Play = {
 			return Dom.el( "li" , { class: "list-group-item px-0 d-flex gap-2" , children: [
 				Art.face( seat.character , "player-face" ),
 				Dom.el( "div" , { class: "min-w-0 flex-grow-1" , children: [
-					Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-1" , children: [ Dom.el( "strong" , { class: "text-truncate" , text: seat.name } ) , ...badges ] } ),
+					Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-1" , children: [ !seat.bot && Avatar.of( seat.user_id , seat.name , "xs" ) , Dom.el( "strong" , { class: "text-truncate" , text: seat.name } ) , ...badges , write ].filter( Boolean ) } ),
 					player && Dom.el( "div" , { class: "d-flex align-items-center gap-2" , children: [ Art.money( player.cash ) , Dom.el( "span" , { class: "small text-body-secondary" , text: Words.fill( player.signs === 1 ? "table.signs_one" : "table.signs" , { count: player.signs } ) } ) ] } ),
 					stalls.length > 0 && Dom.el( "div" , { class: "small text-body-secondary" , text: stalls.join( ", " ) } ),
 					swap,

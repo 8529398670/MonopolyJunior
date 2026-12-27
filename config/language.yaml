@@ -39,6 +39,7 @@ nav:
   # Foot of the sidebar, for admins.
   version: "Version {version}"
   games: "Games"
+  messages: "Messages"
   rules: "How to play"
   account: "Account"
   appearance: "Appearance"
@@ -1275,6 +1276,43 @@ play:
   request_toast: "{name} would like to play instead of {seat}."
   request_accept: "Let them play"
   request_decline: "No"
+
+# Direct messages. {name} is the other person.
+direct:
+  search: "Find someone"
+  list_label: "People"
+  others: "Everyone else"
+  nobody: "Nobody else has an account here yet."
+  nobody_found: "Nobody by that name."
+  none: "Pick someone to write to."
+  empty: "Nothing here yet. Say hello!"
+  placeholder: "Write a message"
+  older: "Older messages"
+  back: "Back to everyone"
+  edit_cancel: "Stop editing"
+  closed: "This account is not in use, so it cannot be written to."
+  you: "You: {text}"
+  unread: "{count} unread"
+  write: "Send {name} a message"
+  toast: "New message from {name}"
+  toast_open: "Read"
+
+avatar:
+  heading: "Your picture"
+  description: "How others see you beside your name. In a game you still play as the character you pick."
+  icon: "Icon"
+  emoji: "Emoji"
+  image: "Photo"
+  emoji_own: "Or type one"
+  background: "Background"
+  color: "Color {number}"
+  file: "Choose a photo"
+  file_hint: "Its middle is kept, as a small round picture."
+  not_picture: "That file could not be opened as a picture."
+  remove: "Remove"
+  remove_confirm: "Go back to your initials?"
+  saved: "Picture saved"
+  removed: "Picture removed"
 
 chat:
   label: "Message"

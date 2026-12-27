@@ -181,9 +181,9 @@ pub fn viewer_may_call( method: &str , path: &str ) -> bool {
 	is_read( method ) || ( method == "POST" && ( VIEWER_WRITES.contains( &path ) || ends_a_session ) )
 }
 
-/// The sign-in settings: what someone looking through a view link may not even
-/// read (AUTH-66).
-const SIGN_IN_SETTINGS: &[ &str ] = &[
+/// What someone looking through a view link may not even read: the sign-in
+/// settings (AUTH-66), and direct messages, which are another person's too.
+const HIDDEN_FROM_VIEWS: &[ &str ] = &[
 	"/api/account/sessions",
 	"/api/bulk/account/sessions",
 	"/api/account/login-link",
@@ -193,10 +193,11 @@ const SIGN_IN_SETTINGS: &[ &str ] = &[
 	"/api/account/pin",
 	"/api/keys",
 	"/api/bulk/keys",
+	"/api/conversations",
 ];
 
 fn view_link_may_call( method: &str , path: &str ) -> bool {
-	let is_hidden = SIGN_IN_SETTINGS.iter().any( |hidden| {
+	let is_hidden = HIDDEN_FROM_VIEWS.iter().any( |hidden| {
 		path.strip_prefix( hidden ).is_some_and( |rest| rest.is_empty() || rest.starts_with( '/' ) )
 	} );
 	( method == "POST" && path == "/api/logout" ) || ( is_read( method ) && !is_hidden )
@@ -217,7 +218,7 @@ pub fn view_only( actor: &Actor , method: &str , path: &str ) -> Result<() , Ref
 		return Ok( () );
 	}
 	if actor.is_viewing() && !view_link_may_call( method , path ) {
-		let message = "a view link shows the account read-only, without its sign-in settings";
+		let message = "a view link shows the account read-only, without its sign-in settings and messages";
 		return Err( forbidden( code::VIEW_ONLY , message ) );
 	}
 	if actor.role <= Role::Viewer && path != "/mcp" && !viewer_may_call( method , path ) {
@@ -318,6 +319,8 @@ mod tests {
 			"/api/keys",
 			"/api/keys/self/rotate",
 			"/api/bulk/account/sessions/revoke",
+			"/api/conversations",
+			"/api/conversations/2",
 		] {
 			assert!( !allowed( "GET" , path ) , "{path}" );
 		}

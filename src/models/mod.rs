@@ -9,7 +9,9 @@
 
 pub mod api_keys;
 pub mod attempts;
+pub mod avatar;
 pub mod credentials;
+pub mod direct;
 pub mod games;
 pub mod login_tokens;
 pub mod messages;

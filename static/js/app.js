@@ -327,15 +327,18 @@ const App = {
 			loading.push( Files.init( me ) );
 			// The tables are an instance's own too.
 			Art.init();
+			loading.push( Avatar.init( me ) );
 			Sound.init();
 			Table.init( me );
 			Replay.init();
 			Chat.init();
+			AvatarPicker.init();
+			loading.push( Direct.init( me ) );
 			Play.init( me );
 			loading.push( Games.init( me ) );
 			Rules.init();
 		} else {
-			[ "games-panel" , "play-panel" , "rules-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , false ) );
+			[ "games-panel" , "play-panel" , "messages-panel" , "avatar-panel" , "rules-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , false ) );
 			Nav.fallback = "account";
 		}
 

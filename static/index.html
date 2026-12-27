@@ -34,9 +34,9 @@
 			<!-- The menu button, left, beside the sidebar it controls: on a phone it
 			     slides the sidebar in, on a wide screen it collapses and expands it
 			     (remembered in this browser). See Nav.toggleSidebar. -->
-			<button id="sidebar-toggle" class="btn btn-link app-icon-button" type="button"
+			<button id="sidebar-toggle" class="btn btn-link app-icon-button position-relative" type="button"
 					aria-controls="sidebar" data-i18n-attr="aria-label:nav.menu,title:nav.menu" hidden>
-				<i class="bi bi-list" aria-hidden="true"></i>
+				<i class="bi bi-list" aria-hidden="true"></i><span id="menu-dot" class="news-dot" hidden></span>
 			</button>
 			<!-- The app's name is the way home, from any screen. -->
 			<a href="/" class="navbar-brand fw-semibold me-auto app-brand">
@@ -82,8 +82,9 @@
 					<!-- The game first, then Account, whose second line names who is signed in
 					     (App.labelAccount). -->
 					<a class="nav-link" href="/games" data-nav="games"><i class="bi bi-dice-5-fill" aria-hidden="true"></i><span data-i18n="nav.games"></span></a>
+					<a class="nav-link" href="/messages" data-nav="messages"><i class="bi bi-chat-dots" aria-hidden="true"></i><span data-i18n="nav.messages"></span><span id="nav-messages-unread" class="unread-badge ms-auto" hidden></span></a>
 					<a class="nav-link" href="/how-to-play" data-nav="rules"><i class="bi bi-question-circle" aria-hidden="true"></i><span data-i18n="nav.rules"></span></a>
-					<a class="nav-link" href="/account" data-nav="account"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
+					<a class="nav-link" href="/account" data-nav="account"><span id="sidebar-avatar" class="d-inline-flex" aria-hidden="true"><i class="bi bi-person-circle"></i></span><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
 					<a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
 					<a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
 					<a class="nav-link" href="/files" data-nav="files"><i class="bi bi-folder" aria-hidden="true"></i><span data-i18n="nav.files"></span></a>
@@ -466,6 +467,38 @@
 					</div>
 				</section>
 
+				<!-- Direct messages (js/direct.js): the people beside the open
+				     conversation, or one at a time on a phone. -->
+				<section class="view view-wide direct" data-view="messages" data-path="/messages" data-path-prefix="/messages/" id="messages-panel">
+					<div class="direct-people card">
+						<input id="direct-search" class="form-control" type="search" autocomplete="off" data-i18n-attr="placeholder:direct.search,aria-label:direct.search" />
+						<nav id="direct-list" class="direct-list" data-i18n-attr="aria-label:direct.list_label"></nav>
+					</div>
+					<div class="direct-main card">
+						<p id="direct-none" class="m-auto p-3 text-center text-body-secondary" data-i18n="direct.none"></p>
+						<div id="direct-thread" class="direct-thread" hidden>
+							<div class="direct-head">
+								<a href="/messages" class="btn app-icon-button direct-back" data-i18n-attr="aria-label:direct.back,title:direct.back"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+								<h3 id="direct-with" class="direct-with"></h3>
+							</div>
+							<div id="direct-log" class="chat-log" tabindex="0" role="log" data-i18n-attr="aria-label:nav.messages">
+								<button id="direct-older" type="button" class="btn btn-sm btn-link d-block mx-auto" data-i18n="direct.older" hidden></button>
+								<p id="direct-empty" class="text-body-secondary text-center my-4" data-i18n="direct.empty" hidden></p>
+								<div id="direct-items"></div>
+							</div>
+							<div id="direct-editing" class="direct-editing" hidden>
+								<span data-i18n="chat.edit"></span>
+								<button id="direct-edit-cancel" type="button" class="btn-close" data-i18n-attr="aria-label:direct.edit_cancel"></button>
+							</div>
+							<form id="direct-form" class="chat-form align-items-end" autocomplete="off" data-write>
+								<textarea id="direct-text" class="form-control direct-text" rows="1" maxlength="2000" data-i18n-attr="placeholder:direct.placeholder,aria-label:chat.label"></textarea>
+								<button type="submit" class="btn btn-primary" data-i18n-attr="aria-label:chat.send,title:chat.send"><i class="bi bi-send-fill" aria-hidden="true"></i></button>
+							</form>
+							<p id="direct-closed" class="small text-body-secondary mb-0 pt-2" data-i18n="direct.closed" hidden></p>
+						</div>
+					</div>
+				</section>
+
 				<section class="view" data-view="rules" data-path="/how-to-play" id="rules-panel">
 					<p class="view-description" data-i18n="rules.intro"></p>
 					<div id="rules-list" class="rules-grid"></div>
@@ -489,6 +522,43 @@
 									<button type="submit" class="btn btn-primary" data-i18n="account.save_button"></button>
 								</div>
 							</form>
+						</div>
+					</section>
+
+					<!-- How others see you beside your name (js/avatar_picker.js). -->
+					<section id="avatar-panel" class="card" data-write>
+						<div class="card-body">
+							<h3 class="card-title" data-i18n="avatar.heading"></h3>
+							<p class="text-body-secondary" data-i18n="avatar.description"></p>
+							<div class="avatar-picker">
+								<div id="avatar-preview"></div>
+								<div class="min-w-0 flex-grow-1">
+									<div class="btn-group mb-3" role="group" data-i18n-attr="aria-label:avatar.heading">
+										<button id="avatar-kind-icon" type="button" class="btn btn-outline-primary" data-i18n="avatar.icon"></button>
+										<button id="avatar-kind-emoji" type="button" class="btn btn-outline-primary" data-i18n="avatar.emoji"></button>
+										<button id="avatar-kind-image" type="button" class="btn btn-outline-primary" data-i18n="avatar.image"></button>
+									</div>
+									<div id="avatar-part-icon"><div id="avatar-icons" class="avatar-choices" role="group" data-i18n-attr="aria-label:avatar.icon"></div></div>
+									<div id="avatar-part-emoji" hidden>
+										<div id="avatar-emojis" class="avatar-choices" role="group" data-i18n-attr="aria-label:avatar.emoji"></div>
+										<label for="avatar-emoji" class="form-label mt-3" data-i18n="avatar.emoji_own"></label>
+										<input id="avatar-emoji" class="form-control avatar-emoji-own" maxlength="16" autocomplete="off" />
+									</div>
+									<div id="avatar-part-image" hidden>
+										<label for="avatar-file" class="form-label" data-i18n="avatar.file"></label>
+										<input id="avatar-file" type="file" class="form-control" accept="image/*" />
+										<div class="form-text" data-i18n="avatar.file_hint"></div>
+									</div>
+									<div id="avatar-part-color" class="mt-3">
+										<div class="form-label" data-i18n="avatar.background"></div>
+										<div id="avatar-colors" class="avatar-choices" role="group" data-i18n-attr="aria-label:avatar.background"></div>
+									</div>
+									<div class="d-flex flex-wrap gap-2 mt-3">
+										<button id="avatar-save" type="button" class="btn btn-primary" data-i18n="account.save_button"></button>
+										<button id="avatar-remove" type="button" class="btn btn-outline-danger" data-i18n="avatar.remove" hidden></button>
+									</div>
+								</div>
+							</div>
 						</div>
 					</section>
 
@@ -1694,7 +1764,10 @@
 	<script src="/js/board.js"></script>
 	<script src="/js/table.js"></script>
 	<script src="/js/replay.js"></script>
+	<script src="/js/avatar.js"></script>
+	<script src="/js/avatar_picker.js"></script>
 	<script src="/js/chat.js"></script>
+	<script src="/js/direct.js"></script>
 	<script src="/js/play.js"></script>
 	<script src="/js/games.js"></script>
 	<script src="/js/rules.js"></script>

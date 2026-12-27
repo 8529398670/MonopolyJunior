@@ -12,6 +12,7 @@ use macros::schema;
 use serde::de::DeserializeOwned;
 use serde_json::{ Map , Value , json };
 
+use super::avatar::{ self , Avatar };
 use super::mirrors::MirrorPart;
 use super::{ By , Kind , User };
 use crate::db::{ Bucket , Store , Tx , USERS };
@@ -404,6 +405,14 @@ fn app_parts() -> Vec<Part> {
 	// A part of the common case, so the tests can walk one.
 	#[cfg( test )]
 	parts.push( Part::records( "test_notes" , crate::db::IP_NAMES , 20 ) );
+	parts.push( avatar_part() );
+	parts.push( Part::not_copied(
+		"direct_messages",
+		"shared with the person at the other end",
+		None,
+		None,
+		None,
+	) );
 	parts.push( Part::not_copied(
 		"games",
 		"shared with the other players at the table, with its moves and chat",
@@ -646,6 +655,71 @@ fn shortcuts_part() -> Part {
 			mirror: Mirroring::No( "each account keeps its own settings" ),
 		},
 	)
+}
+
+// ---------------------------------------------------------------------------
+// The app's own part: the avatar, with its picture.
+
+fn avatar_part() -> Part {
+	Part::custom(
+		"avatar",
+		Custom {
+			copy: avatar_copy,
+			export: Some( avatar_export ),
+			import: Some( avatar_import ),
+			left: None,
+			mirror: Mirroring::No( "each account keeps its own settings" ),
+		},
+	)
+}
+
+/// An account's avatar as one record: the avatar, and the PNG of a picture.
+#[derive( serde::Serialize , serde::Deserialize )]
+struct AvatarRecord {
+	avatar: Avatar,
+	#[serde( default )]
+	png: Option<String>,
+}
+
+fn avatar_record( tx: &Tx , user_id: u64 ) -> Result<Option<AvatarRecord>> {
+	let Some( avatar ) = tx.get::<User>( USERS , user_id )?.and_then( |user| user.avatar ) else { return Ok( None ) };
+	let png = avatar::picture( tx , user_id )?.map( |png| encryption::base64( &png ) );
+	Ok( Some( AvatarRecord { avatar , png } ) )
+}
+
+/// An avatar goes only to an account with none of its own. It is checked as if
+/// it had been sent: a bundle comes from outside.
+fn avatar_place( tx: &Tx , ctx: &Context , record: Option<AvatarRecord> ) -> Result<PartReport> {
+	let mut report = PartReport::new( "avatar" );
+	let Some( AvatarRecord { avatar: from , png } ) = record else { return Ok( report ) };
+	let target = tx.get::<User>( USERS , ctx.target.id )?.ok_or_else( || not_found( "no such user" ) )?;
+	if target.avatar.is_some() {
+		report.skipped += 1;
+		return Ok( report );
+	}
+	let png = png.and_then( |png| encryption::from_base64( &png ) ).map( |png| avatar::prepare( &png ) ).transpose()?;
+	if !ctx.dry_run {
+		match png {
+			Some( png ) => avatar::set_picture( tx , ctx.target.id , &png )?,
+			None => avatar::set( tx , ctx.target.id , &from.kind , from.icon , from.emoji , from.color )?,
+		};
+	}
+	report.done += 1;
+	Ok( report )
+}
+
+fn avatar_copy( tx: &Tx , ctx: &mut Context ) -> Result<PartReport> {
+	let record = avatar_record( tx , ctx.source.id )?;
+	avatar_place( tx , ctx , record )
+}
+
+fn avatar_export( tx: &Tx , user: &User , out: &mut PartWriter ) -> Result<()> {
+	avatar_record( tx , user.id )?.map_or( Ok( () ) , |record| out.write( &record ) )
+}
+
+fn avatar_import( tx: &Tx , ctx: &mut Context , input: &mut PartReader ) -> Result<PartReport> {
+	let record = input.next()?;
+	avatar_place( tx , ctx , record )
 }
 
 /// The theme fields of an account, as one record.

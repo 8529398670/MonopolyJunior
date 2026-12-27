@@ -293,6 +293,39 @@
         ],
         "type": "object"
       },
+      "Avatar": {
+        "properties": {
+          "color": {
+            "description": "The background: a number into the page's 12 colors, from 0.",
+            "type": "integer"
+          },
+          "emoji": {
+            "description": "For an emoji: the one emoji.",
+            "type": "string"
+          },
+          "icon": {
+            "description": "For an icon: a Bootstrap icon's name without bi-.",
+            "type": "string"
+          },
+          "image": {
+            "description": "For a picture: its version, for the v of its address. It changes with every picture.",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "icon",
+              "emoji",
+              "image"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "color",
+          "kind"
+        ],
+        "type": "object"
+      },
       "BulkReply": {
         "properties": {
           "done": {
@@ -347,6 +380,82 @@
         "required": [
           "index",
           "ok"
+        ],
+        "type": "object"
+      },
+      "Conversation": {
+        "properties": {
+          "can_write": {
+            "description": "Whether they can still be written to.",
+            "type": "boolean"
+          },
+          "last_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "last_deleted": {
+            "type": "boolean"
+          },
+          "last_mine": {
+            "description": "Whether you wrote the newest message.",
+            "type": "boolean"
+          },
+          "last_text": {
+            "description": "The start of the newest message. Empty when it was deleted.",
+            "type": "string"
+          },
+          "unread": {
+            "description": "Messages from them you have not read, counted up to 100.",
+            "type": "integer"
+          },
+          "with": {
+            "$ref": "#/components/schemas/Person",
+            "description": "The other person."
+          }
+        },
+        "required": [
+          "can_write",
+          "last_at",
+          "last_deleted",
+          "last_mine",
+          "last_text",
+          "unread",
+          "with"
+        ],
+        "type": "object"
+      },
+      "DirectMessage": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "seq": {
+            "description": "Its number in this conversation; higher is newer.",
+            "type": "integer"
+          },
+          "text": {
+            "description": "Empty when it was deleted.",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Who wrote it.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "deleted",
+          "edited",
+          "seq",
+          "text",
+          "user_id"
         ],
         "type": "object"
       },
@@ -1906,6 +2015,25 @@
         ],
         "type": "object"
       },
+      "Person": {
+        "properties": {
+          "avatar": {
+            "$ref": "#/components/schemas/Avatar",
+            "description": "Absent when they have not set one: their initials are shown."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "display_name",
+          "id"
+        ],
+        "type": "object"
+      },
       "PortalAccount": {
         "properties": {
           "display_name": {
@@ -2840,6 +2968,267 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account/avatar": {
+      "post": {
+        "description": "An icon or an emoji on one of 12 colors. It replaces a picture.",
+        "operationId": "post_api_account_avatar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "default": 0,
+                    "description": "The background: 0 to 11.",
+                    "maximum": 11,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "emoji": {
+                    "description": "For an emoji: a single emoji.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "icon": {
+                    "description": "For an icon: one the account screen offers, a Bootstrap icon's name without bi-, such as star-fill.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "icon",
+                      "emoji"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "person": {
+                      "$ref": "#/components/schemas/Person",
+                      "description": "You, with the avatar as it is now."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "person"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Set your avatar",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/avatar/clear": {
+      "post": {
+        "description": "Back to your initials.",
+        "operationId": "post_api_account_avatar_clear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "person": {
+                      "$ref": "#/components/schemas/Person",
+                      "description": "You, with the avatar as it is now."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "person"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Remove your avatar",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/account/avatar/image": {
+      "post": {
+        "description": "The body is a PNG of at most 2048 by 2048 pixels, within server.body_limit_bytes. It is cropped to a square and kept at 128 by 128; nothing else from the file is kept. A browser session sends its csrf token in the X-CSRF-Token header.",
+        "operationId": "post_api_account_avatar_image",
+        "parameters": [
+          {
+            "description": "From GET /api/me. Browser sessions only.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "person": {
+                      "$ref": "#/components/schemas/Person",
+                      "description": "You, with the avatar as it is now."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "person"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Upload an avatar picture",
+        "tags": [
+          "Account"
+        ],
+        "x-mcp-http": "Picture bytes: MCP messages are JSON. Send the file to this address with the same key."
+      }
+    },
     "/api/account/login-link": {
       "post": {
         "description": "A link that signs your own account in on a browser or another device. An API key may ask only if your account let it, from a browser session (POST /api/keys/{key_id}/sign-in); its link works once, for at most 15 minutes.",
@@ -10907,6 +11296,567 @@
         "summary": "Hear when what a page shows has changed",
         "tags": [
           "Account"
+        ]
+      }
+    },
+    "/api/conversations": {
+      "get": {
+        "description": "Your direct messages: who with, the newest message and how many you have not read.",
+        "operationId": "get_api_conversations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "conversations": {
+                      "description": "The one with the newest message first.",
+                      "items": {
+                        "$ref": "#/components/schemas/Conversation"
+                      },
+                      "type": "array"
+                    },
+                    "unread": {
+                      "description": "Unread messages in all of them.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "conversations",
+                    "unread"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List your conversations",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/api/conversations/{user_id}": {
+      "get": {
+        "description": "Your messages with one person. Only the two of you can read them. Reading them here does not mark them read: mark_conversation_read does.",
+        "operationId": "get_api_conversations_user_id",
+        "parameters": [
+          {
+            "description": "The other person's id, from list_people.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only messages before this seq: the oldest one you have.",
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Messages to return. Default 50.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "can_write": {
+                      "description": "Whether they can still be written to.",
+                      "type": "boolean"
+                    },
+                    "messages": {
+                      "description": "The newest ones, oldest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/DirectMessage"
+                      },
+                      "type": "array"
+                    },
+                    "more": {
+                      "description": "Whether there are older ones.",
+                      "type": "boolean"
+                    },
+                    "read_seq": {
+                      "description": "The newest seq you have read.",
+                      "type": "integer"
+                    },
+                    "with": {
+                      "$ref": "#/components/schemas/Person"
+                    }
+                  },
+                  "required": [
+                    "can_write",
+                    "messages",
+                    "more",
+                    "read_seq",
+                    "with"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Read a conversation",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/api/conversations/{user_id}/messages": {
+      "post": {
+        "description": "Write to one person. Only the two of you can read it.",
+        "operationId": "post_api_conversations_user_id_messages",
+        "parameters": [
+          {
+            "description": "The other person's id, from list_people.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "1 to 2000 characters.",
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/DirectMessage"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Send a direct message",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/api/conversations/{user_id}/messages/{seq}/delete": {
+      "post": {
+        "description": "Take back a message of your own, for both of you. It cannot be undone.",
+        "operationId": "post_api_conversations_user_id_messages_seq_delete",
+        "parameters": [
+          {
+            "description": "The other person's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The message's seq.",
+            "in": "path",
+            "name": "seq",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/DirectMessage"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a direct message",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/api/conversations/{user_id}/messages/{seq}/edit": {
+      "post": {
+        "description": "Change a message of your own.",
+        "operationId": "post_api_conversations_user_id_messages_seq_edit",
+        "parameters": [
+          {
+            "description": "The other person's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The message's seq.",
+            "in": "path",
+            "name": "seq",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "text": {
+                    "description": "1 to 2000 characters.",
+                    "maxLength": 2000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/DirectMessage"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Edit a direct message",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/api/conversations/{user_id}/read": {
+      "post": {
+        "description": "Mark a conversation read up to a message. It never goes back.",
+        "operationId": "post_api_conversations_user_id_read",
+        "parameters": [
+          {
+            "description": "The other person's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "seq": {
+                    "description": "The newest message you have seen.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "seq"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "read_seq": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "read_seq"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Mark a conversation read",
+        "tags": [
+          "Messages"
         ]
       }
     },
@@ -20825,6 +21775,158 @@
       },
       "x-feature": "webhooks"
     },
+    "/api/people": {
+      "get": {
+        "description": "Everyone with an account that works, yourself included, with their avatars.",
+        "operationId": "get_api_people",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "people": {
+                      "description": "By name.",
+                      "items": {
+                        "$ref": "#/components/schemas/Person"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "people",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the people here",
+        "tags": [
+          "Messages"
+        ]
+      }
+    },
+    "/api/people/{user_id}/avatar.png": {
+      "get": {
+        "operationId": "get_api_people_user_id_avatar_png",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The picture's version, from the avatar's image: a new picture has a new address.",
+            "in": "query",
+            "name": "v",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "128 by 128 pixels"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Someone's avatar picture",
+        "tags": [
+          "Messages"
+        ],
+        "x-mcp-http": "Picture bytes: MCP messages are JSON. GET this address with the same key."
+      }
+    },
     "/api/portal/owner-login-link": {
       "post": {
         "description": "Only a service account's key, and only once the owner switched on \"Sign me in from ProjectPortal\" for that account (403 otherwise). Answers a login link for the owner that works once, for 15 minutes, and user_id, the owner's id here. Two-factor sign-in still asks for a code.",
@@ -21300,6 +22402,9 @@
     },
     {
       "name": "Instances"
+    },
+    {
+      "name": "Messages"
     }
   ]
 }

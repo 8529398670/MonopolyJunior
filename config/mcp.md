@@ -61,10 +61,13 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`answer_seat_request`](#answer_seat_request) | [`POST /api/games/{id}/seat-request/answer`](api.md#post-apigamesidseat-requestanswer) | any key | Answer a seat request |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`cancel_seat_request`](#cancel_seat_request) | [`POST /api/games/{id}/seat-request/cancel`](api.md#post-apigamesidseat-requestcancel) | any key | Stop asking for a seat |
+| [`clear_avatar`](#clear_avatar) | [`POST /api/account/avatar/clear`](api.md#post-apiaccountavatarclear) | any key | Remove your avatar |
 | [`create_game`](#create_game) | [`POST /api/games`](api.md#post-apigames) | any key | Open a table |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
+| [`delete_direct_message`](#delete_direct_message) | [`POST /api/conversations/{user_id}/messages/{seq}/delete`](api.md#post-apiconversationsuser_idmessagesseqdelete) | any key | Delete a direct message |
 | [`delete_game`](#delete_game) | [`POST /api/games/{id}/delete`](api.md#post-apigamesiddelete) | any key | Delete a table |
 | [`delete_message`](#delete_message) | [`POST /api/games/{id}/messages/{seq}/delete`](api.md#post-apigamesidmessagesseqdelete) | any key | Delete a message |
+| [`edit_direct_message`](#edit_direct_message) | [`POST /api/conversations/{user_id}/messages/{seq}/edit`](api.md#post-apiconversationsuser_idmessagesseqedit) | any key | Edit a direct message |
 | [`edit_message`](#edit_message) | [`POST /api/games/{id}/messages/{seq}/edit`](api.md#post-apigamesidmessagesseqedit) | any key | Edit a message |
 | [`end_game`](#end_game) | [`POST /api/games/{id}/end`](api.md#post-apigamesidend) | any key | End the game |
 | [`files_delete`](#files_delete) | [`POST /api/files/{file_id}/delete`](api.md#post-apifilesfile_iddelete) | any key | Delete a file |
@@ -82,16 +85,20 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`game_redo`](#game_redo) | [`POST /api/games/{id}/redo`](api.md#post-apigamesidredo) | any key | Redo a move |
 | [`game_undo`](#game_undo) | [`POST /api/games/{id}/undo`](api.md#post-apigamesidundo) | any key | Undo a move |
 | [`get_board`](#get_board) | [`GET /api/board`](api.md#get-apiboard) | any key | See a park's spaces |
+| [`get_conversation`](#get_conversation) | [`GET /api/conversations/{user_id}`](api.md#get-apiconversationsuser_id) | any key | Read a conversation |
 | [`get_game`](#get_game) | [`GET /api/games/{id}`](api.md#get-apigamesid) | any key | See a table |
 | [`get_game_history`](#get_game_history) | [`GET /api/games/{id}/history`](api.md#get-apigamesidhistory) | any key | List a game's moves |
 | [`get_game_version`](#get_game_version) | [`GET /api/games/{id}/history/{version}`](api.md#get-apigamesidhistoryversion) | any key | See an earlier board |
 | [`join_game`](#join_game) | [`POST /api/games/{id}/join`](api.md#post-apigamesidjoin) | any key | Join a table |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`leave_game`](#leave_game) | [`POST /api/games/{id}/leave`](api.md#post-apigamesidleave) | any key | Leave a table |
+| [`list_conversations`](#list_conversations) | [`GET /api/conversations`](api.md#get-apiconversations) | any key | List your conversations |
 | [`list_games`](#list_games) | [`GET /api/games`](api.md#get-apigames) | any key | List the tables |
 | [`list_messages`](#list_messages) | [`GET /api/games/{id}/messages`](api.md#get-apigamesidmessages) | any key | Read a table's chat |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
+| [`list_people`](#list_people) | [`GET /api/people`](api.md#get-apipeople) | any key | List the people here |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
+| [`mark_conversation_read`](#mark_conversation_read) | [`POST /api/conversations/{user_id}/read`](api.md#post-apiconversationsuser_idread) | any key | Mark a conversation read |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`play_again`](#play_again) | [`POST /api/games/{id}/again`](api.md#post-apigamesidagain) | any key | Play again |
@@ -106,8 +113,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`send_direct_message`](#send_direct_message) | [`POST /api/conversations/{user_id}/messages`](api.md#post-apiconversationsuser_idmessages) | any key | Send a direct message |
 | [`send_message`](#send_message) | [`POST /api/games/{id}/messages`](api.md#post-apigamesidmessages) | any key | Say something |
 | [`set_autoplay`](#set_autoplay) | [`POST /api/games/{id}/autoplay`](api.md#post-apigamesidautoplay) | any key | Turn autoplay on or off |
+| [`set_avatar`](#set_avatar) | [`POST /api/account/avatar`](api.md#post-apiaccountavatar) | any key | Set your avatar |
 | [`set_character`](#set_character) | [`POST /api/games/{id}/character`](api.md#post-apigamesidcharacter) | any key | Choose your character |
 | [`set_game_options`](#set_game_options) | [`POST /api/games/{id}/options`](api.md#post-apigamesidoptions) | any key | Change a table's options |
 | [`set_seat_bot`](#set_seat_bot) | [`POST /api/games/{id}/seat-bot`](api.md#post-apigamesidseat-bot) | any key | Hand a seat to the computer |
@@ -1030,6 +1039,21 @@ Take back your request for a computer player's seat.
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters | The table's id, from list_games. |
 
+## clear_avatar
+
+Back to your initials.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/account/avatar/clear`](api.md#post-apiaccountavatarclear) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## create_game
 
 Open a table and take its first seat. You are its host.
@@ -1069,6 +1093,23 @@ A link that signs your own account in on a browser or another device. An API key
 | `expires_in_minutes` | integer or null | no | 0 to 525600 | 0 never expires. Default auth.login_token_ttl_seconds for a link that works once, auth.multi_use_login_token_ttl_seconds otherwise. |
 | `max_uses` | integer or null | no | 0 to 1000 | Sign-ins the link allows: 1-1000, or 0 for unlimited. Default 1. |
 
+## delete_direct_message
+
+Take back a message of your own, for both of you. It cannot be undone.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/conversations/{user_id}/messages/{seq}/delete`](api.md#post-apiconversationsuser_idmessagesseqdelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `seq` | integer | yes |  | The message's seq. |
+| `user_id` | integer | yes | at least 1 | The other person's id. |
+
 ## delete_game
 
 Delete a table with its history and chat. restore_game puts it back within ten minutes. Only the host or an admin may.
@@ -1101,6 +1142,24 @@ Take back a message of your own; an admin may take back anyone's. It cannot be u
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters |  |
 | `seq` | integer | yes |  | The message's seq. |
+
+## edit_direct_message
+
+Change a message of your own.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/conversations/{user_id}/messages/{seq}/edit`](api.md#post-apiconversationsuser_idmessagesseqedit) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `seq` | integer | yes |  | The message's seq. |
+| `text` | string | yes | at most 2000 characters | 1 to 2000 characters. |
+| `user_id` | integer | yes | at least 1 | The other person's id. |
 
 ## edit_message
 
@@ -1392,6 +1451,24 @@ A park: every space in walking order, with what it costs.
 |---|---|---|---|---|
 | `park` | string | no | one of `clover`, `amusement`; default `amusement` | Which park: amusement or clover. A table's own is in its park. |
 
+## get_conversation
+
+Your messages with one person. Only the two of you can read them. Reading them here does not mark them read: mark_conversation_read does.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/conversations/{user_id}`](api.md#get-apiconversationsuser_id) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `before` | integer | no | at least 1 | Only messages before this seq: the oldest one you have. |
+| `limit` | integer | no | 1 to 200; default `50` | Messages to return. Default 50. |
+| `user_id` | integer | yes | at least 1 | The other person's id, from list_people. |
+
 ## get_game
 
 One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices.
@@ -1493,6 +1570,21 @@ Give up your seat at a table that has not started. The last person to leave clos
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters | The table's id, from list_games. |
 
+## list_conversations
+
+Your direct messages: who with, the newest message and how many you have not read.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/conversations`](api.md#get-apiconversations) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## list_games
 
 Every table, newest first: open ones to join, and games to watch or look back at.
@@ -1543,6 +1635,23 @@ Where your account is signed in, a page at a time: id, when it started and was l
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 
+## list_people
+
+Everyone with an account that works, yourself included, with their avatars.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/people`](api.md#get-apipeople) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
 ## list_team
 
 People with an active account, a page at a time: id and display name. Use the id wherever another tool asks for a user. next is the offset of the following page, or null on the last one.
@@ -1559,6 +1668,23 @@ People with an active account, a page at a time: id and display name. Use the id
 |---|---|---|---|---|
 | `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
 | `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+## mark_conversation_read
+
+Mark a conversation read up to a message. It never goes back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/conversations/{user_id}/read`](api.md#post-apiconversationsuser_idread) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `seq` | integer | yes |  | The newest message you have seen. |
+| `user_id` | integer | yes | at least 1 | The other person's id. |
 
 ## mint_api_key
 
@@ -1791,6 +1917,23 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## send_direct_message
+
+Write to one person. Only the two of you can read it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/conversations/{user_id}/messages`](api.md#post-apiconversationsuser_idmessages) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `text` | string | yes | at most 2000 characters | 1 to 2000 characters. |
+| `user_id` | integer | yes | at least 1 | The other person's id, from list_people. |
+
 ## send_message
 
 Say something at a table. Everyone who can see the table can read it.
@@ -1824,6 +1967,25 @@ Have the computer play your seat for you, or take it back.
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters |  |
 | `on` | boolean | yes |  |  |
+
+## set_avatar
+
+An icon or an emoji on one of 12 colors. It replaces a picture.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/account/avatar`](api.md#post-apiaccountavatar) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `color` | integer | no | 0 to 11; default `0` | The background: 0 to 11. |
+| `emoji` | string or null | no |  | For an emoji: a single emoji. |
+| `icon` | string or null | no |  | For an icon: one the account screen offers, a Bootstrap icon's name without bi-, such as star-fill. |
+| `kind` | string | yes | one of `icon`, `emoji` |  |
 
 ## set_character
 
@@ -1997,7 +2159,9 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/mcp.json`](api.md#get-apimcpjson) | The MCP reference itself; tools/list gives the same list. |
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
 | [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
+| [`GET /api/people/{user_id}/avatar.png`](api.md#get-apipeopleuser_idavatarpng) | Picture bytes: MCP messages are JSON. GET this address with the same key. |
 | [`GET /metrics`](api.md#get-metrics) | Scraped by Prometheus over HTTP. |
+| [`POST /api/account/avatar/image`](api.md#post-apiaccountavatarimage) | Picture bytes: MCP messages are JSON. Send the file to this address with the same key. |
 | [`POST /api/admin/keys/{key_id}/revoke`](api.md#post-apiadminkeyskey_idrevoke) | Manages API keys, which no MCP tool does. |
 | [`POST /api/admin/users/{user_id}/export`](api.md#post-apiadminusersuser_idexport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |

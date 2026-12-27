@@ -260,6 +260,7 @@ fn rename_account( c: &Ctx , input: RenameAccountIn ) -> Result<RenameAccountOut
 		users::rename( tx , &by , user_id , &input.display_name )
 	} )?;
 	c.audit( Kind::Auth , "renamed own account" , json!( { "name": change.after.display_name } ) );
+	super::avatar::people_changed( c )?;
 	Ok( RenameAccountOut { display_name: change.after.display_name , ok: true } )
 }
 

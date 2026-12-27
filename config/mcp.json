@@ -28,8 +28,16 @@
       "route": "GET /api/owner/instances"
     },
     {
+      "reason": "Picture bytes: MCP messages are JSON. GET this address with the same key.",
+      "route": "GET /api/people/{user_id}/avatar.png"
+    },
+    {
       "reason": "Scraped by Prometheus over HTTP.",
       "route": "GET /metrics"
+    },
+    {
+      "reason": "Picture bytes: MCP messages are JSON. Send the file to this address with the same key.",
+      "route": "POST /api/account/avatar/image"
     },
     {
       "reason": "Manages API keys, which no MCP tool does.",
@@ -2361,6 +2369,24 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Remove your avatar"
+      },
+      "description": "Back to your initials.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "clear_avatar",
+      "route": "POST /api/account/avatar/clear",
+      "title": "Remove your avatar"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2467,6 +2493,38 @@
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Delete a direct message"
+      },
+      "description": "Take back a message of your own, for both of you. It cannot be undone.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "description": "The message's seq.",
+            "type": "integer"
+          },
+          "user_id": {
+            "description": "The other person's id.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_direct_message",
+      "route": "POST /api/conversations/{user_id}/messages/{seq}/delete",
+      "title": "Delete a direct message"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Delete a table"
       },
       "description": "Delete a table with its history and chat. restore_game puts it back within ten minutes. Only the host or an admin may.",
@@ -2518,6 +2576,44 @@
       "name": "delete_message",
       "route": "POST /api/games/{id}/messages/{seq}/delete",
       "title": "Delete a message"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Edit a direct message"
+      },
+      "description": "Change a message of your own.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "description": "The message's seq.",
+            "type": "integer"
+          },
+          "text": {
+            "description": "1 to 2000 characters.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The other person's id.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "text",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "edit_direct_message",
+      "route": "POST /api/conversations/{user_id}/messages/{seq}/edit",
+      "title": "Edit a direct message"
     },
     {
       "adminOnly": false,
@@ -3094,6 +3190,45 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Read a conversation"
+      },
+      "description": "Your messages with one person. Only the two of you can read them. Reading them here does not mark them read: mark_conversation_read does.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "description": "Only messages before this seq: the oldest one you have.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Messages to return. Default 50.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "user_id": {
+            "description": "The other person's id, from list_people.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_conversation",
+      "route": "GET /api/conversations/{user_id}",
+      "title": "Read a conversation"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "See a table"
       },
       "description": "One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices.",
@@ -3278,6 +3413,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List your conversations"
+      },
+      "description": "Your direct messages: who with, the newest message and how many you have not read.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_conversations",
+      "route": "GET /api/conversations",
+      "title": "List your conversations"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List the tables"
       },
       "description": "Every table, newest first: open ones to join, and games to watch or look back at.",
@@ -3367,6 +3520,37 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List the people here"
+      },
+      "description": "Everyone with an account that works, yourself included, with their avatars.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_people",
+      "route": "GET /api/people",
+      "title": "List the people here"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List team"
       },
       "description": "People with an active account, a page at a time: id and display name. Use the id wherever another tool asks for a user. next is the offset of the following page, or null on the last one.",
@@ -3391,6 +3575,38 @@
       "name": "list_team",
       "route": "GET /api/team",
       "title": "List team"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Mark a conversation read"
+      },
+      "description": "Mark a conversation read up to a message. It never goes back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "seq": {
+            "description": "The newest message you have seen.",
+            "type": "integer"
+          },
+          "user_id": {
+            "description": "The other person's id.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "mark_conversation_read",
+      "route": "POST /api/conversations/{user_id}/read",
+      "title": "Mark a conversation read"
     },
     {
       "adminOnly": false,
@@ -3815,6 +4031,39 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Send a direct message"
+      },
+      "description": "Write to one person. Only the two of you can read it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "1 to 2000 characters.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The other person's id, from list_people.",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "send_direct_message",
+      "route": "POST /api/conversations/{user_id}/messages",
+      "title": "Send a direct message"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Say something"
       },
       "description": "Say something at a table. Everyone who can see the table can read it.",
@@ -3870,6 +4119,56 @@
       "name": "set_autoplay",
       "route": "POST /api/games/{id}/autoplay",
       "title": "Turn autoplay on or off"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set your avatar"
+      },
+      "description": "An icon or an emoji on one of 12 colors. It replaces a picture.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "default": 0,
+            "description": "The background: 0 to 11.",
+            "maximum": 11,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "emoji": {
+            "description": "For an emoji: a single emoji.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "description": "For an icon: one the account screen offers, a Bootstrap icon's name without bi-, such as star-fill.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "icon",
+              "emoji"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "set_avatar",
+      "route": "POST /api/account/avatar",
+      "title": "Set your avatar"
     },
     {
       "adminOnly": false,

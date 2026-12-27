@@ -89,6 +89,26 @@ const Api = {
 	gameVersion( id , version )  { return this.request( this.gamePath( id ) + "/history/" + version ); },
 	messages( id )               { return this.request( this.gamePath( id ) + "/messages" ); },
 
+	// People, their avatars, and direct messages. A picture's body is its own
+	// bytes, so its CSRF token goes in a header, as a file's does.
+	people( offset )             { return this.request( "/api/people" + this.query( { limit: 1000 , offset: offset } ) ); },
+	avatarPath( id , version )   { return "/api/people/" + id + "/avatar.png?v=" + version; },
+	setAvatar( avatar )          { return this.post( "/api/account/avatar" , avatar ); },
+	clearAvatar()                { return this.post( "/api/account/avatar/clear" ); },
+	uploadAvatar( picture ) {
+		return this.request( "/api/account/avatar/image" , {
+			method: "POST",
+			headers: { "Content-Type": "application/octet-stream" , "X-CSRF-Token": this.csrfToken },
+			raw: picture,
+		} );
+	},
+	conversations()              { return this.request( "/api/conversations" ); },
+	conversation( id , page )    { return this.request( "/api/conversations/" + id + this.query( page ) ); },
+	sendDirect( id , text )      { return this.post( "/api/conversations/" + id + "/messages" , { text: text } ); },
+	editDirect( id , seq , text ) { return this.post( "/api/conversations/" + id + "/messages/" + seq + "/edit" , { text: text } ); },
+	deleteDirect( id , seq )     { return this.post( "/api/conversations/" + id + "/messages/" + seq + "/delete" ); },
+	markConversationRead( id , seq ) { return this.post( "/api/conversations/" + id + "/read" , { seq: seq } ); },
+
 	async me() {
 		try {
 			const payload = await this.request( "/api/me" );

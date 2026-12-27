@@ -24,6 +24,7 @@ A table can be opened with the 1990 rules instead
 - The host, or an admin, can rename, restart, end or delete a table at any time, from the ••• menu in the list or at the table. A deleted table can be put back for ten minutes.
 - The host can take a player out of the lobby, and take a game back to any move from its replay.
 - Someone watching can ask to take over a computer player's seat; the host answers.
+- People can write to each other privately on the Messages screen, and set an icon, an emoji or a photo as their picture on the Account screen.
 - Every action is also an API route and an MCP tool: see [config/api.md](config/api.md) and [config/mcp.md](config/mcp.md).
 
 What differs between the two:
@@ -63,7 +64,7 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 
 | Command | What it checks |
 |---|---|
-| `cargo test` | The rules, tables, history, undo, chat and the server |
+| `cargo test` | The rules, tables, history, undo, chat, direct messages and the server |
 | `scripts/arena.sh` | 1000 computer games for each set of rules, park and table size: that every game ends and the money adds up, and how often each seat wins |
 | `scripts/api_docs.sh` | Rewrites the API reference after a route changes |
 

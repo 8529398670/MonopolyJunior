@@ -58,7 +58,8 @@ pub struct Conditions<'a> {
 /// How a page served by its own route is sent (UI-50).
 #[derive( Debug , Clone , Copy , PartialEq , Eq )]
 pub enum Page {
-	/// `/login/<credential>`, `/join/<credential>` and `/games/<id>`: `index.html`.
+	/// `/login/<credential>`, `/join/<credential>`, `/games/<id>` and
+	/// `/messages/<id>`: `index.html`.
 	Credential,
 	/// `/docs/api` and `/docs/mcp`: `docs.html`.
 	Docs,

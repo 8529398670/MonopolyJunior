@@ -21,6 +21,7 @@ const Chat = {
 			}
 			box.focus();
 		} );
+		window.addEventListener( "people-changed" , () => { if ( this.id ) this.render(); } );
 		Changes.watch( "chat" , { screen: "play" , refresh: () => this.load() } );
 	},
 
@@ -87,16 +88,24 @@ const Chat = {
 	row( message ) {
 		const mine = message.user_id === App.currentUser.id;
 		const character = this.character( message.user_id );
-		const when = Dom.when( message.at );
+		return this.line( message , {
+			mine: mine,
+			name: Avatar.person( message.user_id , message.name ).display_name,
+			faces: [ Avatar.of( message.user_id , message.name , "xs" ) , character && Art.face( character , "chat-face" ) ].filter( Boolean ),
+			edit: mine && ( () => this.edit( message ) ),
+			remove: ( mine || App.isAdmin( App.currentUser ) ) && ( () => this.remove( message ) ),
+		} );
+	},
+
+	// One message, here and in a direct conversation (direct.js). edit and remove
+	// are left out when this person may not.
+	line( message , { mine , name , faces , edit , remove } ) {
 		const head = [
-			character && Art.face( character , "chat-face" ),
-			Dom.el( "strong" , { class: "text-truncate" , text: message.name } ),
-			Dom.el( "span" , { class: "chat-when" , children: [ when ].concat( message.edited ? [ document.createTextNode( " · " + I18n.get( "chat.edited" ) ) ] : [] ) } ),
-		].filter( Boolean );
-		const actions = message.deleted ? [] : [
-			mine && this.action( "bi-pencil" , "chat.edit" , () => this.edit( message ) ),
-			( mine || App.isAdmin( App.currentUser ) ) && this.action( "bi-trash" , "chat.delete" , () => this.remove( message ) ),
-		].filter( Boolean );
+			...faces,
+			Dom.el( "strong" , { class: "text-truncate" , text: name } ),
+			Dom.el( "span" , { class: "chat-when" , children: [ Dom.when( message.at ) ].concat( message.edited && !message.deleted ? [ document.createTextNode( " · " + I18n.get( "chat.edited" ) ) ] : [] ) } ),
+		];
+		const actions = message.deleted ? [] : [ edit && this.action( "bi-pencil" , "chat.edit" , edit ) , remove && this.action( "bi-trash" , "chat.delete" , remove ) ].filter( Boolean );
 		return Dom.el( "div" , { class: "chat-row" + ( mine ? " is-mine" : "" ) , children: [
 			Dom.el( "div" , { class: "chat-head" , children: head.concat( actions.length ? [ Dom.el( "span" , { class: "chat-actions" , children: actions } ) ] : [] ) } ),
 			Dom.el( "div" , { class: "chat-text" + ( message.deleted ? " is-gone" : "" ) , text: message.deleted ? I18n.get( "chat.deleted" ) : message.text } ),

@@ -650,6 +650,26 @@ fn scaled( width: usize , height: usize , pixels: &[ u8 ] , size: usize ) -> Pic
 	out
 }
 
+/// The middle of a PNG as a square one of `size` pixels, or `None` when it is
+/// not a PNG or a side is longer than `longest`.
+pub fn square_png( bytes: &[ u8 ] , size: usize , longest: usize ) -> Option<Vec<u8>> {
+	let ( width , height ) = png::Decoder::new( std::io::Cursor::new( bytes ) ).read_info().ok()?.info().size();
+	if width.max( height ) as usize > longest {
+		return None;
+	}
+	let ( width , height , pixels ) = decode( bytes )?;
+	let side = width.min( height );
+	let ( left , top ) = ( ( width - side ) / 2 , ( height - side ) / 2 );
+	let middle: Vec<u8> = pixels
+		.chunks( width * 4 )
+		.skip( top )
+		.take( side )
+		.flat_map( |row| &row[ left * 4..( left + side ) * 4 ] )
+		.copied()
+		.collect();
+	Some( scaled( side , side , &middle , size ).png() ).filter( |png| !png.is_empty() )
+}
+
 /// An SVG that only shows a PNG: what `/icon.svg` answers for an app with its
 /// own icon, so every page can link the one name.
 fn wrap_png( encoded: &[ u8 ] ) -> String {

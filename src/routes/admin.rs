@@ -559,6 +559,7 @@ fn rename_user( c: &Ctx , input: RenameUserIn ) -> Result<RenameUserOut> {
 		"user renamed",
 		json!( { "user_id": input.user_id , "name": change.after.display_name } ),
 	);
+	super::avatar::people_changed( c )?;
 	Ok( RenameUserOut { display_name: change.after.display_name , ok: true } )
 }
 

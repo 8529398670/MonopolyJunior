@@ -54,6 +54,7 @@ pub struct User {
 	pub themes: Vec<Value>,
 	pub themes_builtins: i32,
 	pub theme_id: String,
+	pub avatar: Option<super::avatar::Avatar>,
 }
 
 impl User {
@@ -334,6 +335,8 @@ pub fn delete( tx: &Tx , by: &By , user_id: u64 ) -> Result<Change> {
 	ended.api_keys += api_keys::delete_all_of( tx , user_id )?;
 	delete_mirrors_of( tx , user_id )?;
 	tx.delete( USERS , user_id )?;
+	super::avatar::forget( tx , user_id )?;
+	super::direct::account_gone( tx , user_id )?;
 	Ok( Change { after: before.clone() , before , ended } )
 }
 

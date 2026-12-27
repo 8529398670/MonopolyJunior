@@ -67,6 +67,9 @@ pub const META: Bucket = Bucket( "meta" );
 pub const GAMES: Bucket = Bucket( "games" );
 pub const GAME_HISTORY: Bucket = Bucket( "game_history" );
 pub const MESSAGES: Bucket = Bucket( "messages" );
+pub const CONVERSATIONS: Bucket = Bucket( "conversations" );
+pub const DIRECT_MESSAGES: Bucket = Bucket( "direct_messages" );
+pub const AVATARS: Bucket = Bucket( "avatars" );
 /// The registry of instances. Only `control.db` uses it.
 pub const INSTANCES: Bucket = Bucket( "instances" );
 
@@ -92,6 +95,9 @@ pub const BUCKETS: &[ Bucket ] = &[
 	GAMES,
 	GAME_HISTORY,
 	MESSAGES,
+	CONVERSATIONS,
+	DIRECT_MESSAGES,
+	AVATARS,
 ];
 
 /// A record's key: an account id, or text (DATA-6).

@@ -57,7 +57,8 @@ fn page_of( c: &Ctx , path: &str ) -> Result<Option<Page>> {
 		}
 		"docs" => Ok( Some( Page::Docs ) ),
 		// A table: the page reads the id from the address (js/play.js).
-		"games" if !rest.is_empty() && !rest.contains( '/' ) => Ok( Some( Page::Credential ) ),
+		// "messages" is a conversation, by the other person's id (js/direct.js).
+		"games" | "messages" if !rest.is_empty() && !rest.contains( '/' ) => Ok( Some( Page::Credential ) ),
 		"i" if !rest.is_empty() && !rest.contains( '/' ) => {
 			set_hint( c , rest );
 			Ok( Some( Page::Credential ) )
