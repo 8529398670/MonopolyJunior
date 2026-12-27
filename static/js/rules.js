@@ -10,7 +10,7 @@ const Rules = {
 		[ "fees" , () => Art.space( "puddle" ) ],
 		[ "card" , () => Art.space( "surprise" ) ],
 		[ "end" , () => Art.face( "toad" ) ],
-		[ "classic" , () => Art.space( "well" ) ],
+		[ "standard" , () => Art.space( "well" ) ],
 	],
 
 	init() {

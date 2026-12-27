@@ -8,7 +8,7 @@ const Games = {
 	paces: [ 800 , 1500 , 2500 , 4000 , 6000 ],
 	closings: [ 25 , 50 , 100 , 0 ],
 	parks: [],
-	rules: [ "standard" , "classic" ],
+	rules: [ "classic" , "standard" ],
 	characterKey: "park.character",
 	lastKey: "park.new-game",
 
@@ -60,8 +60,9 @@ const Games = {
 
 	defaultName() { return Words.fill( "games.default_name" , { name: this.me.display_name } ).slice( 0 , 60 ); },
 
-	// The settings of the last table opened in this browser. The board is kept as
-	// "board": what is under "park" was chosen when another one was the usual.
+	// The settings of the last table opened in this browser. The board and the
+	// rules are kept as "board" and "rule_set": what is under "park" and "rules" was
+	// chosen when others were the usual.
 	recall() {
 		let last = null;
 		try { last = JSON.parse( window.localStorage.getItem( this.lastKey ) ); } catch ( error ) { /* the usual ones */ }
@@ -69,7 +70,7 @@ const Games = {
 		const players = Dom.get( "game-players-" + last.max_players );
 		if ( players ) players.checked = true;
 		Dom.get( "game-ask-buy" ).checked = last.ask_buy === true;
-		[ [ "game-park" , this.parks , last.board ] , [ "game-rules" , this.rules , last.rules ] , [ "game-closing" , this.closings , last.closing ] , [ "game-pace" , this.paces , last.pace_ms ] ].forEach( ( [ id , values , value ] ) => {
+		[ [ "game-park" , this.parks , last.board ] , [ "game-rules" , this.rules , last.rule_set ] , [ "game-closing" , this.closings , last.closing ] , [ "game-pace" , this.paces , last.pace_ms ] ].forEach( ( [ id , values , value ] ) => {
 			if ( values.includes( value ) ) Dom.get( id ).value = String( value );
 		} );
 	},
@@ -93,14 +94,14 @@ const Games = {
 			const settings = {
 				max_players: Number( picked.value ),
 				closing: Number( Dom.get( "game-closing" ).value ),
-				rules: Dom.get( "game-rules" ).value,
 				pace_ms: Number( Dom.get( "game-pace" ).value ),
 				ask_buy: Dom.get( "game-ask-buy" ).checked,
 			};
 			const park = Dom.get( "game-park" ).value;
+			const rules = Dom.get( "game-rules" ).value;
 			const name = Dom.get( "game-name" ).value.trim() || this.defaultName();
-			const game = ( await Api.createGame( Object.assign( { name: name , character: this.character , park: park } , settings ) ) ).game;
-			try { window.localStorage.setItem( this.lastKey , JSON.stringify( Object.assign( { board: park } , settings ) ) ); } catch ( error ) { /* this visit only */ }
+			const game = ( await Api.createGame( Object.assign( { name: name , character: this.character , park: park , rules: rules } , settings ) ) ).game;
+			try { window.localStorage.setItem( this.lastKey , JSON.stringify( Object.assign( { board: park , rule_set: rules } , settings ) ) ); } catch ( error ) { /* this visit only */ }
 			Dom.get( "game-name" ).value = "";
 			Nav.go( "/games/" + game.id );
 		} catch ( error ) {

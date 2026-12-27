@@ -42,12 +42,12 @@ pub enum Scenery {
 #[derive( Default )]
 pub enum Rules {
 	/// The 1990 sheet: shows and the puddle fill the well, and a player who
-	/// cannot afford a stall is out of money. Games stored before there was a
-	/// choice play by it.
+	/// cannot afford a stall is out of money. New tables use it, and so do games
+	/// stored before there was a choice.
 	#[default]
 	Classic,
 	/// The 2006 sheet: shows and the puddle pay the bank, the well is a resting
-	/// place, and a stall one cannot afford is left alone. New tables use it.
+	/// place, and a stall one cannot afford is left alone.
 	Standard,
 }
 

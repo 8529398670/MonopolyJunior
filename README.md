@@ -13,11 +13,11 @@ game or built into its image.
 ## The game
 
 A game for 2 to 4 players, people or computers, on phones and computers. It
-follows the mechanics of the amusement park edition, by its 2006 rules
+follows the mechanics of the amusement park edition, by its 1990 rules
+([docs/00441_Amusement-Park.md](docs/00441_Amusement-Park.md)).
+A table can be opened with the 2006 rules instead
 ([docs/Monopoly_Jr_2006.md](docs/Monopoly_Jr_2006.md),
 [Hasbro's PDF](https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf)).
-A table can be opened with the 1990 rules instead
-([docs/00441_Amusement-Park.md](docs/00441_Amusement-Park.md)).
 
 - Three boards: the 1990 Board (32 spaces, 8 pairs), where new tables open, with the original spaces in their original order, Amusement Park (32 spaces, 8 pairs), and Clover Park (30 spaces, 7 pairs). The board is picked on the Games screen, for a quick game too. The board does not choose the rules: a table is opened with either.
 - Every `.yaml` file in `layouts/` is a park to pick: [layouts/default.yaml](layouts/default.yaml) explains the format. After a change, restart the server.
@@ -34,7 +34,7 @@ A table can be opened with the 1990 rules instead
 
 What differs between the two:
 
-| Case | 2006 rules (default, `standard`) | 1990 rules (`classic`) |
+| Case | 2006 rules (`standard`) | 1990 rules (default, `classic`) |
 |---|---|---|
 | A show, or the puddle | Pays the bank | Pays into the Wishing Well |
 | The Wishing Well | A place to rest | Whoever lands there takes what is in it |
@@ -149,17 +149,17 @@ The script skips files that you already have. To download all files again, use `
 
 ## Sources
 
-- [Hasbro's 2006 rules](https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf): the game's default rules
+- [Hasbro's 2006 rules](https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf): the rules a table can choose instead of the 1990 ones
 - [Monopoly Junior on Wikipedia](https://en.wikipedia.org/wiki/Monopoly_Junior): the editions, both boards and how the rules changed. It links to three of Hasbro's PDFs, and the script downloads all three. Its 1990 one is the same file as 00441 below.
 
 ## Editions
 
 | Item | Edition | Official page |
 |---|---|---|
-| 00441 | Amusement Park, 2006 rules (default) | [Hasbro PDF](https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf) |
+| 00441 | Amusement Park, 2006 rules | [Hasbro PDF](https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf) |
 | F8562 | Two-Sided Board | [Hasbro](https://instructions.hasbro.com/en-ca/instruction/monopoly-junior-board-game-2-sided-gameboard-2-games-in-1-monopoly-game-for-ages-4) |
 | A6984 | Town Board | [Hasbro](https://instructions.hasbro.com/en-us/instruction/Monopoly-Junior-Game-Instructions), [2013 PDF](https://www.hasbro.com/common/documents/dad288661c4311ddbd0b0800200c9a66/E2F8495450569047F5D85567777BDBAE.pdf) |
-| 00441 | Amusement Park, 1990 rules | [Hasbro](https://instructions.hasbro.com/en-us/instruction/monopoly-junior-game) |
+| 00441 | Amusement Park, 1990 rules (default) | [Hasbro](https://instructions.hasbro.com/en-us/instruction/monopoly-junior-game) |
 | F5687 | Bluey | [Hasbro](https://instructions.hasbro.com/en-us/instruction/monopoly-junior-bluey-edition-board-game-for-kids-ages-5-and-up) |
 | F1656 | Peppa Pig | [Hasbro](https://instructions.hasbro.com/en-us/instruction/monopoly-junior-peppa-pig-edition-board-game-for-2-4-players-for-kids-ages-5-and-up) |
 | F1717 | Unicorn | [Hasbro](https://instructions.hasbro.com/en-us/instruction/monopoly-junior-unicorn-edition-board-game-rules) |
