@@ -288,7 +288,7 @@ const Board = {
 	room( at ) { return this.spaces[ at ].group == null ? this.body( at ) : this.split( at ).rest; },
 
 	// Whether a space has its name where the others have their color.
-	titled( at ) { return [ "surprise" , "show" ].includes( this.spaces[ at ].kind ) && this.turn( at ) % 90 === 0; },
+	titled( at ) { return [ "surprise" , "show" , "tram" ].includes( this.spaces[ at ].kind ) && this.turn( at ) % 90 === 0; },
 
 	// The baseline of the first of some lines centered in that strip.
 	titleLine( at , count , size , step ) { return this.body( at )[ 1 ] + this.bandDepth() / 2 - ( count - 1 ) * step / 2 + size * 0.36; },
