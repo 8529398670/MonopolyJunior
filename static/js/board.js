@@ -264,17 +264,36 @@ const Board = {
 		return [ gap , gap , wide - 2 * gap , high - 2 * gap ];
 	},
 
-	// Where the pair's color goes, deep enough for the owner's sign, and what
-	// that leaves for the name, the picture and the price.
+	// How deep the pair's color is: enough for the owner's sign.
+	bandDepth() { return this.look.shape === "square" ? 24 : 30; },
+
+	// Where the pair's color goes, and what that leaves for the name, the
+	// picture and the price.
 	split( at ) {
 		const [ x , y , wide , high ] = this.body( at );
-		const deep = this.look.shape === "square" ? 24 : 30;
+		const deep = this.bandDepth();
 		if ( this.flipped( at ) ) return { band: [ x , y + high - deep , wide , deep ] , rest: [ x , y , wide , high - deep ] };
 		return { band: [ x , y , wide , deep ] , rest: [ x , y + deep , wide , high - deep ] };
 	},
 
 	// What a space leaves free: all of it, or all but its color.
 	room( at ) { return this.spaces[ at ].group == null ? this.body( at ) : this.split( at ).rest; },
+
+	// Whether a space has its name where the others have their color.
+	titled( at ) { return [ "surprise" , "show" ].includes( this.spaces[ at ].kind ) && this.turn( at ) % 90 === 0; },
+
+	// The baseline of the first of some lines centered in that strip.
+	titleLine( at , count , size , step ) { return this.body( at )[ 1 ] + this.bandDepth() / 2 - ( count - 1 ) * step / 2 + size * 0.36; },
+
+	// The name of such a space, as large as the strip has room for.
+	title( at , lines ) {
+		const [ left , , across ] = this.body( at );
+		const longest = Math.max( ...lines.map( ( line ) => line.length ) );
+		const size = Math.min( 15 , Math.max( 12 , this.bandDepth() * 0.85 / lines.length ) , ( across - 8 ) / ( 0.6 * longest ) );
+		const label = this.label( lines , left + across / 2 , this.titleLine( at , lines.length , size , size * 1.05 ) , size * 1.05 );
+		label.style.fontSize = size + "px";
+		return label;
+	},
 
 	// The pair's color, with its symbol at one end. The middle is for the owner's sign.
 	band( space , at ) {
@@ -322,7 +341,8 @@ const Board = {
 		const step = 13;
 		const middle = left + across / 2;
 		const edge = this.look.shape === "square" ? 3 : 7;
-		const above = 2 + lines.length * step + 3;
+		const titled = this.titled( at );
+		const above = titled ? this.bandDepth() + 2 : 2 + lines.length * step + 3;
 		const free = down - above - edge - this.foot( space , true );
 		const named = Math.min( free , across - 14 , 96 );
 		const open = down - this.foot( space , false );
@@ -333,6 +353,7 @@ const Board = {
 		const before = flipped ? this.foot( space , true ) + edge : above;
 		picture.style.setProperty( "--named" , at100( named , top + before + ( free - named ) / 2 ) );
 		picture.style.setProperty( "--bare" , at100( bare , top + ( flipped ? down - open : 0 ) + ( open - bare ) / 2 ) );
+		if ( titled ) return [ picture , this.title( at , lines ) ];
 		return [ picture , this.label( lines , middle , flipped ? top + down - 5 - ( lines.length - 1 ) * step : top + 12 , step ) ];
 	},
 
@@ -343,7 +364,8 @@ const Board = {
 		const lines = this.lines( this.name( at ) );
 		const size = Math.min( 18 , down / ( 1.2 * lines.length ) , ( across - 8 ) / ( 0.6 * Math.max( ...lines.map( ( line ) => line.length ) ) ) );
 		const step = size * 1.15;
-		const first = this.flipped( at ) ? top + all - 3 - size * 0.25 - ( lines.length - 1 ) * step : top + 3 + size * 0.85;
+		let first = this.flipped( at ) ? top + all - 3 - size * 0.25 - ( lines.length - 1 ) * step : top + 3 + size * 0.85;
+		if ( this.titled( at ) ) first = Math.max( first , this.titleLine( at , lines.length , size , step ) );
 		const label = this.label( lines , left + across / 2 , first , step );
 		label.classList.add( "is-alone" );
 		label.style.fontSize = size + "px";

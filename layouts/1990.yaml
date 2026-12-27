@@ -53,8 +53,8 @@ spaces:
   - name: "Rest Rooms"
     image: "1990/board/rest-rooms.webp"
     type: meadow
-  - name: "Merry-Go-Round"
-    image: "art:carousel"
+  - name: "Roller Coaster"
+    image: "art:coaster"
     type: stall
     pair: 3
     price: 2
@@ -66,13 +66,13 @@ spaces:
   - name: "Green Line Railroad"
     image: "1990/board/railroad-green.webp"
     type: tram
-  - name: "Water Slide"
-    image: "art:waterslide"
+  - name: "Haunted House"
+    image: "art:haunted"
     type: stall
     pair: 4
     price: 3
-  - name: "Miniature Golf"
-    image: "art:golf"
+  - name: "Video Arcade"
+    image: "art:arcade"
     type: stall
     pair: 4
     price: 3
@@ -82,13 +82,13 @@ spaces:
   - name: "Chance"
     image: "1990/board/chance.webp"
     type: surprise
-  - name: "Video Arcade"
-    image: "art:arcade"
+  - name: "Pony Ride"
+    image: "art:pony"
     type: stall
     pair: 7
     price: 3
-  - name: "Haunted House"
-    image: "art:haunted"
+  - name: "Water Slide"
+    image: "art:waterslide"
     type: stall
     pair: 7
     price: 3
@@ -103,8 +103,8 @@ spaces:
     type: stall
     pair: 1
     price: 4
-  - name: "Pony Ride"
-    image: "art:pony"
+  - name: "Miniature Golf"
+    image: "art:golf"
     type: stall
     pair: 1
     price: 4
@@ -135,8 +135,8 @@ spaces:
     type: stall
     pair: 8
     price: 5
-  - name: "Roller Coaster"
-    image: "art:coaster"
+  - name: "Merry-Go-Round"
+    image: "art:carousel"
     type: stall
     pair: 8
     price: 5
