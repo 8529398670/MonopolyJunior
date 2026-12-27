@@ -1283,8 +1283,8 @@ play:
     straight: "Straight"
     rounded: "Rounded cards"
   band_values:
-    inner: "Toward the middle"
-    top: "Always on top"
+    inner: "Toward the middle, like the real board"
+    top: "Always on top, with everything upright"
   ground_values:
     quiet: "Quiet"
     colorful: "Colorful"

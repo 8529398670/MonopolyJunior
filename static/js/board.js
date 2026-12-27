@@ -215,10 +215,43 @@ const Board = {
 		return [ label ];
 	},
 
-	// A space without the gap around a round one.
-	body( at ) {
+	// The gap around a round space.
+	gap() { return this.look.edges === "rounded" ? 5 : 0; },
+
+	// How far a space is turned, in degrees. As on the printed board, its top is
+	// towards the middle and a corner stands on its point; with the color along
+	// the top, every space is upright.
+	turn( at ) {
+		if ( this.look.band === "top" ) return 0;
+		const [ column , row ] = this.place( at , this.tall );
+		const [ across , down ] = this.size( this.tall );
+		const [ left , top , right , low ] = [ column === 0 , row === 0 , column === across - 1 , row === down - 1 ];
+		// On a tall table a stall can be in a corner, where its color needs a straight edge.
+		const pointed = this.spaces[ at ].group == null;
+		if ( low ) return pointed && left ? 45 : pointed && right ? -45 : 0;
+		if ( top ) return pointed && left ? 135 : pointed && right ? -135 : 180;
+		return left ? 90 : -90;
+	},
+
+	// The width and height of what is drawn on a space, before it is turned.
+	frame( at ) {
 		const [ , , wide , high ] = this.area( at );
-		const gap = this.look.edges === "rounded" ? 5 : 0;
+		const turn = Math.abs( this.turn( at ) );
+		if ( turn % 90 !== 0 ) return [ wide * 0.66 , ( high - 2 * this.gap() ) * 0.75 ];
+		return turn === 90 ? [ high , wide ] : [ wide , high ];
+	},
+
+	// Puts what is drawn in a space's frame in its place.
+	facing( at ) {
+		const [ , , wide , high ] = this.area( at );
+		const [ across , down ] = this.frame( at );
+		return "translate(" + wide / 2 + " " + high / 2 + ") rotate(" + this.turn( at ) + ") translate(" + -across / 2 + " " + -down / 2 + ")";
+	},
+
+	// A space's frame without the gap around a round one.
+	body( at ) {
+		const [ wide , high ] = this.frame( at );
+		const gap = this.turn( at ) % 90 === 0 ? this.gap() : 0;
 		return [ gap , gap , wide - 2 * gap , high - 2 * gap ];
 	},
 
@@ -226,13 +259,8 @@ const Board = {
 	// that leaves for the name, the picture and the price.
 	split( at ) {
 		const [ x , y , wide , high ] = this.body( at );
-		const [ column , row ] = this.place( at , this.tall );
-		const [ across , down ] = this.size( this.tall );
 		const deep = this.look.shape === "square" ? 24 : 30;
-		if ( this.look.band === "top" || row === down - 1 ) return { band: [ x , y , wide , deep ] , rest: [ x , y + deep , wide , high - deep ] };
-		if ( row === 0 ) return { band: [ x , y + high - deep , wide , deep ] , rest: [ x , y , wide , high - deep ] };
-		if ( column === across - 1 ) return { band: [ x , y , deep , high ] , rest: [ x + deep , y , wide - deep , high ] };
-		return { band: [ x + wide - deep , y , deep , high ] , rest: [ x , y , wide - deep , high ] };
+		return { band: [ x , y , wide , deep ] , rest: [ x , y + deep , wide , high - deep ] };
 	},
 
 	// What a space leaves free: all of it, or all but its color.
@@ -243,9 +271,8 @@ const Board = {
 		const n = Art.node.bind( Art );
 		const group = Art.groups[ space.group ];
 		const [ x , y , wide , high ] = this.split( at ).band;
-		const stands = high > wide;
 		const parts = [ n( "rect" , { x: x , y: y , width: wide , height: high , fill: group.color , class: "tile-band" , "clip-path": this.look.edges === "rounded" ? "url(#" + this.clip( at ) + ")" : "none" } ) ];
-		if ( this.look.symbols ) parts.push( Art.use( "symbol-" + group.symbol , stands ? x + wide / 2 - 8 : x + 8 , stands ? y + 8 : y + high / 2 - 8 , 16 , { color: group.ink } ) );
+		if ( this.look.symbols ) parts.push( Art.use( "symbol-" + group.symbol , x + 8 , y + high / 2 - 8 , 16 , { color: group.ink } ) );
 		return parts;
 	},
 
@@ -255,26 +282,36 @@ const Board = {
 	parts( space , at ) {
 		const n = Art.node.bind( Art );
 		const look = this.look;
-		const [ x , y , wide , high ] = this.body( at );
+		const [ , , wide , high ] = this.area( at );
+		const gap = this.gap();
 		const pictured = space.group != null ? look.property_pictures : look.other_pictures;
-		const round = look.edges === "rounded" ? 18 : 0;
-		const parts = [ n( "rect" , { x: x , y: y , width: wide , height: high , rx: round , class: "tile-ground" + ( look.tints ? " tile-" + space.kind : "" ) } ) ];
-		if ( round ) parts.push( n( "clipPath" , { id: this.clip( at ) } , [ n( "rect" , { x: x , y: y , width: wide , height: high , rx: round } ) ] ) );
-		if ( space.group != null ) parts.push( ...this.band( space , at ) );
-		parts.push( ...( pictured ? this.pictureAndName( space , at ) : [ this.nameAlone( at ) ] ) );
-		parts.push( ...this.footer( space , at , pictured ) );
-		parts.push( n( "rect" , { x: x + 3 , y: y + 3 , width: wide - 6 , height: high - 6 , rx: Math.max( 0 , round - 3 ) , class: "tile-ring" } ) );
-		return parts;
+		const round = gap ? 18 : 0;
+		const face = [];
+		if ( round && space.group != null ) {
+			const [ x , y , across , down ] = this.body( at );
+			face.push( n( "clipPath" , { id: this.clip( at ) } , [ n( "rect" , { x: x , y: y , width: across , height: down , rx: round } ) ] ) );
+		}
+		if ( space.group != null ) face.push( ...this.band( space , at ) );
+		face.push( ...( pictured ? this.pictureAndName( space , at ) : [ this.nameAlone( at ) ] ) );
+		face.push( ...this.footer( space , at , pictured ) );
+		return [
+			n( "rect" , { x: gap , y: gap , width: wide - 2 * gap , height: high - 2 * gap , rx: round , class: "tile-ground" + ( look.tints ? " tile-" + space.kind : "" ) } ),
+			n( "g" , { class: "tile-face" , transform: this.facing( at ) } , face ),
+			n( "rect" , { x: gap + 3 , y: gap + 3 , width: wide - 2 * gap - 6 , height: high - 2 * gap - 6 , rx: Math.max( 0 , round - 3 ) , class: "tile-ring" } ),
+		];
 	},
 
-	// The name at the top, the last line at the bottom and the picture between them.
+	// The part of a space that is turned.
+	face( at ) { return this.tiles[ at ].querySelector( ".tile-face" ); },
+
+	// The name right under the color, the last line at the bottom and the picture between them.
 	pictureAndName( space , at ) {
 		const [ left , top , across , down ] = this.room( at );
 		const lines = this.lines( this.name( at ) );
 		const step = 13;
 		const middle = left + across / 2;
 		const edge = this.look.shape === "square" ? 3 : 7;
-		const above = edge + lines.length * step + 3;
+		const above = 2 + lines.length * step + 3;
 		const free = down - above - edge - this.foot( space , true );
 		const named = Math.min( free , across - 14 , 96 );
 		const open = down - this.foot( space , false );
@@ -283,17 +320,17 @@ const Board = {
 		const picture = Art.image( space.image , 100 , { class: "tile-picture" } );
 		picture.style.setProperty( "--named" , at100( named , top + above + ( free - named ) / 2 ) );
 		picture.style.setProperty( "--bare" , at100( bare , top + ( open - bare ) / 2 ) );
-		return [ picture , this.label( lines , middle , top + edge + 10 , step ) ];
+		return [ picture , this.label( lines , middle , top + 12 , step ) ];
 	},
 
-	// Without a picture the name has the space above the last line to itself.
+	// Without a picture the name is larger, in the same place.
 	nameAlone( at ) {
 		const [ left , top , across , all ] = this.room( at );
 		const down = all - this.foot( this.spaces[ at ] , true );
 		const lines = this.lines( this.name( at ) );
 		const size = Math.min( 18 , down / ( 1.2 * lines.length ) , ( across - 8 ) / ( 0.6 * Math.max( ...lines.map( ( line ) => line.length ) ) ) );
 		const step = size * 1.15;
-		const label = this.label( lines , left + across / 2 , top + down / 2 - ( lines.length - 1 ) * step / 2 + size * 0.35 , step );
+		const label = this.label( lines , left + across / 2 , top + 3 + size * 0.85 , step );
 		label.classList.add( "is-alone" );
 		label.style.fontSize = size + "px";
 		return label;
@@ -349,8 +386,10 @@ const Board = {
 			if ( shown ) shown.remove();
 			this.signs[ at ] = null;
 			if ( !now ) return;
-			const sign = Art.node( "g" , { class: "tile-sign" , "data-who": now } , Art.badge( now , ...this.signPlace( at ) ) );
-			this.tiles[ at ].appendChild( sign );
+			// The character stays upright.
+			const [ x , y , size ] = this.signPlace( at );
+			const sign = Art.node( "g" , { class: "tile-sign" , "data-who": now , transform: "rotate(" + [ -this.turn( at ) , x + size / 2 , y + size / 2 ].join( " " ) + ")" } , Art.badge( now , x , y , size ) );
+			this.face( at ).appendChild( sign );
 			this.signs[ at ] = sign;
 		} );
 		// A pair with one owner charges double, and glows for it.
@@ -367,10 +406,10 @@ const Board = {
 			this.well = null;
 			return;
 		}
-		const tile = this.tiles[ this.wellAt() ];
-		if ( !this.well || this.well.parentNode !== tile ) {
+		const face = this.face( this.wellAt() );
+		if ( !this.well || this.well.parentNode !== face ) {
 			this.well = Art.node( "g" , { class: "tile-well" , transform: "translate(" + this.footAt( this.wellAt() ).join( " " ) + ")" } , [ Art.use( "coin" , -17 , -13 , 16 ) , Art.node( "text" , { x: 2 , y: 0 , class: "tile-price" , fill: "#2c2a24" } ) ] );
-			tile.appendChild( this.well );
+			face.appendChild( this.well );
 		}
 		this.well.lastChild.textContent = String( amount );
 	},
