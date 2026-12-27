@@ -179,16 +179,40 @@ const Board = {
 		return label;
 	},
 
-	// A price around the point given, with a coin before it or, on a strip that
-	// stands, above it.
-	price( amount , x , y , ink , stands ) {
+	// A price centered on x, with a coin before it.
+	price( amount , x , baseline ) {
 		const words = Words.fill( this.look.coins ? "table.price_coin" : "table.price" , { price: amount } );
-		const coin = this.look.coins ? 16 : 0;
-		const aside = coin && !stands ? coin / 2 + 1 : 0;
-		const text = Art.node( "text" , { x: x + aside , y: y + 5.5 + ( coin && stands ? 9 : 0 ) , class: "tile-price" , fill: ink } );
+		const coin = this.look.coins ? 14 : 0;
+		const aside = coin ? coin / 2 + 1 : 0;
+		const text = Art.node( "text" , { x: x + aside , y: baseline , class: "tile-price" , fill: "var(--tile-ink)" } );
 		text.textContent = words;
-		if ( !coin ) return [ text ];
-		return [ stands ? Art.use( "coin" , x - coin / 2 , y - 17 , coin ) : Art.use( "coin" , x + aside - words.length * 4.5 - 2 - coin , y - coin / 2 , coin ) , text ];
+		return coin ? [ Art.use( "coin" , x + aside - words.length * 4 - 2 - coin , baseline - 12 , coin ) , text ] : [ text ];
+	},
+
+	// Whether a space says what it costs.
+	priced( space ) { return space.price > 0 && this.look.prices; },
+
+	// The height kept free along the bottom of a space for its last line: its
+	// price, the money in the well or, only where names show, a tram's "Roll Again".
+	foot( space , named ) {
+		if ( this.priced( space ) || space.kind === "well" ) return named ? 17 : 24;
+		return named && space.kind === "tram" ? 15 : 0;
+	},
+
+	// Where the last line of a space stands: its middle and its baseline.
+	footAt( at ) {
+		const [ left , top , across , down ] = this.room( at );
+		return [ left + across / 2 , top + down - ( this.look.shape === "square" ? 5 : 8 ) ];
+	},
+
+	// The last line of a space. The well's is drawn by setWell.
+	footer( space , at , pictured ) {
+		const [ x , y ] = this.footAt( at );
+		if ( this.priced( space ) ) return this.price( space.price , x , y );
+		if ( space.kind !== "tram" ) return [];
+		const label = this.label( [ I18n.get( "table.tram_space" ) ] , x , y , 0 );
+		if ( !pictured ) label.classList.add( "is-alone" );
+		return [ label ];
 	},
 
 	// A space without the gap around a round one.
@@ -198,32 +222,30 @@ const Board = {
 		return [ gap , gap , wide - 2 * gap , high - 2 * gap ];
 	},
 
-	// Where the pair's color goes, a little wider where the price stands across
-	// it, and what that leaves for the picture and the name.
+	// Where the pair's color goes, deep enough for the owner's sign, and what
+	// that leaves for the name, the picture and the price.
 	split( at ) {
 		const [ x , y , wide , high ] = this.body( at );
 		const [ column , row ] = this.place( at , this.tall );
 		const [ across , down ] = this.size( this.tall );
-		if ( this.look.band === "top" || row === down - 1 ) return { band: [ x , y , wide , 22 ] , rest: [ x , y + 22 , wide , high - 22 ] };
-		if ( row === 0 ) return { band: [ x , y + high - 22 , wide , 22 ] , rest: [ x , y , wide , high - 22 ] };
-		if ( column === across - 1 ) return { band: [ x , y , 27 , high ] , rest: [ x + 27 , y , wide - 27 , high ] };
-		return { band: [ x + wide - 27 , y , 27 , high ] , rest: [ x , y , wide - 27 , high ] };
+		const deep = this.look.shape === "square" ? 24 : 30;
+		if ( this.look.band === "top" || row === down - 1 ) return { band: [ x , y , wide , deep ] , rest: [ x , y + deep , wide , high - deep ] };
+		if ( row === 0 ) return { band: [ x , y + high - deep , wide , deep ] , rest: [ x , y , wide , high - deep ] };
+		if ( column === across - 1 ) return { band: [ x , y , deep , high ] , rest: [ x + deep , y , wide - deep , high ] };
+		return { band: [ x + wide - deep , y , deep , high ] , rest: [ x , y , wide - deep , high ] };
 	},
 
 	// What a space leaves free: all of it, or all but its color.
 	room( at ) { return this.spaces[ at ].group == null ? this.body( at ) : this.split( at ).rest; },
 
-	// The pair's color, with its symbol at one end and the price.
+	// The pair's color, with its symbol at one end. The middle is for the owner's sign.
 	band( space , at ) {
 		const n = Art.node.bind( Art );
 		const group = Art.groups[ space.group ];
 		const [ x , y , wide , high ] = this.split( at ).band;
 		const stands = high > wide;
 		const parts = [ n( "rect" , { x: x , y: y , width: wide , height: high , fill: group.color , class: "tile-band" , "clip-path": this.look.edges === "rounded" ? "url(#" + this.clip( at ) + ")" : "none" } ) ];
-		if ( this.look.symbols ) parts.push( Art.use( "symbol-" + group.symbol , stands ? x + wide / 2 - 8 : x + 8 , stands ? y + 8 : y + 3 , 16 , { color: group.ink } ) );
-		// With both, the price moves over for the symbol.
-		const over = this.look.symbols ? 14 : 0;
-		if ( this.look.prices ) parts.push( ...this.price( space.price , x + wide / 2 + ( stands ? 0 : over ) , y + high / 2 + ( stands ? over / 2 : 0 ) , group.ink , stands ) );
+		if ( this.look.symbols ) parts.push( Art.use( "symbol-" + group.symbol , stands ? x + wide / 2 - 8 : x + 8 , stands ? y + 8 : y + high / 2 - 8 , 16 , { color: group.ink } ) );
 		return parts;
 	},
 
@@ -234,44 +256,42 @@ const Board = {
 		const n = Art.node.bind( Art );
 		const look = this.look;
 		const [ x , y , wide , high ] = this.body( at );
-		const [ left , top , across , down ] = this.room( at );
+		const pictured = space.group != null ? look.property_pictures : look.other_pictures;
 		const round = look.edges === "rounded" ? 18 : 0;
 		const parts = [ n( "rect" , { x: x , y: y , width: wide , height: high , rx: round , class: "tile-ground" + ( look.tints ? " tile-" + space.kind : "" ) } ) ];
 		if ( round ) parts.push( n( "clipPath" , { id: this.clip( at ) } , [ n( "rect" , { x: x , y: y , width: wide , height: high , rx: round } ) ] ) );
 		if ( space.group != null ) parts.push( ...this.band( space , at ) );
-		else if ( space.price > 0 && look.prices ) parts.push( ...this.price( space.price , left + ( look.coins ? 23 : 17 ) , top + 15 , "var(--tile-ink)" ) );
-		parts.push( ...( ( space.group != null ? look.property_pictures : look.other_pictures ) ? this.pictureAndName( space , at ) : [ this.nameAlone( at ) ] ) );
+		parts.push( ...( pictured ? this.pictureAndName( space , at ) : [ this.nameAlone( at ) ] ) );
+		parts.push( ...this.footer( space , at , pictured ) );
 		parts.push( n( "rect" , { x: x + 3 , y: y + 3 , width: wide - 6 , height: high - 6 , rx: Math.max( 0 , round - 3 ) , class: "tile-ring" } ) );
 		return parts;
 	},
 
+	// The name at the top, the last line at the bottom and the picture between them.
 	pictureAndName( space , at ) {
 		const [ left , top , across , down ] = this.room( at );
 		const lines = this.lines( this.name( at ) );
-		const step = 14.5;
-		const words = lines.length * step;
+		const step = 13;
 		const middle = left + across / 2;
-		// A square space is short of room: narrower gaps, and clear of a price in the corner.
-		const square = this.look.shape === "square";
-		const corner = square && space.group == null && space.price > 0 && this.look.prices;
-		const named = Math.min( down - ( square ? 7 : 14 ) - words , across - ( corner ? 44 : 14 ) , 96 );
-		const start = top + ( down - named - 3 - words ) / 2;
-		const bare = Math.min( across , down , 112 ) - 16;
+		const edge = this.look.shape === "square" ? 3 : 7;
+		const above = edge + lines.length * step + 3;
+		const free = down - above - edge - this.foot( space , true );
+		const named = Math.min( free , across - 14 , 96 );
+		const open = down - this.foot( space , false );
+		const bare = Math.min( across , open , 112 ) - 12;
 		const at100 = ( size , y ) => "translate(" + ( middle - size / 2 ) + "px, " + y + "px) scale(" + size / 100 + ")";
 		const picture = Art.image( space.image , 100 , { class: "tile-picture" } );
-		picture.style.setProperty( "--named" , at100( named , start ) );
-		picture.style.setProperty( "--bare" , at100( bare , top + ( down - bare ) / 2 ) );
-		return [ picture , this.label( lines , middle , start + named + 14 , step ) ];
+		picture.style.setProperty( "--named" , at100( named , top + above + ( free - named ) / 2 ) );
+		picture.style.setProperty( "--bare" , at100( bare , top + ( open - bare ) / 2 ) );
+		return [ picture , this.label( lines , middle , top + edge + 10 , step ) ];
 	},
 
-	// Without a picture the name has the space to itself, as large as fits.
+	// Without a picture the name has the space above the last line to itself.
 	nameAlone( at ) {
-		const [ left , above , across , all ] = this.room( at );
-		// Somebody's sign goes in the corner over it.
-		const sign = this.spaces[ at ].group == null ? 0 : 28;
-		const [ top , down ] = [ above + sign , all - sign ];
+		const [ left , top , across , all ] = this.room( at );
+		const down = all - this.foot( this.spaces[ at ] , true );
 		const lines = this.lines( this.name( at ) );
-		const size = Math.min( 22 , down / ( 1.2 * lines.length ) , ( across - 8 ) / ( 0.6 * Math.max( ...lines.map( ( line ) => line.length ) ) ) );
+		const size = Math.min( 18 , down / ( 1.2 * lines.length ) , ( across - 8 ) / ( 0.6 * Math.max( ...lines.map( ( line ) => line.length ) ) ) );
 		const step = size * 1.15;
 		const label = this.label( lines , left + across / 2 , top + down / 2 - ( lines.length - 1 ) * step / 2 + size * 0.35 , step );
 		label.classList.add( "is-alone" );
@@ -306,13 +326,14 @@ const Board = {
 		this.tiles[ at ].focus();
 	},
 
-	// The left, top and size of an owner's sign.
+	// The left, top and size of an owner's sign: in the middle of the pair's color.
 	signPlace( at ) {
-		const [ left , top , across ] = this.room( at );
-		return [ left + across - 35 , top + 3 , 32 ];
+		const [ x , y , wide , high ] = this.split( at ).band;
+		const size = Math.min( wide , high ) - 2;
+		return [ x + ( wide - size ) / 2 , y + ( high - size ) / 2 , size ];
 	},
 
-	// Who owns each space: a sign with their character in the corner.
+	// Who owns each space: a sign with their character on the color.
 	setOwners( owners , players ) {
 		owners.forEach( ( owner , at ) => {
 			const now = owner == null ? null : players[ owner ].character;
@@ -348,7 +369,7 @@ const Board = {
 		}
 		const tile = this.tiles[ this.wellAt() ];
 		if ( !this.well || this.well.parentNode !== tile ) {
-			this.well = Art.node( "g" , { class: "tile-well" , transform: "translate(" + ( this.area( this.wellAt() )[ 2 ] - this.cell ) + " 0)" } , [ Art.use( "coin" , 58 , 6 , 20 ) , Art.node( "text" , { x: 80 , y: 23 , class: "tile-price" , fill: "#2c2a24" } ) ] );
+			this.well = Art.node( "g" , { class: "tile-well" , transform: "translate(" + this.footAt( this.wellAt() ).join( " " ) + ")" } , [ Art.use( "coin" , -17 , -13 , 16 ) , Art.node( "text" , { x: 2 , y: 0 , class: "tile-price" , fill: "#2c2a24" } ) ] );
 			tile.appendChild( this.well );
 		}
 		this.well.lastChild.textContent = String( amount );

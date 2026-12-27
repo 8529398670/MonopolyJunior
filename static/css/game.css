@@ -173,9 +173,11 @@
 .tile-well { fill: #dff0fb; }
 .tile-puddle { fill: #f3e2c6; }
 .tile-show { fill: #ece4fb; }
-.tile-price { font: 700 15.5px var(--bs-body-font-family); text-anchor: middle; }
+.tile-price { font: 700 14px var(--bs-body-font-family); text-anchor: middle; }
 g.tile-well .tile-price { text-anchor: start; }
-.tile-name { display: none; font: 600 13.5px var(--bs-body-font-family); fill: var(--tile-ink); text-anchor: middle; }
+/* On a small board, where names are hidden, prices are larger to stay readable. */
+.table-board:not(.is-named) .tile-price { font-size: 21px; }
+.tile-name { display: none; font: 600 12px var(--bs-body-font-family); fill: var(--tile-ink); text-anchor: middle; }
 /* The picture fills its space, and shrinks to make room for the name. It says itself where it goes (js/board.js). */
 .tile-picture { transform: var(--bare); }
 .is-named .tile-picture { transform: var(--named); }

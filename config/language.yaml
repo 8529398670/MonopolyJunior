@@ -1401,6 +1401,8 @@ table:
   # On a space: by itself, and beside a drawn coin.
   price: "${price}"
   price_coin: "{price}"
+  # The last line of a tram space.
+  tram_space: "Roll Again"
   owned_by: "belongs to {name}"
   owner_is: "It belongs to {name}."
   nobody_owns: "Nobody has it yet."
@@ -1561,7 +1563,7 @@ rules:
   roll_title: "Roll and walk"
   roll_body: "On your turn, press Roll. Your character walks that many spaces, and the space you land on does its thing by itself."
   buy_title: "Open a stall"
-  buy_body: "Land on a stall nobody has and you buy it, for the number in its corner. Your sign goes up on it. If you cannot afford it, it takes your last money and the game ends. If you are out of signs, it stays free."
+  buy_body: "Land on a stall nobody has and you buy it, for the price at the bottom of it. Your sign goes up on its color. If you cannot afford it, it takes your last money and the game ends. If you are out of signs, it stays free."
   rent_title: "Visitors pay"
   rent_body: "Land on somebody else's stall and you pay them the same number. On your own stall, nothing happens."
   pair_title: "Pairs pay double"
