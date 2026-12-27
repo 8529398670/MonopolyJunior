@@ -4,7 +4,7 @@ use macros::schema;
 use serde::{ Deserialize , Serialize };
 use serde_json::Value;
 
-use super::board::{ Park , START_MONEY , signs_for };
+use super::board::{ Park , Rules , START_MONEY , signs_for };
 use super::dice::{ Dice , shuffle };
 
 /// How many log entries the state itself carries.
@@ -56,7 +56,7 @@ pub struct LogEntry {
 	pub n: u64,
 	/// The seat that did it, or null for the table.
 	pub seat: Option<usize>,
-	/// started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle,
+	/// started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle,
 	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot,
 	/// seat_person, auto_on or auto_off.
 	pub kind: String,
@@ -70,10 +70,12 @@ pub struct LogEntry {
 pub struct State {
 	#[serde( default )]
 	pub park: Park,
+	#[serde( default )]
+	pub rules: Rules,
 	pub players: Vec<Player>,
 	/// Who owns each space, by seat.
 	pub owners: Vec<Option<usize>>,
-	/// Money in the wishing well.
+	/// Money in the wishing well; always 0 in the standard rules.
 	pub well: u32,
 	/// What the bank has given out, less what it took in: the money in play.
 	pub issued: i64,
@@ -101,7 +103,7 @@ pub struct State {
 
 impl State {
 	/// A new game. Who goes first is drawn by lot.
-	pub fn new( dice: &mut dyn Dice , seats: &[ SeatInfo ] , closing: u32 , park: Park ) -> State {
+	pub fn new( dice: &mut dyn Dice , seats: &[ SeatInfo ] , closing: u32 , park: Park , rules: Rules ) -> State {
 		let signs = signs_for( seats.len() );
 		let mut deck: Vec<usize> = ( 0..park.cards().len() ).collect();
 		shuffle( dice , &mut deck );
@@ -122,6 +124,7 @@ impl State {
 			.collect();
 		let mut state = State {
 			park,
+			rules,
 			issued: i64::from( START_MONEY ) * players.len() as i64,
 			turn: first,
 			first,

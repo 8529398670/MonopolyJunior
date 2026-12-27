@@ -44,9 +44,11 @@
 				<span class="text-truncate" data-i18n="app.title"></span>
 			</a>
 			<span class="navbar-text small d-none d-md-inline" data-i18n="app.tagline"></span>
-			<!-- At a table (js/play.js): its name, undo and redo, and the side panel. -->
+			<!-- At a table (js/play.js): its name in the lobby and the players once it
+			     has started (js/table.js), undo and redo, and the side panel. -->
 			<div id="play-bar" class="play-bar" hidden>
 				<h2 id="play-name" class="play-name h6 mb-0 text-truncate"></h2>
+				<div id="table-players" class="table-players" role="list" data-i18n-attr="aria-label:play.tab_players" hidden></div>
 				<div id="play-undo-group" class="d-flex flex-shrink-0" data-write hidden>
 					<button id="play-undo" type="button" class="btn app-icon-button" data-i18n-attr="aria-label:play.undo,title:play.undo"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
 					<button id="play-redo" type="button" class="btn app-icon-button" data-i18n-attr="aria-label:play.redo,title:play.redo"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
@@ -294,6 +296,10 @@
 											<label for="game-park" class="form-label" data-i18n="games.park_label"></label>
 											<select id="game-park" class="form-select"></select>
 										</div>
+										<div class="col-12 col-md-auto">
+											<label for="game-rules" class="form-label" data-i18n="games.rules_label"></label>
+											<select id="game-rules" class="form-select" aria-describedby="game-rules-help"></select>
+										</div>
 										<div class="col-6 col-md-auto">
 											<label for="game-closing" class="form-label" data-i18n="games.closing_label"></label>
 											<select id="game-closing" class="form-select" aria-describedby="game-closing-help"></select>
@@ -303,7 +309,10 @@
 											<select id="game-pace" class="form-select"></select>
 										</div>
 									</div>
-									<div id="game-closing-help" class="form-text mt-0" data-i18n="games.closing_help"></div>
+									<div>
+										<div id="game-rules-help" class="form-text mt-0" data-i18n="games.rules_help"></div>
+										<div id="game-closing-help" class="form-text" data-i18n="games.closing_help"></div>
+									</div>
 									<div><button type="submit" class="btn btn-primary" data-i18n="games.create"></button></div>
 								</form>
 							</div>
@@ -356,7 +365,6 @@
 								</div>
 							</div>
 							<div id="table-play" class="table-play" hidden>
-								<div id="table-players" class="table-players" role="list" data-i18n-attr="aria-label:play.tab_players"></div>
 								<div id="table-stage" class="table-stage">
 									<div id="table-board" class="table-board">
 										<div id="table-map" class="table-map"></div>

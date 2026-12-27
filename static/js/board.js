@@ -194,8 +194,13 @@ const Board = {
 		} );
 	},
 
-	// The money waiting in the well, on its space.
+	// The money waiting in the well, on its space; null where the rules keep none.
 	setWell( amount ) {
+		if ( amount == null ) {
+			if ( this.well ) this.well.remove();
+			this.well = null;
+			return;
+		}
 		const tile = this.tiles[ this.wellAt() ];
 		if ( !this.well || this.well.parentNode !== tile ) {
 			this.well = Art.node( "g" , { class: "tile-well" } , [ Art.use( "coin" , 58 , 6 , 20 ) , Art.node( "text" , { x: 80 , y: 23 , class: "tile-price" , fill: "#2c2a24" } ) ] );

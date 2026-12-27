@@ -44,8 +44,15 @@ const Play = {
 		Table.close();
 		Chat.close();
 		this.game = null;
+		this.showPlayers( false );
 		Dom.show( Dom.get( "table-lobby" ) , false );
 		Dom.show( Dom.get( "table-play" ) , false );
+	},
+
+	// The bar has room for the table's name or for its players, not both.
+	showPlayers( on ) {
+		Dom.show( Dom.get( "table-players" ) , on );
+		Dom.get( "play-name" ).classList.toggle( "visually-hidden" , on );
 	},
 
 	id() { return decodeURIComponent( window.location.pathname.replace( /\/+$/ , "" ).split( "/" ).pop() ); },
@@ -82,6 +89,7 @@ const Play = {
 		const lobby = game.status === "lobby";
 		Dom.show( Dom.get( "table-lobby" ) , lobby );
 		Dom.show( Dom.get( "table-play" ) , !lobby );
+		this.showPlayers( !lobby );
 		if ( lobby ) this.renderLobby();
 		else Table.show( game , out.view );
 		const title = I18n.get( "nav.page_title" );

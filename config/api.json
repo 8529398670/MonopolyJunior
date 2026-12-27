@@ -494,6 +494,10 @@
             "description": "Goes up with every change to the table.",
             "type": "integer"
           },
+          "rules": {
+            "$ref": "#/components/schemas/GameRules",
+            "description": "The rules it is played by: standard (2006) or classic (1990)."
+          },
           "seats": {
             "items": {
               "$ref": "#/components/schemas/GameSeat"
@@ -527,6 +531,7 @@
           "pace_ms",
           "park",
           "rev",
+          "rules",
           "seats",
           "status",
           "undo_all",
@@ -576,6 +581,13 @@
         "enum": [
           "clover",
           "amusement"
+        ],
+        "type": "string"
+      },
+      "GameRules": {
+        "enum": [
+          "classic",
+          "standard"
         ],
         "type": "string"
       },
@@ -671,7 +683,7 @@
                   "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
-                  "description": "started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
+                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
                   "type": "string"
                 },
                 "n": {
@@ -750,7 +762,7 @@
                   "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
-                  "description": "started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
+                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
                   "type": "string"
                 },
                 "n": {
@@ -855,6 +867,10 @@
             "description": "How many rounds have begun.",
             "type": "integer"
           },
+          "rules": {
+            "$ref": "#/components/schemas/GameRules",
+            "description": "The rules it is played by: standard (2006) or classic (1990)."
+          },
           "turn": {
             "type": "integer"
           },
@@ -862,7 +878,7 @@
             "type": "integer"
           },
           "well": {
-            "description": "Money in the wishing well, for whoever lands on it.",
+            "description": "Money in the wishing well, for whoever lands on it. Always 0 in the standard rules.",
             "type": "integer"
           },
           "winners": {
@@ -890,6 +906,7 @@
           "phase",
           "players",
           "round",
+          "rules",
           "turn",
           "version",
           "well",
@@ -11859,6 +11876,11 @@
                     "$ref": "#/components/schemas/GamePark",
                     "default": "amusement",
                     "description": "The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7."
+                  },
+                  "rules": {
+                    "$ref": "#/components/schemas/GameRules",
+                    "default": "standard",
+                    "description": "The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well for whoever lands there, and not being able to afford a stall ends the game."
                   }
                 },
                 "required": [

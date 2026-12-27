@@ -16,6 +16,20 @@ pub enum Park {
 	Amusement,
 }
 
+/// The printed rules a table plays by.
+#[schema( name = "GameRules" )]
+#[derive( Default )]
+pub enum Rules {
+	/// The 1990 sheet: shows and the puddle fill the well, and a player who
+	/// cannot afford a stall is out of money. Games stored before there was a
+	/// choice play by it.
+	#[default]
+	Classic,
+	/// The 2006 sheet: shows and the puddle pay the bank, the well is a resting
+	/// place, and a stall one cannot afford is left alone. New tables use it.
+	Standard,
+}
+
 /// What happens on a space.
 #[derive( Debug , Clone , Copy , PartialEq , Eq )]
 pub enum Kind {
@@ -25,13 +39,13 @@ pub enum Kind {
 	Stall { group: u8 , price: u32 },
 	/// Roll again.
 	Tram,
-	/// Costs `SHOW_PRICE`, which goes into the well.
+	/// Costs `SHOW_PRICE`: to the bank, or into the well in the classic rules.
 	Show,
 	/// Nothing happens.
 	Meadow,
-	/// Costs `PUDDLE_PRICE`, into the well, and sends you to the meadow.
+	/// Costs `PUDDLE_PRICE`, paid like a show, and sends you to the meadow.
 	Puddle,
-	/// Whoever lands here takes what is in it.
+	/// Nothing happens. In the classic rules, whoever lands here takes what is in it.
 	Well,
 	/// Draw a card.
 	Surprise,

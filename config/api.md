@@ -4568,6 +4568,7 @@ Open a table and take its first seat. You are its host.
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
 | `park` | [`GamePark`](#gamepark) | no | default `amusement` | The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7. |
+| `rules` | [`GameRules`](#gamerules) | no | default `standard` | The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well for whoever lands there, and not being able to afford a stall ends the game. |
 
 **Reply 200**: Success
 
@@ -5789,6 +5790,7 @@ The shapes the routes above refer to by name.
 | `pace_ms` | integer | yes |  | How long each move stays up before a computer player's next, in milliseconds. |
 | `park` | [`GamePark`](#gamepark) | yes |  | The park it is played in; get_board has its spaces. |
 | `rev` | integer | yes |  | Goes up with every change to the table. |
+| `rules` | [`GameRules`](#gamerules) | yes |  | The rules it is played by: standard (2006) or classic (1990). |
 | `seats` | array of [`GameSeat`](#gameseat) | yes |  |  |
 | `status` | [`GameStatus`](#gamestatus) | yes |  |  |
 | `undo_all` | boolean | yes |  | Whether everyone seated may undo, not only the host. |
@@ -5807,6 +5809,10 @@ The shapes the routes above refer to by name.
 | `user_id` | integer | yes |  |  |
 
 ### GamePark
+
+String.
+
+### GameRules
 
 String.
 
@@ -5842,7 +5848,7 @@ String.
 | `at` | string (date-time) | yes |  |  |
 | `log` | array of object | yes |  |  |
 | `log[].args` | any | yes |  | The details, by kind: amounts, spaces by their place in the park and seats. |
-| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
+| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
@@ -5859,7 +5865,7 @@ String.
 | `legal.roll` | boolean | yes |  |  |
 | `log` | array of object | yes |  |  |
 | `log[].args` | any | yes |  | The details, by kind: amounts, spaces by their place in the park and seats. |
-| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
+| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
@@ -5877,9 +5883,10 @@ String.
 | `players[].signs` | integer | yes |  | Signs they have left to put up. |
 | `players[].user_id` | integer | yes |  |  |
 | `round` | integer | yes |  | How many rounds have begun. |
+| `rules` | [`GameRules`](#gamerules) | yes |  | The rules it is played by: standard (2006) or classic (1990). |
 | `turn` | integer | yes |  |  |
 | `version` | integer | yes |  |  |
-| `well` | integer | yes |  | Money in the wishing well, for whoever lands on it. |
+| `well` | integer | yes |  | Money in the wishing well, for whoever lands on it. Always 0 in the standard rules. |
 | `winners` | array of integer | yes |  | The seats that won, once the game is finished: more than one when they tie. |
 | `you` | integer or null | yes |  | Your seat, or null when you are watching. |
 

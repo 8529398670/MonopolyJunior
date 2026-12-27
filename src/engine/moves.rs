@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::board::{ Card , Kind , POCKET_MONEY , PUDDLE_PRICE , SHOW_PRICE };
+use super::board::{ Card , Kind , POCKET_MONEY , PUDDLE_PRICE , Rules , SHOW_PRICE };
 use super::dice::Dice;
 use super::state::{ Phase , State };
 
@@ -79,16 +79,17 @@ impl State {
 		let at = self.players[ seat ].at;
 		match self.park.spaces()[ at ].kind {
 			Kind::Gate | Kind::Meadow => {}
+			Kind::Well if self.rules == Rules::Standard => {}
 			Kind::Tram => {
 				self.note( Some( seat ) , "again" , json!( { "space": at } ) );
 				return;
 			}
 			Kind::Stall { price , .. } => self.visit( seat , at , price ),
 			Kind::Show => {
-				self.pay( seat , To::Well , SHOW_PRICE , "show" , json!( { "space": at } ) );
+				self.pay( seat , self.fees_to() , SHOW_PRICE , "show" , json!( { "space": at } ) );
 			}
 			Kind::Puddle => {
-				if self.pay( seat , To::Well , PUDDLE_PRICE , "puddle" , json!( { "space": at } ) ) {
+				if self.pay( seat , self.fees_to() , PUDDLE_PRICE , "puddle" , json!( { "space": at } ) ) {
 					let meadow = self.park.meadow();
 					self.players[ seat ].at = meadow;
 					self.note( Some( seat ) , "moved" , json!( { "from": at , "to": meadow , "carried": true } ) );
@@ -106,6 +107,14 @@ impl State {
 		}
 	}
 
+	/// Who gets what a show or the puddle costs.
+	fn fees_to( &self ) -> To {
+		match self.rules {
+			Rules::Classic => To::Well,
+			Rules::Standard => To::Bank,
+		}
+	}
+
 	fn visit( &mut self , seat: usize , at: usize , price: u32 ) {
 		match self.owners[ at ] {
 			Some( owner ) if owner == seat => self.note( Some( seat ) , "own_stall" , json!( { "space": at } ) ),
@@ -117,6 +126,9 @@ impl State {
 			}
 			None if self.players[ seat ].signs == 0 => {
 				self.note( Some( seat ) , "no_signs" , json!( { "space": at } ) );
+			}
+			None if self.players[ seat ].cash < price && self.rules == Rules::Standard => {
+				self.note( Some( seat ) , "too_dear" , json!( { "space": at , "due": price } ) );
 			}
 			None if self.players[ seat ].cash < price => {
 				self.pay( seat , To::Bank , price , "short" , json!( { "space": at } ) );
@@ -173,7 +185,8 @@ impl State {
 	fn draw( &mut self , seat: usize ) {
 		loop {
 			if self.deck.is_empty() {
-				// The used pile is turned over, not shuffled: its first card is next.
+				// The used pile is turned over, not shuffled: its first card is next,
+				// just as if each card had gone to the bottom of the deck.
 				self.deck = std::mem::take( &mut self.used );
 				self.deck.reverse();
 			}

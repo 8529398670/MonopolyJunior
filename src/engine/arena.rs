@@ -4,7 +4,7 @@
 
 use super::board::signs_for;
 use super::dice::{ Dice , SeededDice };
-use super::{ DEFAULT_CLOSING , LEVELS , MAX_PLAYERS , MIN_PLAYERS , Park , Phase , SeatInfo , State , apply , bot_next };
+use super::{ DEFAULT_CLOSING , LEVELS , MAX_PLAYERS , MIN_PLAYERS , Park , Phase , Rules , SeatInfo , State , apply , bot_next };
 
 /// A game longer than this does not end.
 const MOVE_LIMIT: u64 = 2_000;
@@ -14,6 +14,9 @@ pub fn check( state: &State ) -> Result<() , String> {
 	let held: i64 = state.players.iter().map( |player| i64::from( player.cash ) ).sum();
 	if held + i64::from( state.well ) != state.issued {
 		return Err( format!( "{held} held and {} in the well, but {} issued" , state.well , state.issued ) );
+	}
+	if state.rules == Rules::Standard && state.well != 0 {
+		return Err( format!( "{} in the well, which the standard rules never fill" , state.well ) );
 	}
 	let signs = signs_for( state.players.len() );
 	for ( seat , player ) in state.players.iter().enumerate() {
@@ -47,7 +50,7 @@ pub struct Played {
 }
 
 /// Plays one game to its end.
-pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 , park: Park ) -> Result<Played , String> {
+pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 , park: Park , rules: Rules ) -> Result<Played , String> {
 	let mut dice = SeededDice( seed.wrapping_mul( 0xd134_2543_de82_ef95 ) );
 	let seats: Vec<SeatInfo> = levels
 		.iter()
@@ -60,7 +63,7 @@ pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 , park: Park ) -> Resu
 			level: level.to_string(),
 		} )
 		.collect();
-	let mut state = State::new( &mut dice as &mut dyn Dice , &seats , closing , park );
+	let mut state = State::new( &mut dice as &mut dyn Dice , &seats , closing , park , rules );
 	let ( first , mut moves , mut choices ) = ( state.turn , 0 , 0 );
 	while state.phase != Phase::Finished {
 		check( &state ).map_err( |fault| format!( "seed {seed}, version {}: {fault}" , state.version ) )?;
@@ -76,14 +79,15 @@ pub fn play( levels: &[ &str ] , seed: u64 , closing: u32 , park: Park ) -> Resu
 	Ok( Played { state , moves , first , choices } )
 }
 
-/// The `arena` command: prints a report for each park and table size.
+/// The `arena` command: prints a report for each set of rules, park and table size.
 pub fn run( games: u64 ) -> Result<() , String> {
 	let reports: Vec<Result<String , String>> = std::thread::scope( |scope| {
 		let tables: Vec<_> =
-			[ Park::Amusement , Park::Clover ]
+			[ Rules::Standard , Rules::Classic ]
 				.into_iter()
-				.flat_map( |park| ( MIN_PLAYERS..=MAX_PLAYERS ).map( move |count| ( park , count ) ) )
-				.map( |( park , count )| scope.spawn( move || report( park , count , games ) ) )
+				.flat_map( |rules| [ Park::Amusement , Park::Clover ].map( |park| ( rules , park ) ) )
+				.flat_map( |( rules , park )| ( MIN_PLAYERS..=MAX_PLAYERS ).map( move |count| ( rules , park , count ) ) )
+				.map( |( rules , park , count )| scope.spawn( move || report( rules , park , count , games ) ) )
 				.collect();
 		tables.into_iter().map( |table| table.join().expect( "the arena stopped" ) ).collect()
 	} );
@@ -93,14 +97,14 @@ pub fn run( games: u64 ) -> Result<() , String> {
 	Ok( () )
 }
 
-fn report( park: Park , count: usize , games: u64 ) -> Result<String , String> {
+fn report( rules: Rules , park: Park , count: usize , games: u64 ) -> Result<String , String> {
 	let ( mut lengths , mut choices , mut ties , mut closed ) = ( Vec::new() , 0 , 0 , 0 );
 	let mut by_order = vec![ 0.0; count ];
 	let ( mut wins , mut sat ) = ( [ 0.0; 3 ] , [ 0.0; 3 ] );
 	for seed in 0..games {
 		let level = |seat: usize| ( seat + seed as usize ) % LEVELS.len();
 		let levels: Vec<&str> = ( 0..count ).map( |seat| LEVELS[ level( seat ) ] ).collect();
-		let played = play( &levels , seed , DEFAULT_CLOSING , park )?;
+		let played = play( &levels , seed , DEFAULT_CLOSING , park , rules )?;
 		lengths.push( played.moves );
 		choices += played.choices;
 		closed += u64::from( played.state.log.iter().any( |line| line.kind == "closing" ) );
@@ -122,7 +126,7 @@ fn report( park: Park , count: usize , games: u64 ) -> Result<String , String> {
 	let levels: Vec<String> =
 		( 0..3 ).map( |at| format!( "{} {}" , LEVELS[ at ] , percent( wins[ at ] , sat[ at ] ) ) ).collect();
 	Ok( format!(
-		"{park:?}, {count} players, {games} games\n  moves: half end by {}, 90% by {}, 99% by {}; ended by closing time {}\n  \
+		"{rules:?} rules, {park:?}, {count} players, {games} games\n  moves: half end by {}, 90% by {}, 99% by {}; ended by closing time {}\n  \
 		 choices a game: {:.2}; ties: {}\n  wins by turn order: {}\n  wins by level: {}",
 		at( 0.5 ),
 		at( 0.9 ),

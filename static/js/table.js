@@ -25,7 +25,7 @@ const Table = {
 		Board.onPress = ( at ) => this.press( at );
 		Dom.onPress( Dom.get( "table-roll" ) , () => this.roll() );
 		Dom.get( "table-info-close" ).addEventListener( "click" , () => this.closeInfo() );
-		// The stage, not the felt: it also shrinks when the players' cards grow.
+		// The stage, not the felt: it also shrinks when the replay bar shows.
 		new ResizeObserver( () => this.fit() ).observe( Dom.get( "table-stage" ) );
 		this.still = window.matchMedia( "(prefers-reduced-motion: reduce)" );
 	},
@@ -62,6 +62,7 @@ const Table = {
 		return {
 			players: view.players.map( ( player ) => Object.assign( {} , player ) ),
 			owners: view.owners.slice(),
+			rules: view.rules,
 			well: view.well,
 			turn: view.turn,
 			phase: view.phase,
@@ -101,8 +102,6 @@ const Table = {
 		this.hideCard();
 		this.fit();
 		this.paint();
-		// The players' cards have filled in and taken some of the stage.
-		this.fit();
 		this.settle();
 	},
 
@@ -207,14 +206,16 @@ const Table = {
 			break;
 		case "short":
 		case "show":
-		case "puddle":
+		case "puddle": {
 			player.cash -= args.amount;
-			if ( entry.kind !== "short" ) now.well += args.amount;
+			const toWell = entry.kind !== "short" && now.rules === "classic";
+			if ( toWell ) now.well += args.amount;
 			Sound.play( entry.kind === "puddle" ? "splash" : "pay" );
-			this.fly( this.purse( entry.seat ) , Board.box( entry.kind === "short" ? args.space : Board.wellAt() ) , args.amount );
+			this.fly( this.purse( entry.seat ) , Board.box( toWell ? Board.wellAt() : args.space ) , args.amount );
 			this.paint();
 			await this.wait( 800 );
 			break;
+		}
 		case "paid_rent":
 			player.cash -= args.amount;
 			now.players[ args.to ].cash += args.amount;
@@ -332,7 +333,7 @@ const Table = {
 		if ( !this.shown || !Board.svg ) return;
 		const now = this.shown;
 		Board.setOwners( now.owners , now.players );
-		Board.setWell( now.well );
+		Board.setWell( now.rules === "classic" ? now.well : null );
 		this.paintTokens();
 		this.renderPlayers();
 		this.renderPrompt();
@@ -370,11 +371,11 @@ const Table = {
 			const signs = Words.fill( player.signs === 1 ? "table.signs_one" : "table.signs" , { count: player.signs } );
 			const card = Dom.el( "div" , {
 				class: "player" + ( seat === now.turn && !over ? " is-turn" : "" ) + ( now.winners.includes( seat ) ? " is-winner" : "" ),
-				attrs: { "data-seat": seat , role: "listitem" },
+				attrs: { "data-seat": seat , role: "listitem" , title: player.name },
 				children: [
 					Art.face( player.character , "player-face" ),
 					Dom.el( "div" , { class: "player-body" , children: [
-						Dom.el( "div" , { class: "player-name" , text: seat === now.you ? I18n.get( "table.you" ) : player.name , attrs: { title: player.name } } ),
+						Dom.el( "div" , { class: "player-name" , text: seat === now.you ? I18n.get( "table.you" ) : player.name } ),
 						Dom.el( "div" , { class: "player-line" , children: [
 							Art.money( player.cash ),
 							Dom.el( "span" , { class: "player-signs" , text: "⚑ " + player.signs , attrs: { title: signs , "aria-label": signs , role: "img" } } ),
@@ -523,7 +524,8 @@ const Table = {
 		}
 		const space = Board.spaces[ at ];
 		const owner = this.shown.owners[ at ];
-		const lines = [ Words.fill( "about_space." + space.kind , { price: space.price , double: space.price * 2 , well: this.shown.well } ) ];
+		const classic = this.shown.rules === "classic" && [ "show" , "puddle" , "well" ].includes( space.kind );
+		const lines = [ Words.fill( "about_space." + space.kind + ( classic ? "_classic" : "" ) , { price: space.price , double: space.price * 2 , well: this.shown.well } ) ];
 		if ( space.kind === "stall" ) {
 			const other = Board.spaces.findIndex( ( each , index ) => each.group === space.group && index !== at );
 			lines.push( Words.fill( "table.pair_with" , { space: Board.name( other ) } ) );

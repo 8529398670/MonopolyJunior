@@ -4,7 +4,7 @@ use serde_json::{ Value , json };
 use super::paging::Page;
 use crate::db::Tx;
 use crate::engine::board::{ self , Kind as SpaceKind };
-use crate::engine::{ Action , Park , View , view_for };
+use crate::engine::{ Action , Park , Rules , View , view_for };
 use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
@@ -26,6 +26,8 @@ pub struct GameRow {
 	pub closing: u32,
 	/// The park it is played in; get_board has its spaces.
 	pub park: Park,
+	/// The rules it is played by: standard (2006) or classic (1990).
+	pub rules: Rules,
 	/// How long each move stays up before a computer player's next, in milliseconds.
 	pub pace_ms: u32,
 	/// Whether everyone seated may undo, not only the host.
@@ -54,6 +56,7 @@ fn row( game: &Game , user_id: u64 ) -> GameRow {
 		seats: game.seats.clone(),
 		closing: game.closing,
 		park: game.park,
+		rules: game.rules,
 		pace_ms: game.pace_ms,
 		undo_all: game.undo_all,
 		may_undo: game.may_undo( user_id ),
@@ -140,6 +143,11 @@ pub struct CreateGameIn {
 	/// The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7.
 	#[field( default = Park::Amusement )]
 	pub park: Park,
+	/// The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting
+	/// place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well
+	/// for whoever lands there, and not being able to afford a stall ends the game.
+	#[field( default = Rules::Standard )]
+	pub rules: Rules,
 	/// How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.
 	#[field( default = 2500 )]
 	pub pace_ms: u32,
@@ -161,6 +169,7 @@ fn create_game( c: &Ctx , input: CreateGameIn ) -> Result<GameOut> {
 				max_players: input.max_players,
 				closing: input.closing,
 				park: input.park,
+				rules: input.rules,
 				pace_ms: input.pace_ms,
 				character: input.character.as_deref(),
 			},

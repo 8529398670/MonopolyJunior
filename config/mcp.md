@@ -1010,6 +1010,7 @@ Open a table and take its first seat. You are its host.
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
 | `park` | string | no | one of `clover`, `amusement`; default `amusement` | The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7. |
+| `rules` | string | no | one of `classic`, `standard`; default `standard` | The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well for whoever lands there, and not being able to afford a stall ends the game. |
 
 ## create_my_login_link
 

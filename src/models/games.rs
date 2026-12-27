@@ -15,7 +15,7 @@ use super::soft_delete::{ SoftDelete , check_restore , deleted_long_ago , mark_d
 use super::{ By , Role , messages , users };
 use crate::db::{ GAMES , Tx };
 use crate::encryption;
-use crate::engine::{ self , Action , CLOSING_ROUNDS , MAX_PLAYERS , MIN_PLAYERS , Park , RuleError , SeatInfo , State , SystemDice };
+use crate::engine::{ self , Action , CLOSING_ROUNDS , MAX_PLAYERS , MIN_PLAYERS , Park , RuleError , Rules , SeatInfo , State , SystemDice };
 use crate::errors::{ Refusal , Result , code , conflict , forbidden , invalid_field , not_found };
 use crate::time::Time;
 
@@ -67,6 +67,8 @@ pub struct Game {
 	pub closing: u32,
 	#[serde( default )]
 	pub park: Park,
+	#[serde( default )]
+	pub rules: Rules,
 	pub pace_ms: u32,
 	pub state: Option<State>,
 	pub undo: Undo,
@@ -252,6 +254,7 @@ pub struct NewGame<'a> {
 	pub max_players: usize,
 	pub closing: u32,
 	pub park: Park,
+	pub rules: Rules,
 	pub pace_ms: u32,
 	pub character: Option<&'a str>,
 }
@@ -274,6 +277,7 @@ pub fn create( tx: &Tx , user_id: u64 , new: NewGame ) -> Result<Game> {
 		seats: Vec::new(),
 		closing: new.closing,
 		park: new.park,
+		rules: new.rules,
 		pace_ms: new.pace_ms,
 		state: None,
 		undo: Undo::default(),
@@ -380,7 +384,7 @@ pub fn start( tx: &Tx , id: &str , by: &By ) -> Result<Game> {
 				level: seat.level.clone(),
 			} )
 			.collect();
-		game.state = Some( State::new( &mut SystemDice , &seats , game.closing , game.park ) );
+		game.state = Some( State::new( &mut SystemDice , &seats , game.closing , game.park , game.rules ) );
 		game.status = Status::Playing;
 		game.after_move( 0 );
 		Ok( () )
@@ -517,6 +521,7 @@ pub fn play_again( tx: &Tx , id: &str , user_id: u64 ) -> Result<Game> {
 			max_players: old.max_players,
 			closing: old.closing,
 			park: old.park,
+			rules: old.rules,
 			pace_ms: old.pace_ms,
 			character: Some( &old.seats[ seat ].character ),
 		},

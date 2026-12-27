@@ -7,9 +7,10 @@ const Rules = {
 		[ "pair" , () => Art.symbol( 6 ) ],
 		[ "gate" , () => Art.space( "gate" ) ],
 		[ "tram" , () => Art.space( "tram_berry" ) ],
-		[ "well" , () => Art.space( "well" ) ],
+		[ "fees" , () => Art.space( "puddle" ) ],
 		[ "card" , () => Art.space( "surprise" ) ],
 		[ "end" , () => Art.face( "toad" ) ],
+		[ "classic" , () => Art.space( "well" ) ],
 	],
 
 	init() {

@@ -3,7 +3,7 @@
 
 use macros::schema;
 
-use super::board::Park;
+use super::board::{ Park , Rules };
 use super::state::{ LogEntry , Phase , State };
 
 #[schema]
@@ -38,10 +38,12 @@ pub struct View {
 	pub you: Option<usize>,
 	/// The park it is played in; get_board has its spaces.
 	pub park: Park,
+	/// The rules it is played by: standard (2006) or classic (1990).
+	pub rules: Rules,
 	pub players: Vec<PlayerView>,
 	/// The seat that owns each space of the park, or null.
 	pub owners: Vec<Option<usize>>,
-	/// Money in the wishing well, for whoever lands on it.
+	/// Money in the wishing well, for whoever lands on it. Always 0 in the standard rules.
 	pub well: u32,
 	pub phase: Phase,
 	pub turn: usize,
@@ -63,6 +65,7 @@ pub fn view_for( state: &State , you: Option<usize> ) -> View {
 	View {
 		you,
 		park: state.park,
+		rules: state.rules,
 		players: state
 			.players
 			.iter()

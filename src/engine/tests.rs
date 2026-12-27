@@ -15,7 +15,12 @@ impl Dice for Fixed {
 	}
 }
 
+/// A game by the classic rules, which the tests of the well need.
 fn game( players: usize ) -> State {
+	game_by( Rules::Classic , players )
+}
+
+fn game_by( rules: Rules , players: usize ) -> State {
 	let seats: Vec<SeatInfo> = ( 0..players )
 		.map( |at| SeatInfo {
 			user_id: at as u64 + 1,
@@ -25,7 +30,7 @@ fn game( players: usize ) -> State {
 			level: String::new(),
 		} )
 		.collect();
-	let mut state = State::new( &mut dice::SeededDice( 7 ) , &seats , 0 , Park::Clover );
+	let mut state = State::new( &mut dice::SeededDice( 7 ) , &seats , 0 , Park::Clover , rules );
 	( state.turn , state.first ) = ( 0 , 0 );
 	state
 }
@@ -81,11 +86,13 @@ fn every_park_is_whole() {
 }
 
 #[test]
-fn a_game_stored_without_a_park_goes_on_in_the_first_one() {
+fn a_game_stored_before_there_were_choices_goes_on_as_it_was() {
 	let mut stored = serde_json::to_value( game( 2 ) ).unwrap();
-	stored.as_object_mut().unwrap().remove( "park" );
+	for name in [ "park" , "rules" ] {
+		stored.as_object_mut().unwrap().remove( name );
+	}
 	let mut state: State = serde_json::from_value( stored ).unwrap();
-	assert_eq!( state.park , Park::Clover );
+	assert_eq!( ( state.park , state.rules ) , ( Park::Clover , Rules::Classic ) );
 	roll( &mut state , 1 );
 	assert_eq!( state.owners[ 1 ] , Some( 0 ) );
 }
@@ -154,6 +161,38 @@ fn shows_and_the_puddle_fill_the_well() {
 	state.players[ 0 ].at = 14;
 	roll( &mut state , 1 );
 	assert_eq!( ( state.players[ 0 ].cash , state.well ) , ( START_MONEY - 2 + 5 , 0 ) );
+}
+
+#[test]
+fn by_the_standard_rules_shows_and_the_puddle_pay_the_bank() {
+	let mut state = game_by( Rules::Standard , 2 );
+	state.players[ 0 ].at = 20;
+	roll( &mut state , 2 );
+	state.players[ 1 ].at = 20;
+	roll( &mut state , 4 );
+	assert_eq!( ( state.players[ 1 ].at , state.players[ 1 ].cash ) , ( state.park.meadow() , START_MONEY - 3 ) );
+	assert_eq!( ( state.players[ 0 ].cash , state.well ) , ( START_MONEY - 2 , 0 ) );
+	// The well is only a place to rest.
+	state.players[ 0 ].at = 14;
+	roll( &mut state , 1 );
+	assert_eq!( ( state.players[ 0 ].cash , state.turn ) , ( START_MONEY - 2 , 1 ) );
+}
+
+#[test]
+fn by_the_standard_rules_a_stall_one_cannot_afford_is_left_alone() {
+	let mut state = game_by( Rules::Standard , 2 );
+	set_cash( &mut state , 0 , 1 );
+	roll( &mut state , 5 );
+	assert_eq!( ( state.phase , state.owners[ 5 ] , state.turn ) , ( Phase::Roll , None , 1 ) );
+	assert_eq!( ( state.players[ 0 ].at , state.players[ 0 ].cash ) , ( 5 , 1 ) );
+	assert_eq!( state.log.last().unwrap().kind , "too_dear" );
+
+	// A rival's stall still takes the last of it, and ends the game.
+	let mut state = game_by( Rules::Standard , 2 );
+	give( &mut state , 1 , 5 );
+	set_cash( &mut state , 0 , 1 );
+	roll( &mut state , 5 );
+	assert_eq!( ( state.phase , state.winners.clone() ) , ( Phase::Finished , vec![ 1 ] ) );
 }
 
 #[test]
@@ -308,7 +347,11 @@ fn a_rewind_keeps_the_log_going_and_the_players_as_they_are() {
 fn bots_play_whole_games_by_the_rules() {
 	for seed in 0..400 {
 		let count = MIN_PLAYERS + seed as usize % 3;
-		arena::play( &[ "hard" , "easy" , "normal" , "easy" ][ ..count ] , seed , DEFAULT_CLOSING , Park::Clover ).unwrap();
-		arena::play( &[ "hard" , "easy" , "normal" , "easy" ][ ..count ] , seed , DEFAULT_CLOSING , Park::Amusement ).unwrap();
+		let levels = &[ "hard" , "easy" , "normal" , "easy" ][ ..count ];
+		for rules in [ Rules::Standard , Rules::Classic ] {
+			for park in [ Park::Clover , Park::Amusement ] {
+				arena::play( levels , seed , DEFAULT_CLOSING , park , rules ).unwrap();
+			}
+		}
 	}
 }

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Downloads the official Monopoly Junior rules PDFs from Hasbro into ./official-docs/
+# The first two are the ones that https://en.wikipedia.org/wiki/Monopoly_Junior links to.
 # Usage: ./download-official-docs.sh [--force]
 #   --force  download again, even if the file is already there
 set -uo pipefail
@@ -18,15 +19,21 @@ while read -r Name Remote; do
 		echo "have  $Name"
 		continue
 	fi
+	case "$Remote" in
+		https://*) Url="$Remote" ;;
+		*) Url="$Base/$Remote" ;;
+	esac
 	echo "get   $Name"
-	if curl -fsSL --retry 2 -o "$Out.tmp" "$Base/$Remote" </dev/null && [ "$(head -c 4 "$Out.tmp")" = "%PDF" ]; then
+	if curl -fsSL --retry 2 -o "$Out.tmp" "$Url" </dev/null && [ "$(head -c 4 "$Out.tmp")" = "%PDF" ]; then
 		mv -f "$Out.tmp" "$Out"
 	else
-		echo "FAIL  $Name ($Base/$Remote)" >&2
+		echo "FAIL  $Name ($Url)" >&2
 		rm -f "$Out.tmp"
 		Failed=$((Failed + 1))
 	fi
 done <<'LIST'
+Monopoly_Jr_2006.pdf https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf
+A6984_Town-Board-2013.pdf https://www.hasbro.com/common/documents/dad288661c4311ddbd0b0800200c9a66/E2F8495450569047F5D85567777BDBAE.pdf
 F8562_Two-Sided-Board.pdf F8562_en-ca_monopoly-junior-board-game-2-sided-gameboard-2-games-in-1-monopoly-game-for-ages-4.pdf
 A6984_Town-Board.pdf A6984_en-us_Monopoly-Junior-Game-Instructions.pdf
 00441_Amusement-Park.pdf 00441_en-us_monopoly-junior-game.pdf

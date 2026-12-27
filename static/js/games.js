@@ -8,6 +8,7 @@ const Games = {
 	paces: [ 800 , 1500 , 2500 , 4000 , 6000 ],
 	closings: [ 25 , 50 , 100 , 0 ],
 	parks: [ "amusement" , "clover" ],
+	rules: [ "standard" , "classic" ],
 	characterKey: "park.character",
 
 	async init( me ) {
@@ -19,6 +20,7 @@ const Games = {
 		this.fillPaces( Dom.get( "game-pace" ) );
 		this.fillClosings( Dom.get( "game-closing" ) );
 		this.fill( Dom.get( "game-park" ) , this.parks , ( park ) => this.parkName( park ) );
+		this.fill( Dom.get( "game-rules" ) , this.rules , ( rules ) => this.rulesName( rules ) );
 		Dom.get( "game-pace" ).value = "2500";
 		Dom.get( "game-closing" ).value = "100";
 		this.renderCharacters();
@@ -30,6 +32,7 @@ const Games = {
 	},
 
 	parkName( park ) { return I18n.get( "games.parks." + park ); },
+	rulesName( rules ) { return I18n.get( "games.rules." + rules ); },
 	paceName( ms ) { return I18n.get( "games.paces.p" + ms ); },
 	closingName( rounds ) { return rounds === 0 ? I18n.get( "games.closing_never" ) : Words.fill( "games.closing_rounds" , { rounds: rounds } ); },
 	fillPaces( select ) { this.fill( select , this.paces , ( ms ) => this.paceName( ms ) ); },
@@ -39,7 +42,7 @@ const Games = {
 	},
 
 	summary( game ) {
-		return [ this.parkName( game.park ) , Words.fill( "games.up_to" , { count: game.max_players } ) , this.closingName( game.closing ) ].join( " · " );
+		return [ this.parkName( game.park ) , this.rulesName( game.rules ) , Words.fill( "games.up_to" , { count: game.max_players } ) , this.closingName( game.closing ) ].join( " · " );
 	},
 
 	renderCharacters() {
@@ -74,6 +77,7 @@ const Games = {
 				max_players: Number( picked.value ),
 				closing: Number( Dom.get( "game-closing" ).value ),
 				park: Dom.get( "game-park" ).value,
+				rules: Dom.get( "game-rules" ).value,
 				pace_ms: Number( Dom.get( "game-pace" ).value ),
 				character: this.character,
 			} ) ).game;
