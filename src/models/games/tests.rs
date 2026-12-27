@@ -299,6 +299,7 @@ mod yes_or_no {
 			.write( |tx| {
 				set( tx , id , |state| {
 					stall = state.park.spaces().iter().position( |space| matches!( space.kind , Kind::Stall { .. } ) ).unwrap();
+					state.turn = 0;
 					state.players[ 0 ].at = stall;
 					state.phase = Phase::Buy;
 				} )

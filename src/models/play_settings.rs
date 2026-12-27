@@ -8,15 +8,47 @@ use super::User;
 use crate::db::{ Tx , USERS };
 use crate::errors::{ Result , not_found };
 
-/// How the board looks.
-#[schema( name = "BoardLook" )]
-pub enum Look {
-	/// Every picture and symbol there is.
-	Full,
-	/// Light drawings and plain spaces.
-	Minimal,
-	/// The same with spaces deeper than they are wide, like a printed board's.
-	MinimalLong,
+/// Whether a space is deeper than it is wide, like a printed board's.
+#[schema( name = "BoardShape" )]
+pub enum Shape {
+	Long,
+	Square,
+}
+
+/// How a space is cut.
+#[schema( name = "BoardEdges" )]
+pub enum Edges {
+	Straight,
+	/// Cards with round corners, a little apart.
+	Rounded,
+}
+
+/// Where the color of a pair goes on its spaces.
+#[schema( name = "BoardBand" )]
+pub enum Band {
+	/// Toward the middle of the board, like a printed board's.
+	Inner,
+	/// Along the top of every space.
+	Top,
+}
+
+/// What the board lies on.
+#[schema( name = "BoardGround" )]
+pub enum Ground {
+	Quiet,
+	/// The board's own colors, with a path under the spaces.
+	Colorful,
+}
+
+/// What is in the middle of the board.
+#[schema( name = "BoardMiddle" )]
+pub enum Middle {
+	/// The drawings, pale.
+	Sketch,
+	Drawings,
+	/// The board's own picture, or the drawings where it has none.
+	Picture,
+	Empty,
 }
 
 /// How much moves on the board.
@@ -32,18 +64,48 @@ pub enum Motion {
 #[derive( Debug , Clone , Serialize , Deserialize )]
 #[serde( default )]
 pub struct PlaySettings {
-	pub look: Look,
-	/// Whether the middle of the board has its picture or drawings.
-	pub center: bool,
-	/// Whether the spaces show their names where there is room.
+	pub shape: Shape,
+	pub edges: Edges,
+	pub band: Band,
+	pub ground: Ground,
+	pub middle: Middle,
+	/// Show pictures on the spaces somebody can own as part of a pair.
+	pub property_pictures: bool,
+	/// Show pictures on all the other spaces.
+	pub other_pictures: bool,
+	/// Show the names on the spaces where there is room.
 	pub names: bool,
+	/// Show what each space costs.
+	pub prices: bool,
+	/// Show a coin beside each price.
+	pub coins: bool,
+	/// Show each pair's symbol on its color.
+	pub symbols: bool,
+	/// Give the special spaces, such as the corners, a color of their own.
+	pub tints: bool,
 	pub motion: Motion,
+	/// Play sound effects.
 	pub sound: bool,
 }
 
 impl Default for PlaySettings {
 	fn default() -> PlaySettings {
-		PlaySettings { look: Look::MinimalLong , center: true , names: true , motion: Motion::Full , sound: true }
+		PlaySettings {
+			shape: Shape::Long,
+			edges: Edges::Straight,
+			band: Band::Inner,
+			ground: Ground::Quiet,
+			middle: Middle::Sketch,
+			property_pictures: true,
+			other_pictures: true,
+			names: true,
+			prices: true,
+			coins: false,
+			symbols: false,
+			tints: false,
+			motion: Motion::Full,
+			sound: true,
+		}
 	}
 }
 
@@ -67,17 +129,18 @@ mod tests {
 		let ann = account( &store , "Ann" , Role::User ).id;
 		let bob = account( &store , "Bob" , Role::User ).id;
 		store.write( |tx| change( tx , ann , |play| {
-			play.look = Look::Full;
+			play.shape = Shape::Square;
+			play.property_pictures = false;
 			play.sound = false;
 		} ) ).unwrap();
 		let ( ann , bob ) = store.read( |tx| Ok( ( users::require( tx , ann )?.play , users::require( tx , bob )?.play ) ) ).unwrap();
-		assert!( matches!( ann.look , Look::Full ) && !ann.sound && ann.names );
-		assert!( matches!( bob.look , Look::MinimalLong ) && bob.sound );
+		assert!( matches!( ann.shape , Shape::Square ) && !ann.property_pictures && !ann.sound && ann.names );
+		assert!( matches!( bob.shape , Shape::Long ) && bob.property_pictures && bob.sound );
 	}
 
 	#[test]
 	fn what_was_never_chosen_is_the_default() {
-		let old: User = serde_json::from_str( r#"{ "id": 4 , "play": { "sound": false } }"# ).unwrap();
-		assert!( matches!( old.play.look , Look::MinimalLong ) && !old.play.sound && old.play.center );
+		let old: User = serde_json::from_str( r#"{ "id": 4 , "play": { "look": "full" , "center": false , "sound": false } }"# ).unwrap();
+		assert!( matches!( old.play.middle , Middle::Sketch ) && !old.play.sound && old.play.names );
 	}
 }

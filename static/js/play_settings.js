@@ -5,18 +5,45 @@ const PlaySettings = {
 	mine: null,
 	// Whether a change is kept: someone who may only look changes it for this visit.
 	keeps: false,
-	motions: [ "full" , "gentle" , "none" ],
+	// What there is to set, in the order it shows: a list to pick from, or a switch.
+	options: {
+		shape: [ "long" , "square" ],
+		edges: [ "straight" , "rounded" ],
+		band: [ "inner" , "top" ],
+		ground: [ "quiet" , "colorful" ],
+		middle: [ "sketch" , "drawings" , "picture" , "empty" ],
+		property_pictures: null,
+		other_pictures: null,
+		names: null,
+		prices: null,
+		coins: null,
+		symbols: null,
+		tints: null,
+		motion: [ "full" , "gentle" , "none" ],
+		sound: null,
+	},
 
 	init( me ) {
 		this.mine = Object.assign( {} , me.play );
 		this.keeps = !me.viewing && me.role !== "viewer";
-		Games.fill( Dom.get( "option-look" ) , Board.looks , ( name ) => I18n.get( "play.looks." + name ) );
-		Games.fill( Dom.get( "option-motion" ) , this.motions , ( name ) => I18n.get( "play.motions." + name ) );
-		[ "look" , "motion" ].forEach( ( name ) => Dom.get( "option-" + name ).addEventListener( "change" , ( event ) => this.set( { [ name ]: event.target.value } ) ) );
-		[ "center" , "names" , "sound" ].forEach( ( name ) => Dom.get( "option-" + name ).addEventListener( "change" , ( event ) => this.set( { [ name ]: event.target.checked } ) ) );
+		Dom.get( "option-mine" ).replaceChildren( ...Object.entries( this.options ).map( ( [ name , values ] ) => this.row( name , values ) ) );
 		Dom.get( "play-sound" ).addEventListener( "click" , () => this.set( { sound: !this.mine.sound } ) );
 		this.apply();
 		this.adopt();
+	},
+
+	row( name , values ) {
+		const id = "option-" + name;
+		const text = I18n.get( "play.options." + name );
+		if ( values ) {
+			const select = Dom.el( "select" , { class: "form-select" , attrs: { id: id } } );
+			Games.fill( select , values , ( value ) => I18n.get( "play." + name + "_values." + value ) );
+			select.addEventListener( "change" , () => this.set( { [ name ]: select.value } ) );
+			return Dom.el( "div" , { children: [ Dom.el( "label" , { class: "form-label" , text: text , attrs: { for: id } } ) , select ] } );
+		}
+		const input = Dom.el( "input" , { class: "form-check-input" , attrs: { id: id , type: "checkbox" , role: "switch" } } );
+		input.addEventListener( "change" , () => this.set( { [ name ]: input.checked } ) );
+		return Dom.el( "div" , { class: "form-check form-switch" , children: [ input , Dom.el( "label" , { class: "form-check-label" , text: text , attrs: { for: id } } ) ] } );
 	},
 
 	// Sound was a setting of each browser before: what was chosen there moves
@@ -50,11 +77,10 @@ const PlaySettings = {
 	apply() {
 		const mine = this.mine;
 		Sound.on = mine.sound;
-		Board.setLook( mine.look , mine.center );
+		Board.setLook( mine );
 		Dom.get( "table-play" ).classList.toggle( "is-still" , mine.motion === "none" );
 		Table.fit();
-		[ "look" , "motion" ].forEach( ( name ) => { Dom.get( "option-" + name ).value = mine[ name ]; } );
-		[ "center" , "names" , "sound" ].forEach( ( name ) => { Dom.get( "option-" + name ).checked = mine[ name ]; } );
+		Object.entries( this.options ).forEach( ( [ name , values ] ) => { Dom.get( "option-" + name )[ values ? "value" : "checked" ] = mine[ name ]; } );
 		const button = Dom.get( "play-sound" );
 		const text = I18n.get( mine.sound ? "play.sound_off" : "play.sound_on" );
 		button.setAttribute( "aria-label" , text );

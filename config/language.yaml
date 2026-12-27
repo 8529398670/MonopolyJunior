@@ -1258,18 +1258,42 @@ play:
   seat_bot: "Let the computer play"
   seat_back: "Give the seat back"
   log_empty: "Nothing has happened yet."
-  sound: "Sound effects"
   sound_on: "Turn sound effects on"
   sound_off: "Turn sound effects off"
-  look_label: "Board style"
-  looks:
-    full: "Full pictures"
-    minimal: "Minimal, square spaces"
-    minimal_long: "Minimal, long spaces"
-  center: "Pictures in the middle"
-  names: "Names on the spaces"
-  motion_label: "Animations"
-  motions:
+  # Each person's own settings (static/js/play_settings.js), and what each can be.
+  options:
+    shape: "Shape of the spaces"
+    edges: "Edges of the spaces"
+    band: "Color strip"
+    ground: "Background"
+    middle: "Middle of the board"
+    property_pictures: "Pictures on the properties"
+    other_pictures: "Pictures on the other spaces"
+    names: "Names on the spaces"
+    prices: "Prices"
+    coins: "Coins beside the prices"
+    symbols: "Pair symbols"
+    tints: "Colors on the special spaces"
+    motion: "Animations"
+    sound: "Sound effects"
+  shape_values:
+    long: "Long"
+    square: "Square"
+  edges_values:
+    straight: "Straight"
+    rounded: "Rounded cards"
+  band_values:
+    inner: "Toward the middle"
+    top: "Always on top"
+  ground_values:
+    quiet: "Quiet"
+    colorful: "Colorful"
+  middle_values:
+    sketch: "Light drawings"
+    drawings: "Bright drawings"
+    picture: "Full picture"
+    empty: "Empty"
+  motion_values:
     full: "Everything"
     gentle: "Gentle"
     none: "None"
@@ -1374,8 +1398,9 @@ table:
   signs: "{count} signs left"
   signs_one: "1 sign left"
   costs: "costs {price}"
-  # On a space of the minimal board.
+  # On a space: by itself, and beside a drawn coin.
   price: "${price}"
+  price_coin: "{price}"
   owned_by: "belongs to {name}"
   owner_is: "It belongs to {name}."
   nobody_owns: "Nobody has it yet."

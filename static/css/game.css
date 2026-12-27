@@ -40,8 +40,8 @@
 	--tile: #fff4e8;
 	--tile-edge: #d3a58f;
 }
-/* The minimal look is one quiet ground for every board. */
-.felt.is-minimal {
+/* The quiet ground is the same for every board. */
+.felt.is-quiet {
 	--lawn: #eaf3ee;
 	--lawn-deep: #dfebe5;
 	--lawn-panel: rgba(255, 255, 255, 0.9);
@@ -49,7 +49,7 @@
 	--tile: #fdfdfa;
 	--tile-edge: #a9b8b0;
 }
-:root[data-bs-theme="dark"] .felt.is-minimal {
+:root[data-bs-theme="dark"] .felt.is-quiet {
 	--lawn: #26312c;
 	--lawn-deep: #1e2723;
 	--lawn-panel: rgba(20, 32, 25, 0.88);
@@ -161,35 +161,26 @@
 .table-board { --cell: 60px; position: relative; width: calc(var(--cell) * var(--across, 10)); height: calc(var(--cell) * var(--down, 8)); flex: none; }
 .table-map, .board { display: block; width: 100%; height: 100%; overflow: visible; }
 .board-path-edge, .board-path, .board-path-line { fill: none; stroke-linejoin: round; }
-.board-path-edge { stroke: var(--path-edge); stroke-width: 100; }
-.board-path { stroke: var(--path); stroke-width: 90; }
+.board-path-edge { stroke: var(--path-edge); }
+.board-path { stroke: var(--path); }
 .board-path-line { stroke: var(--path-edge); stroke-width: 3; stroke-dasharray: 3 12; stroke-linecap: round; }
 
 .tile { cursor: pointer; outline: none; }
-.tile-ground { fill: var(--tile); stroke: var(--tile-edge); stroke-width: 2; }
+.tile-ground { fill: var(--tile); stroke: var(--tile-edge); stroke-width: 1.5; }
 .tile-surprise { fill: #ffe3ef; }
 .tile-tram { fill: #e2f2f8; }
 .tile-gate, .tile-meadow { fill: #e3f4d7; }
 .tile-well { fill: #dff0fb; }
 .tile-puddle { fill: #f3e2c6; }
 .tile-show { fill: #ece4fb; }
-.tile-price { font: 800 19px var(--bs-body-font-family); }
-.tile-name { display: none; font: 700 12.5px var(--bs-body-font-family); fill: var(--tile-ink); text-anchor: middle; }
-/* The picture fills its space, and shrinks to make room for the name. */
-.tile-picture { transform: translate(20px, 31px) scale(0.6); }
-.tile-picture.is-roomy { transform: translate(15px, 15px) scale(0.7); }
-.is-named .tile-name { display: block; }
-.is-named .tile-picture { transform: translate(32px, 29px) scale(0.36); }
-.is-named .tile-picture.is-roomy { transform: translate(23px, 13px) scale(0.54); }
-/* The minimal board: its pictures say themselves where they go (js/board.js). */
-.is-minimal .tile-picture { transform: var(--bare); }
-.is-minimal .is-named .tile-picture { transform: var(--named); }
-.is-minimal .tile-ground { fill: var(--tile); stroke: var(--tile-edge); stroke-width: 1.5; }
-.is-minimal .tile-band { stroke: var(--tile-edge); stroke-width: 1.5; }
-.is-minimal .tile-name { font-size: 13.5px; font-weight: 600; }
-.is-minimal .tile-price { font-size: 15.5px; font-weight: 700; text-anchor: middle; }
-.is-minimal .tile-well .tile-price { text-anchor: start; }
-.is-minimal .tile-sign { filter: none; }
+.tile-price { font: 700 15.5px var(--bs-body-font-family); text-anchor: middle; }
+g.tile-well .tile-price { text-anchor: start; }
+.tile-name { display: none; font: 600 13.5px var(--bs-body-font-family); fill: var(--tile-ink); text-anchor: middle; }
+/* The picture fills its space, and shrinks to make room for the name. It says itself where it goes (js/board.js). */
+.tile-picture { transform: var(--bare); }
+.is-named .tile-picture { transform: var(--named); }
+.is-named .tile-name, .has-names .tile-name.is-alone { display: block; }
+.tile-band { stroke: var(--tile-edge); stroke-width: 1.5; }
 .board-sketch { opacity: 0.45; }
 .tile-ring { fill: none; stroke: transparent; stroke-width: 5; }
 .tile:hover .tile-ring { stroke: rgba(0, 0, 0, 0.18); }
@@ -232,6 +223,12 @@
 .btn-roll:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
 .btn-roll:active { background: #b32d24 !important; color: #fff !important; transform: translateY(4px); box-shadow: 0 1px 0 #8c211a; }
 .btn-roll:disabled { background: #6d7568; color: #fff; opacity: 0.55; box-shadow: none; }
+.die-icon { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; border-radius: 22%; background: #fffdf7; color: #c8372d; transform: rotate(-10deg); }
+.btn-roll .die-icon { margin-right: 0.35rem; }
+.voice-dice { font-size: clamp(2.2rem, calc(var(--cell) * 0.75), 4.2rem); line-height: 1; }
+.voice-dice .die-icon { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.voice-button .die-icon, .is-roll .voice-button.is-yes .bi { display: none; }
+.is-roll .voice-button.is-yes .die-icon { display: inline-block; }
 .table-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
 .table-choices:empty { display: none; }
 .choice-button { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; }

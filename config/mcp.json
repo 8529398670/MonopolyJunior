@@ -4453,15 +4453,37 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
-          "center": {
-            "description": "Show the picture or drawings in the middle of the board.",
+          "band": {
+            "enum": [
+              "inner",
+              "top"
+            ],
+            "type": "string"
+          },
+          "coins": {
+            "description": "Show a coin beside each price.",
             "type": "boolean"
           },
-          "look": {
+          "edges": {
             "enum": [
-              "full",
-              "minimal",
-              "minimal_long"
+              "straight",
+              "rounded"
+            ],
+            "type": "string"
+          },
+          "ground": {
+            "enum": [
+              "quiet",
+              "colorful"
+            ],
+            "type": "string"
+          },
+          "middle": {
+            "enum": [
+              "sketch",
+              "drawings",
+              "picture",
+              "empty"
             ],
             "type": "string"
           },
@@ -4477,8 +4499,35 @@
             "description": "Show the names on the spaces where there is room.",
             "type": "boolean"
           },
+          "other_pictures": {
+            "description": "Show pictures on all the other spaces.",
+            "type": "boolean"
+          },
+          "prices": {
+            "description": "Show what each space costs.",
+            "type": "boolean"
+          },
+          "property_pictures": {
+            "description": "Show pictures on the spaces somebody can own as part of a pair.",
+            "type": "boolean"
+          },
+          "shape": {
+            "enum": [
+              "long",
+              "square"
+            ],
+            "type": "string"
+          },
           "sound": {
             "description": "Play sound effects.",
+            "type": "boolean"
+          },
+          "symbols": {
+            "description": "Show each pair's symbol on its color.",
+            "type": "boolean"
+          },
+          "tints": {
+            "description": "Give the special spaces, such as the corners, a color of their own.",
             "type": "boolean"
           }
         },

@@ -283,12 +283,21 @@ Change how the table looks, moves and sounds for you; what is left out stays. No
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `center` | boolean | no |  | Show the picture or drawings in the middle of the board. |
+| `band` | [`BoardBand`](#boardband) | no |  |  |
+| `coins` | boolean | no |  | Show a coin beside each price. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `look` | [`BoardLook`](#boardlook) | no |  |  |
+| `edges` | [`BoardEdges`](#boardedges) | no |  |  |
+| `ground` | [`BoardGround`](#boardground) | no |  |  |
+| `middle` | [`BoardMiddle`](#boardmiddle) | no |  |  |
 | `motion` | [`BoardMotion`](#boardmotion) | no |  |  |
 | `names` | boolean | no |  | Show the names on the spaces where there is room. |
+| `other_pictures` | boolean | no |  | Show pictures on all the other spaces. |
+| `prices` | boolean | no |  | Show what each space costs. |
+| `property_pictures` | boolean | no |  | Show pictures on the spaces somebody can own as part of a pair. |
+| `shape` | [`BoardShape`](#boardshape) | no |  |  |
 | `sound` | boolean | no |  | Play sound effects. |
+| `symbols` | boolean | no |  | Show each pair's symbol on its color. |
+| `tints` | boolean | no |  | Give the special spaces, such as the corners, a color of their own. |
 
 **Reply 200**: Success
 
@@ -6639,11 +6648,27 @@ The shapes the routes above refer to by name.
 | `image` | integer | no |  | For a picture: its version, for the v of its address. It changes with every picture. |
 | `kind` | string | yes | one of `icon`, `emoji`, `image` |  |
 
-### BoardLook
+### BoardBand
+
+String.
+
+### BoardEdges
+
+String.
+
+### BoardGround
+
+String.
+
+### BoardMiddle
 
 String.
 
 ### BoardMotion
+
+String.
+
+### BoardShape
 
 String.
 
@@ -7102,11 +7127,20 @@ One of these:
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `center` | boolean | yes |  | Whether the middle of the board has its picture or drawings. |
-| `look` | [`BoardLook`](#boardlook) | yes |  |  |
+| `band` | [`BoardBand`](#boardband) | yes |  |  |
+| `coins` | boolean | yes |  | Show a coin beside each price. |
+| `edges` | [`BoardEdges`](#boardedges) | yes |  |  |
+| `ground` | [`BoardGround`](#boardground) | yes |  |  |
+| `middle` | [`BoardMiddle`](#boardmiddle) | yes |  |  |
 | `motion` | [`BoardMotion`](#boardmotion) | yes |  |  |
-| `names` | boolean | yes |  | Whether the spaces show their names where there is room. |
-| `sound` | boolean | yes |  | Whether the page plays sound effects. |
+| `names` | boolean | yes |  | Show the names on the spaces where there is room. |
+| `other_pictures` | boolean | yes |  | Show pictures on all the other spaces. |
+| `prices` | boolean | yes |  | Show what each space costs. |
+| `property_pictures` | boolean | yes |  | Show pictures on the spaces somebody can own as part of a pair. |
+| `shape` | [`BoardShape`](#boardshape) | yes |  |  |
+| `sound` | boolean | yes |  | Play sound effects. |
+| `symbols` | boolean | yes |  | Show each pair's symbol on its color. |
+| `tints` | boolean | yes |  | Give the special spaces, such as the corners, a color of their own. |
 
 ### PortalAccount
 

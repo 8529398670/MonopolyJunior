@@ -6,37 +6,89 @@ use serde_json::json;
 use crate::errors::Result;
 use crate::http::Ctx;
 use crate::logs::Kind;
-use crate::models::play_settings::{ self , Look , Motion , PlaySettings };
+use crate::models::play_settings::{ self , Band , Edges , Ground , Middle , Motion , PlaySettings , Shape };
 
 /// How the table looks, moves and sounds for you.
 #[schema( name = "PlaySettings" )]
 pub struct PlaySettingsRow {
-	pub look: Look,
-	/// Whether the middle of the board has its picture or drawings.
-	pub center: bool,
-	/// Whether the spaces show their names where there is room.
+	pub shape: Shape,
+	pub edges: Edges,
+	pub band: Band,
+	pub ground: Ground,
+	pub middle: Middle,
+	/// Show pictures on the spaces somebody can own as part of a pair.
+	pub property_pictures: bool,
+	/// Show pictures on all the other spaces.
+	pub other_pictures: bool,
+	/// Show the names on the spaces where there is room.
 	pub names: bool,
+	/// Show what each space costs.
+	pub prices: bool,
+	/// Show a coin beside each price.
+	pub coins: bool,
+	/// Show each pair's symbol on its color.
+	pub symbols: bool,
+	/// Give the special spaces, such as the corners, a color of their own.
+	pub tints: bool,
 	pub motion: Motion,
-	/// Whether the page plays sound effects.
+	/// Play sound effects.
 	pub sound: bool,
 }
 
 impl From<PlaySettings> for PlaySettingsRow {
 	fn from( play: PlaySettings ) -> PlaySettingsRow {
-		PlaySettingsRow { look: play.look , center: play.center , names: play.names , motion: play.motion , sound: play.sound }
+		PlaySettingsRow {
+			shape: play.shape,
+			edges: play.edges,
+			band: play.band,
+			ground: play.ground,
+			middle: play.middle,
+			property_pictures: play.property_pictures,
+			other_pictures: play.other_pictures,
+			names: play.names,
+			prices: play.prices,
+			coins: play.coins,
+			symbols: play.symbols,
+			tints: play.tints,
+			motion: play.motion,
+			sound: play.sound,
+		}
 	}
 }
 
 #[schema]
 pub struct SetPlaySettingsIn {
 	#[field( omit )]
-	pub look: Option<Look>,
-	/// Show the picture or drawings in the middle of the board.
+	pub shape: Option<Shape>,
 	#[field( omit )]
-	pub center: Option<bool>,
+	pub edges: Option<Edges>,
+	#[field( omit )]
+	pub band: Option<Band>,
+	#[field( omit )]
+	pub ground: Option<Ground>,
+	#[field( omit )]
+	pub middle: Option<Middle>,
+	/// Show pictures on the spaces somebody can own as part of a pair.
+	#[field( omit )]
+	pub property_pictures: Option<bool>,
+	/// Show pictures on all the other spaces.
+	#[field( omit )]
+	pub other_pictures: Option<bool>,
 	/// Show the names on the spaces where there is room.
 	#[field( omit )]
 	pub names: Option<bool>,
+	/// Show what each space costs.
+	#[field( omit )]
+	pub prices: Option<bool>,
+	/// Show a coin beside each price.
+	#[field( omit )]
+	pub coins: Option<bool>,
+	/// Show each pair's symbol on its color.
+	#[field( omit )]
+	pub symbols: Option<bool>,
+	/// Give the special spaces, such as the corners, a color of their own.
+	#[field( omit )]
+	pub tints: Option<bool>,
 	#[field( omit )]
 	pub motion: Option<Motion>,
 	/// Play sound effects.
@@ -63,9 +115,18 @@ fn set_play_settings( c: &Ctx , input: SetPlaySettingsIn ) -> Result<PlaySetting
 	let user_id = c.user_id()?;
 	let play = c.store()?.write( |tx| {
 		play_settings::change( tx , user_id , |play| {
-			play.look = input.look.unwrap_or( play.look );
-			play.center = input.center.unwrap_or( play.center );
+			play.shape = input.shape.unwrap_or( play.shape );
+			play.edges = input.edges.unwrap_or( play.edges );
+			play.band = input.band.unwrap_or( play.band );
+			play.ground = input.ground.unwrap_or( play.ground );
+			play.middle = input.middle.unwrap_or( play.middle );
+			play.property_pictures = input.property_pictures.unwrap_or( play.property_pictures );
+			play.other_pictures = input.other_pictures.unwrap_or( play.other_pictures );
 			play.names = input.names.unwrap_or( play.names );
+			play.prices = input.prices.unwrap_or( play.prices );
+			play.coins = input.coins.unwrap_or( play.coins );
+			play.symbols = input.symbols.unwrap_or( play.symbols );
+			play.tints = input.tints.unwrap_or( play.tints );
 			play.motion = input.motion.unwrap_or( play.motion );
 			play.sound = input.sound.unwrap_or( play.sound );
 		} )

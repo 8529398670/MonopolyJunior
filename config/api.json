@@ -326,11 +326,33 @@
         ],
         "type": "object"
       },
-      "BoardLook": {
+      "BoardBand": {
         "enum": [
-          "full",
-          "minimal",
-          "minimal_long"
+          "inner",
+          "top"
+        ],
+        "type": "string"
+      },
+      "BoardEdges": {
+        "enum": [
+          "straight",
+          "rounded"
+        ],
+        "type": "string"
+      },
+      "BoardGround": {
+        "enum": [
+          "quiet",
+          "colorful"
+        ],
+        "type": "string"
+      },
+      "BoardMiddle": {
+        "enum": [
+          "sketch",
+          "drawings",
+          "picture",
+          "empty"
         ],
         "type": "string"
       },
@@ -339,6 +361,13 @@
           "full",
           "gentle",
           "none"
+        ],
+        "type": "string"
+      },
+      "BoardShape": {
+        "enum": [
+          "long",
+          "square"
         ],
         "type": "string"
       },
@@ -2101,31 +2130,72 @@
       },
       "PlaySettings": {
         "properties": {
-          "center": {
-            "description": "Whether the middle of the board has its picture or drawings.",
+          "band": {
+            "$ref": "#/components/schemas/BoardBand"
+          },
+          "coins": {
+            "description": "Show a coin beside each price.",
             "type": "boolean"
           },
-          "look": {
-            "$ref": "#/components/schemas/BoardLook"
+          "edges": {
+            "$ref": "#/components/schemas/BoardEdges"
+          },
+          "ground": {
+            "$ref": "#/components/schemas/BoardGround"
+          },
+          "middle": {
+            "$ref": "#/components/schemas/BoardMiddle"
           },
           "motion": {
             "$ref": "#/components/schemas/BoardMotion"
           },
           "names": {
-            "description": "Whether the spaces show their names where there is room.",
+            "description": "Show the names on the spaces where there is room.",
             "type": "boolean"
           },
+          "other_pictures": {
+            "description": "Show pictures on all the other spaces.",
+            "type": "boolean"
+          },
+          "prices": {
+            "description": "Show what each space costs.",
+            "type": "boolean"
+          },
+          "property_pictures": {
+            "description": "Show pictures on the spaces somebody can own as part of a pair.",
+            "type": "boolean"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/BoardShape"
+          },
           "sound": {
-            "description": "Whether the page plays sound effects.",
+            "description": "Play sound effects.",
+            "type": "boolean"
+          },
+          "symbols": {
+            "description": "Show each pair's symbol on its color.",
+            "type": "boolean"
+          },
+          "tints": {
+            "description": "Give the special spaces, such as the corners, a color of their own.",
             "type": "boolean"
           }
         },
         "required": [
-          "center",
-          "look",
+          "band",
+          "coins",
+          "edges",
+          "ground",
+          "middle",
           "motion",
           "names",
-          "sound"
+          "other_pictures",
+          "prices",
+          "property_pictures",
+          "shape",
+          "sound",
+          "symbols",
+          "tints"
         ],
         "type": "object"
       },
@@ -3815,16 +3885,25 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "center": {
-                    "description": "Show the picture or drawings in the middle of the board.",
+                  "band": {
+                    "$ref": "#/components/schemas/BoardBand"
+                  },
+                  "coins": {
+                    "description": "Show a coin beside each price.",
                     "type": "boolean"
                   },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
-                  "look": {
-                    "$ref": "#/components/schemas/BoardLook"
+                  "edges": {
+                    "$ref": "#/components/schemas/BoardEdges"
+                  },
+                  "ground": {
+                    "$ref": "#/components/schemas/BoardGround"
+                  },
+                  "middle": {
+                    "$ref": "#/components/schemas/BoardMiddle"
                   },
                   "motion": {
                     "$ref": "#/components/schemas/BoardMotion"
@@ -3833,8 +3912,31 @@
                     "description": "Show the names on the spaces where there is room.",
                     "type": "boolean"
                   },
+                  "other_pictures": {
+                    "description": "Show pictures on all the other spaces.",
+                    "type": "boolean"
+                  },
+                  "prices": {
+                    "description": "Show what each space costs.",
+                    "type": "boolean"
+                  },
+                  "property_pictures": {
+                    "description": "Show pictures on the spaces somebody can own as part of a pair.",
+                    "type": "boolean"
+                  },
+                  "shape": {
+                    "$ref": "#/components/schemas/BoardShape"
+                  },
                   "sound": {
                     "description": "Play sound effects.",
+                    "type": "boolean"
+                  },
+                  "symbols": {
+                    "description": "Show each pair's symbol on its color.",
+                    "type": "boolean"
+                  },
+                  "tints": {
+                    "description": "Give the special spaces, such as the corners, a color of their own.",
                     "type": "boolean"
                   }
                 },

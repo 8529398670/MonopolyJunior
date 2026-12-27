@@ -279,6 +279,10 @@ const Voice = {
 		const text = question ? question.ask : "";
 		if ( Dom.get( "voice-ask" ).textContent !== text ) Dom.text( Dom.get( "voice-ask" ) , text );
 		Dom.show( Dom.get( "voice-panel" ) , on );
+		// Rolling is asked with a die in sight, and Yes has it in place of its tick.
+		const rolls = Boolean( question && question.move === "roll" );
+		Dom.show( Dom.get( "voice-dice" ) , rolls );
+		Dom.get( "voice-panel" ).classList.toggle( "is-roll" , rolls );
 		[ "voice-yes" , "voice-no" ].forEach( ( id ) => { Dom.get( id ).disabled = this.sending; } );
 		Dom.get( "voice-panel" ).classList.toggle( "is-late" , Boolean( this.late ) );
 		Dom.get( "felt" ).classList.toggle( "is-asking" , on );

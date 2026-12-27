@@ -23,6 +23,7 @@ const Table = {
 	init( me ) {
 		this.me = me;
 		Board.onPress = ( at ) => this.press( at );
+		document.querySelectorAll( ".die-icon" ).forEach( ( icon ) => icon.replaceChildren( Art.die( Number( icon.dataset.die ) ) ) );
 		Dom.onPress( Dom.get( "table-roll" ) , () => this.roll() );
 		Dom.get( "table-info-close" ).addEventListener( "click" , () => this.closeInfo() );
 		// The stage, not the felt: it also shrinks when the replay bar shows.
@@ -47,9 +48,10 @@ const Table = {
 		holder.style.setProperty( "--down" , tall ? long : short );
 		holder.style.setProperty( "--depth" , Board.depth() / Board.cell );
 		holder.classList.toggle( "has-center" , Board.pictured() );
-		// The minimal look's names are larger, so they read on smaller spaces.
-		holder.classList.toggle( "is-named" , PlaySettings.mine.names && cell >= ( Board.minimal() ? 64 : 74 ) );
-		Dom.get( "felt" ).classList.toggle( "is-minimal" , Board.minimal() );
+		// Under a picture a name needs a larger space than by itself.
+		holder.classList.toggle( "has-names" , PlaySettings.mine.names );
+		holder.classList.toggle( "is-named" , PlaySettings.mine.names && cell >= 64 );
+		Dom.get( "felt" ).classList.toggle( "is-quiet" , Board.look.ground === "quiet" );
 		const turned = Board.tall !== tall || !Board.svg;
 		Board.draw( Dom.get( "table-map" ) , tall );
 		if ( turned ) this.paint();

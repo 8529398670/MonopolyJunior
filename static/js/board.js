@@ -13,12 +13,9 @@ const Board = {
 	spaces: null,
 	tall: null,
 	svg: null,
-	// How the board looks (play_settings.js): full, minimal, or minimal with
-	// long spaces, deeper than they are wide like a printed board's.
-	looks: [ "full" , "minimal" , "minimal_long" ],
-	look: "minimal_long",
-	// Whether the middle has its picture or drawings.
-	hasCenter: true,
+	// How the board looks, each part by itself (play_settings.js).
+	look: null,
+	lookKey: "",
 	// The <g> of each space, owner sign and token.
 	tiles: [],
 	signs: [],
@@ -42,21 +39,20 @@ const Board = {
 		this.svg = null;
 	},
 
-	// Changes the look; the next draw() starts afresh.
-	setLook( look , hasCenter ) {
-		if ( this.look === look && this.hasCenter === hasCenter ) return;
-		this.look = look;
-		this.hasCenter = hasCenter;
+	// Changes the look; the next draw() starts afresh when that shows on the board.
+	setLook( look ) {
+		const key = [ "shape" , "edges" , "band" , "ground" , "middle" , "property_pictures" , "other_pictures" , "prices" , "coins" , "symbols" , "tints" ].map( ( name ) => look[ name ] ).join( "|" );
+		this.look = Object.assign( {} , look );
+		if ( this.lookKey === key ) return;
+		this.lookKey = key;
 		this.svg = null;
 	},
 
 	// Whether the middle shows the layout's own picture.
-	pictured() { return Boolean( this.layout.center ) && this.hasCenter && !this.minimal(); },
-
-	minimal() { return this.look !== "full"; },
+	pictured() { return Boolean( this.layout.center ) && this.look.middle === "picture"; },
 
 	// How far a space reaches in from the edge, which is also a corner's side.
-	depth() { return this.look === "minimal_long" ? 140 : this.cell; },
+	depth() { return this.look.shape === "long" ? 140 : this.cell; },
 
 	// How wide and high it is as drawn.
 	extent( tall ) { return this.size( tall ).map( ( count ) => ( count - 2 ) * this.cell + 2 * this.depth() ); },
@@ -101,21 +97,22 @@ const Board = {
 		if ( this.svg && this.tall === tall ) return;
 		this.tall = tall;
 		const [ wide , high ] = this.extent( tall );
-		const minimal = this.minimal();
-		const inset = this.depth() - this.cell;
+		const depth = this.depth();
+		const inset = depth - this.cell;
 		const n = Art.node.bind( Art );
-		const path = "M50 50H" + ( wide - 50 ) + "V" + ( high - 50 ) + "H50Z";
-		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , minimal ? [
-			// The drawings alone, light, where a square board has them.
-			n( "g" , { class: "board-sketch" , transform: "translate(" + inset + " " + inset + ")" } , this.hasCenter ? this.garden( wide - 2 * inset , high - 2 * inset ) : [] ),
-		] : [
-			...( this.pictured() ? [ this.backdrop( wide , high ) ] : [] ),
-			n( "path" , { d: path , class: "board-path-edge" } ),
-			n( "path" , { d: path , class: "board-path" } ),
-			n( "path" , { d: path , class: "board-path-line" } ),
-			...( this.layout.center || !this.hasCenter ? [] : this.garden( wide , high ) ),
+		const half = depth / 2;
+		const path = "M" + half + " " + half + "H" + ( wide - half ) + "V" + ( high - half ) + "H" + half + "Z";
+		// The middle is drawn where a square board has it.
+		const middle = this.look.middle === "empty" ? [] : this.pictured() ? [ this.backdrop( wide - 2 * inset , high - 2 * inset ) ] : this.garden( wide - 2 * inset , high - 2 * inset );
+		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , [
+			n( "g" , { class: this.look.middle === "sketch" ? "board-sketch" : "" , transform: "translate(" + inset + " " + inset + ")" } , middle ),
+			...( this.look.ground === "colorful" ? [
+				n( "path" , { d: path , class: "board-path-edge" , "stroke-width": depth } ),
+				n( "path" , { d: path , class: "board-path" , "stroke-width": depth - 10 } ),
+				n( "path" , { d: path , class: "board-path-line" } ),
+			] : [] ),
 		] );
-		this.tiles = this.spaces.map( ( space , at ) => this.tile( at , minimal ? this.plainParts( space , at ) : this.fullParts( space , at ) ) );
+		this.tiles = this.spaces.map( ( space , at ) => this.tile( at , this.parts( space , at ) ) );
 		this.tiles.forEach( ( tile ) => this.svg.appendChild( tile ) );
 		this.signs = this.spaces.map( () => null );
 		this.tokens = [];
@@ -182,78 +179,104 @@ const Board = {
 		return label;
 	},
 
-	price( amount , x , y , ink ) {
-		const text = Art.node( "text" , { x: x , y: y , class: "tile-price" , fill: ink } );
-		text.textContent = Words.fill( "table.price" , { price: amount } );
-		return text;
+	// A price around the point given, with a coin before it or, on a strip that
+	// stands, above it.
+	price( amount , x , y , ink , stands ) {
+		const words = Words.fill( this.look.coins ? "table.price_coin" : "table.price" , { price: amount } );
+		const coin = this.look.coins ? 16 : 0;
+		const aside = coin && !stands ? coin / 2 + 1 : 0;
+		const text = Art.node( "text" , { x: x + aside , y: y + 5.5 + ( coin && stands ? 9 : 0 ) , class: "tile-price" , fill: ink } );
+		text.textContent = words;
+		if ( !coin ) return [ text ];
+		return [ stands ? Art.use( "coin" , x - coin / 2 , y - 17 , coin ) : Art.use( "coin" , x + aside - words.length * 4.5 - 2 - coin , y - coin / 2 , coin ) , text ];
 	},
 
-	// Where the pair's color goes on a minimal space: along its inner side,
-	// a little wider where the price stands across it. And what that leaves for the picture and the name.
-	split( at ) {
+	// A space without the gap around a round one.
+	body( at ) {
 		const [ , , wide , high ] = this.area( at );
+		const gap = this.look.edges === "rounded" ? 5 : 0;
+		return [ gap , gap , wide - 2 * gap , high - 2 * gap ];
+	},
+
+	// Where the pair's color goes, a little wider where the price stands across
+	// it, and what that leaves for the picture and the name.
+	split( at ) {
+		const [ x , y , wide , high ] = this.body( at );
 		const [ column , row ] = this.place( at , this.tall );
 		const [ across , down ] = this.size( this.tall );
-		const band = row === 0 || row === down - 1 ? 22 : 27;
-		if ( row === down - 1 ) return { band: [ 0 , 0 , wide , band ] , rest: [ 0 , band , wide , high - band ] };
-		if ( row === 0 ) return { band: [ 0 , high - band , wide , band ] , rest: [ 0 , 0 , wide , high - band ] };
-		if ( column === across - 1 ) return { band: [ 0 , 0 , band , high ] , rest: [ band , 0 , wide - band , high ] };
-		return { band: [ wide - band , 0 , band , high ] , rest: [ 0 , 0 , wide - band , high ] };
+		if ( this.look.band === "top" || row === down - 1 ) return { band: [ x , y , wide , 22 ] , rest: [ x , y + 22 , wide , high - 22 ] };
+		if ( row === 0 ) return { band: [ x , y + high - 22 , wide , 22 ] , rest: [ x , y , wide , high - 22 ] };
+		if ( column === across - 1 ) return { band: [ x , y , 27 , high ] , rest: [ x + 27 , y , wide - 27 , high ] };
+		return { band: [ x + wide - 27 , y , 27 , high ] , rest: [ x , y , wide - 27 , high ] };
 	},
 
-	// What a minimal space leaves free: all of it, or all but its color.
-	room( at ) {
-		const [ , , wide , high ] = this.area( at );
-		return this.spaces[ at ].group == null ? [ 0 , 0 , wide , high ] : this.split( at ).rest;
-	},
+	// What a space leaves free: all of it, or all but its color.
+	room( at ) { return this.spaces[ at ].group == null ? this.body( at ) : this.split( at ).rest; },
 
-	// A color, a price, a picture and a name, and nothing else.
-	plainParts( space , at ) {
+	// The pair's color, with its symbol at one end and the price.
+	band( space , at ) {
 		const n = Art.node.bind( Art );
-		const [ , , wide , high ] = this.area( at );
-		const group = space.group == null ? null : Art.groups[ space.group ];
+		const group = Art.groups[ space.group ];
+		const [ x , y , wide , high ] = this.split( at ).band;
+		const stands = high > wide;
+		const parts = [ n( "rect" , { x: x , y: y , width: wide , height: high , fill: group.color , class: "tile-band" , "clip-path": this.look.edges === "rounded" ? "url(#" + this.clip( at ) + ")" : "none" } ) ];
+		if ( this.look.symbols ) parts.push( Art.use( "symbol-" + group.symbol , stands ? x + wide / 2 - 8 : x + 8 , stands ? y + 8 : y + 3 , 16 , { color: group.ink } ) );
+		// With both, the price moves over for the symbol.
+		const over = this.look.symbols ? 14 : 0;
+		if ( this.look.prices ) parts.push( ...this.price( space.price , x + wide / 2 + ( stands ? 0 : over ) , y + high / 2 + ( stands ? over / 2 : 0 ) , group.ink , stands ) );
+		return parts;
+	},
+
+	// The id of a clip in the shape of a round space. A strip is cut to it.
+	clip( at ) { return "tile-clip-" + this.body( at ).slice( 2 ).join( "-" ); },
+
+	parts( space , at ) {
+		const n = Art.node.bind( Art );
+		const look = this.look;
+		const [ x , y , wide , high ] = this.body( at );
 		const [ left , top , across , down ] = this.room( at );
-		const parts = [ n( "rect" , { x: 0 , y: 0 , width: wide , height: high , class: "tile-ground" } ) ];
-		if ( group ) {
-			const [ x , y , width , height ] = this.split( at ).band;
-			parts.push( n( "rect" , { x: x , y: y , width: width , height: height , fill: group.color , class: "tile-band" } ) );
-			parts.push( this.price( space.price , x + width / 2 , y + height / 2 + 5.5 , group.ink ) );
-		} else if ( space.price > 0 ) parts.push( this.price( space.price , 17 , 20 , "var(--tile-ink)" ) );
+		const round = look.edges === "rounded" ? 18 : 0;
+		const parts = [ n( "rect" , { x: x , y: y , width: wide , height: high , rx: round , class: "tile-ground" + ( look.tints ? " tile-" + space.kind : "" ) } ) ];
+		if ( round ) parts.push( n( "clipPath" , { id: this.clip( at ) } , [ n( "rect" , { x: x , y: y , width: wide , height: high , rx: round } ) ] ) );
+		if ( space.group != null ) parts.push( ...this.band( space , at ) );
+		else if ( space.price > 0 && look.prices ) parts.push( ...this.price( space.price , left + ( look.coins ? 23 : 17 ) , top + 15 , "var(--tile-ink)" ) );
+		parts.push( ...( ( space.group != null ? look.property_pictures : look.other_pictures ) ? this.pictureAndName( space , at ) : [ this.nameAlone( at ) ] ) );
+		parts.push( n( "rect" , { x: x + 3 , y: y + 3 , width: wide - 6 , height: high - 6 , rx: Math.max( 0 , round - 3 ) , class: "tile-ring" } ) );
+		return parts;
+	},
+
+	pictureAndName( space , at ) {
+		const [ left , top , across , down ] = this.room( at );
 		const lines = this.lines( this.name( at ) );
 		const step = 14.5;
 		const words = lines.length * step;
 		const middle = left + across / 2;
-		const named = Math.min( down - 14 - words , across - 14 , 96 );
+		// A square space is short of room: narrower gaps, and clear of a price in the corner.
+		const square = this.look.shape === "square";
+		const corner = square && space.group == null && space.price > 0 && this.look.prices;
+		const named = Math.min( down - ( square ? 7 : 14 ) - words , across - ( corner ? 44 : 14 ) , 96 );
 		const start = top + ( down - named - 3 - words ) / 2;
 		const bare = Math.min( across , down , 112 ) - 16;
 		const at100 = ( size , y ) => "translate(" + ( middle - size / 2 ) + "px, " + y + "px) scale(" + size / 100 + ")";
 		const picture = Art.image( space.image , 100 , { class: "tile-picture" } );
 		picture.style.setProperty( "--named" , at100( named , start ) );
 		picture.style.setProperty( "--bare" , at100( bare , top + ( down - bare ) / 2 ) );
-		parts.push( picture , this.label( lines , middle , start + named + 14 , step ) );
-		parts.push( n( "rect" , { x: 3 , y: 3 , width: wide - 6 , height: high - 6 , class: "tile-ring" } ) );
-		return parts;
+		return [ picture , this.label( lines , middle , start + named + 14 , step ) ];
 	},
 
-	fullParts( space , at ) {
-		const n = Art.node.bind( Art );
-		const group = space.group == null ? null : Art.groups[ space.group ];
-		const parts = [ n( "rect" , { x: 5 , y: 5 , width: 90 , height: 90 , rx: 18 , class: "tile-ground tile-" + space.kind } ) ];
-		if ( group ) {
-			parts.push( n( "path" , { d: "M5 29V23A18 18 0 0 1 23 5H77A18 18 0 0 1 95 23V29Z" , fill: group.color } ) );
-			parts.push( Art.use( "symbol-" + group.symbol , 14 , 9 , 16 , { color: group.ink } ) );
-		}
-		if ( space.price > 0 ) {
-			parts.push( Art.use( "coin" , group ? 56 : 58 , group ? 8 : 10 , 18 ) );
-			parts.push( n( "text" , { x: 78 , y: group ? 24 : 26 , class: "tile-price" , fill: group ? group.ink : "#2c2a24" } ) );
-			parts[ parts.length - 1 ].textContent = String( space.price );
-		}
-		// With the names showing, the picture makes room for one or two lines.
-		parts.push( Art.image( space.image , 100 , { class: "tile-picture" + ( group || space.price ? "" : " is-roomy" ) } ) );
+	// Without a picture the name has the space to itself, as large as fits.
+	nameAlone( at ) {
+		const [ left , above , across , all ] = this.room( at );
+		// Somebody's sign goes in the corner over it.
+		const sign = this.spaces[ at ].group == null ? 0 : 28;
+		const [ top , down ] = [ above + sign , all - sign ];
 		const lines = this.lines( this.name( at ) );
-		parts.push( this.label( lines , 50 , lines.length > 1 ? 77 : 85 , 12.5 ) );
-		parts.push( n( "rect" , { x: 5 , y: 5 , width: 90 , height: 90 , rx: 18 , class: "tile-ring" } ) );
-		return parts;
+		const size = Math.min( 22 , down / ( 1.2 * lines.length ) , ( across - 8 ) / ( 0.6 * Math.max( ...lines.map( ( line ) => line.length ) ) ) );
+		const step = size * 1.15;
+		const label = this.label( lines , left + across / 2 , top + down / 2 - ( lines.length - 1 ) * step / 2 + size * 0.35 , step );
+		label.classList.add( "is-alone" );
+		label.style.fontSize = size + "px";
+		return label;
 	},
 
 	tile( at , parts ) {
@@ -285,7 +308,6 @@ const Board = {
 
 	// The left, top and size of an owner's sign.
 	signPlace( at ) {
-		if ( !this.minimal() ) return [ 62 , 30 , 34 ];
 		const [ left , top , across ] = this.room( at );
 		return [ left + across - 35 , top + 3 , 32 ];
 	},

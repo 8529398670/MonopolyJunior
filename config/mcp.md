@@ -2150,11 +2150,20 @@ Change how the table looks, moves and sounds for you; what is left out stays. No
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `center` | boolean | no |  | Show the picture or drawings in the middle of the board. |
-| `look` | string | no | one of `full`, `minimal`, `minimal_long` |  |
+| `band` | string | no | one of `inner`, `top` |  |
+| `coins` | boolean | no |  | Show a coin beside each price. |
+| `edges` | string | no | one of `straight`, `rounded` |  |
+| `ground` | string | no | one of `quiet`, `colorful` |  |
+| `middle` | string | no | one of `sketch`, `drawings`, `picture`, `empty` |  |
 | `motion` | string | no | one of `full`, `gentle`, `none` |  |
 | `names` | boolean | no |  | Show the names on the spaces where there is room. |
+| `other_pictures` | boolean | no |  | Show pictures on all the other spaces. |
+| `prices` | boolean | no |  | Show what each space costs. |
+| `property_pictures` | boolean | no |  | Show pictures on the spaces somebody can own as part of a pair. |
+| `shape` | string | no | one of `long`, `square` |  |
 | `sound` | boolean | no |  | Play sound effects. |
+| `symbols` | boolean | no |  | Show each pair's symbol on its color. |
+| `tints` | boolean | no |  | Give the special spaces, such as the corners, a color of their own. |
 
 ## set_seat_bot
 
