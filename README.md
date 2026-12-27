@@ -69,13 +69,14 @@ so that a late answer still counts.
 
 | Question | Yes | No | Silence |
 |---|---|---|---|
-| Roll? | Rolls | Waits and asks again; a second no pauses the game | Rolls |
+| Roll? | Rolls | Asks again; a second no pauses the game, or changes nothing, as set | Rolls |
 | Buy this stall? | Buys it | Leaves it, and the turn passes | Buys it, unless that would take all the player's money |
 | Free stall here? | Puts it there | Offers the other place; no to both takes the better one | Takes the better one |
 
 A late answer to the last two takes the default move back, as long as only
 computer players have moved since. After another person's move, or about rolling,
-it only makes the next wait longer.
+it only makes the next wait longer. With no time limit, silence moves nothing:
+the question stays open until there is an answer.
 
 The switches:
 
@@ -85,13 +86,17 @@ The switches:
 | Ask before rolling | The account | Yes or no play screen | On |
 | Ask out loud on this device | The browser | Yes or no play screen | Off |
 | Ask before buying a stall | The table | Games screen, and the table's options | Off |
+| Practice, which keeps no answers | The table | Games screen, and the table's options | Off |
 
 - The voice is one of the browser's own, picked on the Yes or no play screen of each device. The page has to be tapped once after it opens, because iPads allow no speech before that.
 - The page that asks out loud also keeps the time. With none open, the game waits.
 - The time to answer starts at 6 seconds and follows the player's latest answers, between 4 and 10. After four silences in a row the game asks once per question instead of twice, until the next answer.
 - The game never uses the microphone. To answer by voice, connect Claude to the game's MCP server and use its voice mode: Claude listens and sends yes or no with `answer_question`. It can also change the pace (`set_voice_pace`), pause the game (`pause_game`) and sum up the day (`get_day_summary`).
-- Agent Instructions, on the same screen, are for a voice agent. Each account has its own notes about the player, and switches for what an agent may do. The agent reads both over MCP with `get_agent_instructions`, together with the guide in [static/voice-agent.md](static/voice-agent.md), and cannot change them. The switches hold for every request signed with one of the account's API keys, and not for people who are signed in. The screen has a short text to paste into the agent's `CLAUDE.md` or custom instructions. The agent must be connected with the player's own account, and each player has only one agent.
-- How the game asks can change from minute to minute: Usual, More time, One ask or Easy, on the same screen or by the agent with `set_voice_mode`. A mode ends by itself after 15 minutes.
+- Agent Instructions, on the same screen, are for a voice agent. Each account has its own notes about the player, and switches for what an agent may do. The agent reads both over MCP with `get_agent_instructions`, together with the guide in [static/voice-agent.md](static/voice-agent.md), and may write the notes with `save_notes` while its switch is on. It can never change the switches. They hold for every request signed with one of the account's API keys, and not for people who are signed in. The screen has a text to paste into the agent's `CLAUDE.md` or custom instructions, for each way of answering ([static/starter.md](static/starter.md)). The agent must be connected with the player's own account, and each player has only one agent.
+- How the game asks can change from minute to minute: Usual, More time, One ask, Easy or No time limit, on the same screen or by the agent with `set_voice_mode`. A mode ends by itself after 15 minutes, except No time limit, which stays until it is changed.
+- How the game talks is on the same screen, and with `set_voice_style`: the name it says, its hello, praise and questions, the energy, how much it cheers the player on, simple speech, how the player answers, and what a no to rolling does. A change holds from now on or for one game, and works from the next question.
+- On a call, the agent starts with `start_play`, which has everything it needs in one reply. `answer_question` and `get_questions` can wait up to 50 seconds for the next question, and hold it back until the open game page has shown every move (`static/js/shown.js`). Without a page they go on at once.
+- The address `/mcp?tools=play` offers only the tools a voice game needs. `/mcp` has all of them.
 - It is easiest with "Ask out loud on this device" on: the game then talks and keeps the time, and the agent only listens.
 - The Yes or no play screen has the pace controls and today's answers. It is meant for assistants, but anybody signed in to the account can use it.
 
@@ -128,8 +133,8 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 | `src/routes/games.rs`, `src/routes/messages.rs` | The API |
 | `src/tables.rs` | Runs the computer players |
 | `src/models/voice.rs`, `src/models/voice/`, `src/models/games/asking.rs` | Yes or no play: the pace, the words, the questions and answers |
-| `src/routes/voice.rs`, `src/speakers.rs` | Its API, and which page speaks |
-| `static/js/speech.js`, `voice.js`, `voice_settings.js` | The voice, the questions at the table, and the settings screen |
+| `src/routes/voice.rs`, `src/routes/agent.rs`, `src/speakers.rs` | Its API, the agent's instructions, which page speaks, and what the pages have shown |
+| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `shown.js` | The voice, the questions at the table, the settings screen, and what the page has shown |
 | `static/js/art.js` | The pictures drawn in code |
 | `static/js/board.js`, `table.js`, `steady.js`, `play.js` | The board, its animation, and the screen around it |
 | `config/language.yaml` | Every word on the screen, except the names in `layouts/` |

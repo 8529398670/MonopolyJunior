@@ -66,6 +66,9 @@ pub struct LogEntry {
 	pub args: Value,
 	/// The version of the game this line's move made.
 	pub v: u64,
+	/// The line in words, with the names of the spaces. Only MCP tools send it.
+	#[field( omit )]
+	pub text: Option<String>,
 }
 
 #[derive( Debug , Clone , Serialize , Deserialize )]
@@ -183,6 +186,7 @@ impl State {
 			kind: kind.to_string(),
 			args,
 			v: self.version + 1,
+			text: None,
 		} );
 		if self.log.len() > LOG_KEEP {
 			self.log.drain( ..self.log.len() - LOG_KEEP );

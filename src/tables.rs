@@ -89,7 +89,7 @@ fn play( app: &Weak<App> , table: &( String , String ) ) -> Result<()> {
 /// How long the computer waits before its next move: the table's pace, or as
 /// long as the page takes to show the last move and a moment more. The two
 /// fastest speeds do not wait for the page, which catches up by itself.
-fn pause_before_next( game: &Game ) -> Duration {
+pub fn pause_before_next( game: &Game ) -> Duration {
 	let pace = u64::from( game.pace_ms );
 	if let Some( beat ) = beat_ms( pace ) {
 		let quarters = game.state.as_ref().map_or( 0 , show_quarter_beats );

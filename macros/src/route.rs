@@ -62,7 +62,7 @@ pub fn expand( args: TokenStream , item: TokenStream ) -> Result<TokenStream> {
 				let value = arg.value()?;
 				fields.push( quote!( #name: Some( #value ) ) );
 			}
-			"bulk" | "stream_body" | "no_csrf" | "no_switch" | "read_only" | "destructive" | "admin_only" => {
+			"bulk" | "stream_body" | "no_csrf" | "no_switch" | "read_only" | "destructive" | "admin_only" | "mcp_play" => {
 				if let Some( value ) = &arg.value {
 					return Err( Error::new_spanned( value , "this one is a word on its own" ) );
 				}

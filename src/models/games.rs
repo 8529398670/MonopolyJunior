@@ -22,7 +22,7 @@ use crate::errors::{ Refusal , Result , code , conflict , forbidden , invalid_fi
 use crate::time::Time;
 
 pub use asking::Asking;
-pub use history::{ Step , steps , view_at };
+pub use history::{ Step , state_at , steps , view_at };
 pub use seats::{ SeatRequest , answer_seat , ask_seat , cancel_ask , remove_player , set_seat_bot };
 pub use undo::{ Undo , go_back , redo_move , resume , undo_move };
 
@@ -82,6 +82,9 @@ pub struct Game {
 	/// People are asked before a stall is bought.
 	#[serde( default )]
 	pub ask_buy: bool,
+	/// For trying things out: its yes or no answers are not kept.
+	#[serde( default )]
+	pub practice: bool,
 	/// Nobody moves, the computer neither, until somebody resumes.
 	#[serde( default )]
 	pub paused: bool,
@@ -294,6 +297,7 @@ pub struct NewGame<'a> {
 	pub rules: Rules,
 	pub pace_ms: u32,
 	pub ask_buy: bool,
+	pub practice: bool,
 	pub character: Option<&'a str>,
 }
 
@@ -321,6 +325,7 @@ pub fn create( tx: &Tx , user_id: u64 , new: NewGame ) -> Result<Game> {
 		undo: Undo::default(),
 		undo_all: false,
 		ask_buy: new.ask_buy,
+		practice: new.practice,
 		paused: false,
 		asking: Asking::default(),
 		requests: Vec::new(),
@@ -512,6 +517,7 @@ pub struct Options {
 	pub closing: Option<u32>,
 	pub undo_all: Option<bool>,
 	pub ask_buy: Option<bool>,
+	pub practice: Option<bool>,
 }
 
 pub fn set_options( tx: &Tx , id: &str , by: &By , options: Options ) -> Result<Game> {
@@ -520,6 +526,7 @@ pub fn set_options( tx: &Tx , id: &str , by: &By , options: Options ) -> Result<
 	host_change( tx , id , by , |game| {
 		game.pace_ms = options.pace_ms.unwrap_or( game.pace_ms );
 		game.undo_all = options.undo_all.unwrap_or( game.undo_all );
+		game.practice = options.practice.unwrap_or( game.practice );
 		if let Some( ask_buy ) = options.ask_buy {
 			game.ask_buy = ask_buy;
 			if let Some( state ) = &mut game.state {
@@ -568,6 +575,7 @@ pub fn play_again( tx: &Tx , id: &str , user_id: u64 ) -> Result<Game> {
 			rules: old.rules,
 			pace_ms: old.pace_ms,
 			ask_buy: old.ask_buy,
+			practice: old.practice,
 			character: Some( &old.seats[ seat ].character ),
 		},
 	)?;

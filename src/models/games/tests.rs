@@ -9,7 +9,7 @@ fn by( id: u64 ) -> By {
 }
 
 fn new_game( name: &str ) -> NewGame<'_> {
-	NewGame { name , max_players: 3 , closing: 100 , park: Park::standard() , rules: Rules::Standard , pace_ms: 2500 , ask_buy: false , character: None }
+	NewGame { name , max_players: 3 , closing: 100 , park: Park::standard() , rules: Rules::Standard , pace_ms: 2500 , ask_buy: false , practice: false , character: None }
 }
 
 fn status_of<T: std::fmt::Debug>( result: Result<T> ) -> u16 {
@@ -264,7 +264,8 @@ mod yes_or_no {
 	use super::super::asking::{ Reply , answer , late_answer };
 	use super::*;
 	use crate::engine::board::Kind;
-	use crate::models::voice::{ self , Answer , Answerer , Day };
+	use crate::models::voice::style::{ Change , RollNo };
+	use crate::models::voice::{ self , Answer , Answerer , Day , Mode };
 
 	/// Ann's turn against a computer, at a table that asks before buying.
 	fn table( store: &Store ) -> ( u64 , Game ) {
@@ -311,7 +312,7 @@ mod yes_or_no {
 	fn say( store: &Store , ann: u64 , game: &Game , answered: Answer ) -> Result<Game> {
 		let open = game.open_questions( ann , true ).unwrap();
 		let by = if answered == Answer::Silence { Answerer::Game } else { Answerer::Player };
-		let reply = Reply { version: game.version() , question: &open.moves[ 0 ] , answer: answered , by , ms: None , wording: 1 };
+		let reply = Reply { version: game.version() , question: &open.moves[ 0 ] , answer: answered , by , ms: None , wording: 1 , heard: "" , prompted: false };
 		store.write( |tx| answer( tx , &game.id , ann , reply ) ).map( |done| done.game )
 	}
 
@@ -340,6 +341,43 @@ mod yes_or_no {
 	}
 
 	#[test]
+	fn a_no_to_rolling_can_mean_nothing() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let change = Change { roll_no: Some( RollNo::AskAgain ) , ..Change::default() };
+		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.set_style( change , Some( &game.id ) ) ) ).unwrap();
+		let mut now = game.clone();
+		for _ in 0..4 {
+			now = say( &store , ann , &now , Answer::No ).unwrap();
+			assert!( !now.paused && !now.open_questions( ann , true ).unwrap().again );
+		}
+		assert_eq!( now.version() , game.version() );
+		// It is changed back in the middle of the question.
+		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.settle_style( false ) ) ).unwrap();
+		let now = say( &store , ann , &now , Answer::No ).unwrap();
+		assert!( say( &store , ann , &now , Answer::No ).unwrap().paused );
+	}
+
+	#[test]
+	fn with_no_time_limit_silence_moves_nothing() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.set_mode( Mode::NoLimit ) ) ).unwrap();
+		assert_eq!( status_of( say( &store , ann , &game , Answer::Silence ) ) , 409 );
+		assert_eq!( say( &store , ann , &game , Answer::Yes ).unwrap().version() , game.version() + 1 );
+	}
+
+	#[test]
+	fn a_practice_table_keeps_no_answers() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let options = Options { practice: Some( true ) , ..Options::default() };
+		let game = store.write( |tx| set_options( tx , &game.id , &by( ann ) , options ) ).unwrap();
+		say( &store , ann , &game , Answer::Yes ).unwrap();
+		assert!( today( &store , ann ).entries.is_empty() );
+	}
+
+	#[test]
 	fn a_pause_stops_the_computer() {
 		let ( _folder , store ) = store();
 		let ( ann , game ) = table( &store );
@@ -356,7 +394,7 @@ mod yes_or_no {
 		let ( ann , game ) = table( &store );
 		at_a_stall( &store , &game.id );
 		assert_eq!( status_of( say( &store , ann , &game , Answer::Yes ) ) , 409 );
-		let reply = Reply { version: game.version() + 1 , question: "roll" , answer: Answer::Yes , by: Answerer::Player , ms: None , wording: 1 };
+		let reply = Reply { version: game.version() + 1 , question: "roll" , answer: Answer::Yes , by: Answerer::Player , ms: None , wording: 1 , heard: "" , prompted: false };
 		assert_eq!( status_of( store.write( |tx| answer( tx , &game.id , ann , reply ) ).map( |done| done.game ) ) , 409 );
 		assert!( today( &store , ann ).entries.is_empty() );
 	}
@@ -460,7 +498,7 @@ mod yes_or_no {
 		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.ask_roll = false ) ).unwrap();
 		let open = game.open_questions( ann , false ).unwrap();
 		assert_eq!( ( open.moves.len() , open.default.as_str() ) , ( 0 , "roll" ) );
-		let reply = Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , wording: 1 };
+		let reply = Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , wording: 1 , heard: "" , prompted: false };
 		let done = store.write( |tx| answer( tx , &game.id , ann , reply ) ).unwrap();
 		assert_eq!( done.game.version() , game.version() + 1 );
 		assert!( today( &store , ann ).entries.is_empty() );
@@ -471,7 +509,7 @@ mod yes_or_no {
 		let ( _folder , store ) = store();
 		let ( _ , game ) = table( &store );
 		let mut stored = serde_json::to_value( &game ).unwrap();
-		for name in [ "ask_buy" , "paused" , "asking" ] {
+		for name in [ "ask_buy" , "practice" , "paused" , "asking" ] {
 			stored.as_object_mut().unwrap().remove( name );
 		}
 		let game: Game = serde_json::from_value( stored ).unwrap();

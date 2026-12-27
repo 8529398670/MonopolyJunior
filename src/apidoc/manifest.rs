@@ -44,6 +44,8 @@ pub struct Tool {
 	/// The route it runs: `POST /api/files/{file_id}/delete`.
 	pub route: String,
 	pub is_bulk: bool,
+	/// One of the few tools a voice game needs, for /mcp?tools=play.
+	pub play: bool,
 }
 
 #[derive( Debug , Clone , PartialEq )]
@@ -81,6 +83,7 @@ impl Tool {
 			"description": self.description,
 			"inputSchema": self.input_schema,
 			"name": self.name,
+			"play": self.play,
 			"route": self.route,
 			"title": self.title,
 		} )
@@ -155,6 +158,7 @@ pub fn manifest( routes: &[ &RouteDoc ] ) -> ( Manifest , Vec<String> ) {
 			feature: op.feature,
 			route: op.address(),
 			is_bulk: false,
+			play: op.mcp_play,
 		};
 		if let Some( path ) = op.bulk_twin() {
 			let title = bulk_title( &single.title );
@@ -171,6 +175,7 @@ pub fn manifest( routes: &[ &RouteDoc ] ) -> ( Manifest , Vec<String> ) {
 				input_schema: builder.resolve( &bulk_schema( fields ) ),
 				route: format!( "{} {path}" , op.method ),
 				is_bulk: true,
+				play: false,
 				..single.clone()
 			} );
 		}
@@ -198,16 +203,21 @@ pub fn manifest_json( routes: &[ &RouteDoc ] ) -> ( Value , Vec<String> ) {
 /// What `initialize` tells the model before any tool (MCP-18). `base_url` is
 /// the address the request reached; `api_doc` is whether `GET /api/api.md`
 /// exists (feature openapi).
-pub fn instructions( base_url: &str , api_doc: bool ) -> String {
+///
+/// `only_play` is the small set of tools at /mcp?tools=play.
+pub fn instructions( base_url: &str , api_doc: bool , only_play: bool ) -> String {
 	let base = base_url.trim_end_matches( '/' );
+	let play = "To play yes or no with a player: call start_play first and follow its guide. It has the notes about the player, \
+		their settings, their tables and the first question. Listen for their yes or no, send one final answer with \
+		answer_question and wait_seconds 50, and go on from its reply; with state wait, call get_questions with wait_seconds 50. \
+		When spoken_by is game, the game asks out loud: do not ask again. When it is you, say what happened, ask the first \
+		question in the tone your instructions and the reply's tone ask for, then stop and listen. Silence is not a yes. A helper \
+		can change how you both speak at any time: set_voice_style, set_voice_pace, set_voice_mode.";
+	if only_play {
+		return play.to_string();
+	}
 	let mut text = format!(
-		"To play yes or no with a player: call get_agent_instructions first and follow it. Then call get_questions, listen for their yes or no, send it with \
-         answer_question, and go on from its reply; with state wait, call get_questions with \
-         wait_seconds 20. When spoken_by is game, the game asks out loud and handles silence: do not \
-         ask again. When it is you, say what happened and ask the first question only; leave \
-         pace.wait_ms for an answer; after silence ask once more with the reason if pace.asks is 2, \
-         then send default. Silence is not a yes. When it is not working, change set_voice_mode. set_voice_pace, \
-         pause_game and set_voice_settings are for the player's assistants. These tools are this app's HTTP API, one route each, run with your key's role. For \
+		"{play} These tools are this app's HTTP API, one route each, run with your key's role. For \
          bulk work (many calls), large data, or a route with no tool, call mint_api_key: it \
          returns a short-lived API key (one hour unless you ask for up to 24) and this server's \
          base_url. Use it from a shell, script or VM with the header Authorization: Bearer \
@@ -437,7 +447,7 @@ mod tests {
 		let keys: Vec<_> = tool.keys().cloned().collect();
 		assert_eq!(
 			keys,
-			[ "adminOnly" , "annotations" , "description" , "inputSchema" , "name" , "route" , "title" ]
+			[ "adminOnly" , "annotations" , "description" , "inputSchema" , "name" , "play" , "route" , "title" ]
 		);
 		assert_eq!( tool[ "annotations" ][ "openWorldHint" ] , false );
 		assert_eq!(
@@ -456,13 +466,13 @@ mod tests {
 
 	#[test]
 	fn instructions_name_the_addresses() {
-		let text = instructions( "https://app.test/" , true );
+		let text = instructions( "https://app.test/" , true , false );
 		assert!( text.contains( "call mint_api_key" ) );
 		assert!( text.contains( "against https://app.test/api/..." ) );
 		assert!( text.contains( "https://app.test/api/api.md" ) );
 		assert!( text.ends_with(
 			"POST {} to https://app.test/api/keys/self/revoke with that key to revoke it."
 		) );
-		assert!( !instructions( "https://app.test" , false ).contains( "api.md" ) );
+		assert!( !instructions( "https://app.test" , false , false ).contains( "api.md" ) );
 	}
 }

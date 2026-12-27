@@ -2,8 +2,9 @@
 //! day, and the pace that follows from both.
 //!
 //! The questions themselves belong to a table (`games/asking.rs`); their words
-//! are in `voice/words.rs`.
+//! are in `voice/words.rs`, and how they are put in `voice/style.rs`.
 
+pub mod style;
 pub mod words;
 
 use macros::schema;
@@ -12,10 +13,13 @@ use serde::{ Deserialize , Serialize };
 use crate::db::{ Tx , VOICE_DAYS , VOICE_SETTINGS };
 use crate::errors::Result;
 use crate::time::Time;
+use style::{ Change , Encouragement , ForGame , Style };
 
 pub const WAIT_MIN_MS: u32 = 4_000;
 pub const WAIT_MAX_MS: u32 = 10_000;
 pub const WAIT_START_MS: u32 = 6_000;
+/// What an assistant may set the wait to, in seconds.
+pub const WAIT_SECONDS: std::ops::RangeInclusive<u32> = 3..=60;
 /// Added to how long the player takes, so an answer is not cut off.
 const WAIT_EXTRA_MS: u32 = 2_000;
 const WAIT_STEP_MS: u32 = 1_500;
@@ -37,6 +41,8 @@ const QUIET_FULL_EVERY: usize = 4;
 /// How fast the voice speaks, as a browser counts it. The middle one is normal.
 const SPEECH_RATES: [ f64; 5 ] = [ 0.6 , 0.75 , 0.9 , 1.05 , 1.25 ];
 const SPEECH_NORMAL: usize = 2;
+/// The words heard that the day's summary shows, the newest ones.
+const HEARD: usize = 20;
 /// The answers one day keeps, the newest ones.
 const DAY_KEEPS: usize = 2_000;
 
@@ -49,7 +55,7 @@ pub enum Step {
 }
 
 /// How the game asks right now. It changes at once, in either direction, and goes back to usual by
-/// itself after 15 minutes.
+/// itself after 15 minutes. Only no_limit stays until it is changed.
 #[schema( name = "VoiceMode" )]
 pub enum Mode {
 	/// As the pace settings say.
@@ -61,6 +67,9 @@ pub enum Mode {
 	/// The least to answer: the game rolls by itself, and asks about stalls once with much longer to
 	/// answer.
 	Easy,
+	/// No time limit: the question stays open until the player answers, and the game never moves by
+	/// itself after silence. For calls, where silence cannot be heard.
+	NoLimit,
 }
 
 /// Who gave an answer.
@@ -102,6 +111,9 @@ pub struct Settings {
 	mode_until: Option<Time>,
 	/// The page's distance from UTC, so a day starts at the player's midnight.
 	utc_offset_min: Option<i64>,
+	/// How the game speaks: what is kept, and what holds at one table only.
+	style: Change,
+	game_style: Option<ForGame>,
 }
 
 impl Default for Settings {
@@ -116,6 +128,8 @@ impl Default for Settings {
 			mode: None,
 			mode_until: None,
 			utc_offset_min: None,
+			style: Change::default(),
+			game_style: None,
 		}
 	}
 }
@@ -133,6 +147,12 @@ pub struct Entry {
 	pub by: Answerer,
 	/// From the end of the question to the answer, when it is known.
 	pub ms: Option<u32>,
+	/// The words an agent heard, as it sent them.
+	#[serde( default )]
+	pub heard: String,
+	/// The question before it had "say yes" in it.
+	#[serde( default )]
+	pub prompted: bool,
 }
 
 #[derive( Debug , Clone , Default , Serialize , Deserialize )]
@@ -146,7 +166,8 @@ pub struct Day {
 pub struct Pace {
 	/// How long to wait for an answer after a question, in milliseconds.
 	pub wait_ms: u32,
-	/// How many times one choice is asked about before the game makes the default move: 1 or 2.
+	/// How many times one choice is asked about before the game makes the default move: 1 to 3, or 0 for
+	/// until the player answers.
 	pub asks: u32,
 	/// How fast the voice speaks; 0.9 is normal.
 	pub speech_rate: f64,
@@ -168,10 +189,26 @@ pub struct Summary {
 	pub late: usize,
 	/// Of the answers, how many an assistant reported.
 	pub by_assistant: usize,
+	/// Of the yes answers, how many came after a question with "say yes" in it. They show that the
+	/// player tried, and not always that they chose.
+	pub prompted: usize,
 	/// The usual time to answer, in milliseconds, or null when none was measured.
 	pub usual_answer_ms: Option<u32>,
 	/// The longest time to answer, in milliseconds.
 	pub longest_answer_ms: Option<u32>,
+}
+
+/// An answer with the words that were heard.
+#[schema( name = "VoiceHeard" )]
+pub struct Heard {
+	pub at: Time,
+	/// roll, buy or place.
+	pub kind: String,
+	pub answer: Answer,
+	/// What the agent heard, or empty when it did not say.
+	pub heard: String,
+	/// Whether the question before it had "say yes" in it.
+	pub prompted: bool,
 }
 
 impl Answer {
@@ -200,13 +237,59 @@ impl Settings {
 	}
 
 	pub fn set_mode( &mut self , mode: Mode ) {
-		self.mode_until = Some( Time::now().plus_minutes( MODE_MINUTES ) );
+		self.mode_until = ( mode != Mode::NoLimit ).then( || Time::now().plus_minutes( MODE_MINUTES ) );
 		self.mode = Some( mode );
 	}
 
 	pub fn mode_now( &self ) -> Mode {
-		let is_on = self.mode_until.is_some_and( |until| !until.is_past() );
+		let is_on = self.mode == Some( Mode::NoLimit ) || self.mode_until.is_some_and( |until| !until.is_past() );
 		self.mode.filter( |_| is_on ).unwrap_or( Mode::Usual )
+	}
+
+	/// How the game speaks at a table.
+	pub fn style_at( &self , game_id: &str ) -> Style {
+		let mut change = self.style.clone();
+		if let Some( here ) = self.change_at( game_id ) {
+			change.take( here.clone() );
+		}
+		change.decided()
+	}
+
+	/// How it speaks where nothing else was asked for.
+	pub fn style_kept( &self ) -> Style {
+		self.style.clone().decided()
+	}
+
+	/// What holds at this table only.
+	pub fn change_at( &self , game_id: &str ) -> Option<&Change> {
+		self.game_style.as_ref().filter( |here| here.game_id == game_id ).map( |here| &here.change )
+	}
+
+	/// The table with a change of its own.
+	pub fn game_with_change( &self ) -> Option<&str> {
+		self.game_style.as_ref().map( |here| here.game_id.as_str() )
+	}
+
+	/// Changes how it speaks: from now on, or at one table only.
+	pub fn set_style( &mut self , change: Change , only_at: Option<&str> ) {
+		let Some( game_id ) = only_at else {
+			// It has to be heard at once, so the table's own change gives way.
+			if let Some( here ) = &mut self.game_style {
+				here.change.yield_to( &change );
+			}
+			self.style.take( change );
+			return;
+		};
+		let mut here = self.change_at( game_id ).cloned().unwrap_or_default();
+		here.take( change );
+		self.game_style = Some( ForGame { game_id: game_id.to_string() , change: here } );
+	}
+
+	/// Settles the change of one table: it holds from now on, or is gone.
+	pub fn settle_style( &mut self , keep: bool ) {
+		if let Some( here ) = self.game_style.take().filter( |_| keep ) {
+			self.style.take( here.change );
+		}
 	}
 
 	/// Whether rolling is asked about right now.
@@ -224,7 +307,7 @@ impl Settings {
 
 	/// A person's change to the wait or the number of asks holds until the
 	/// day ends; `day` is today's.
-	pub fn step_day( &mut self , day: &Day , wait: Option<Step> , asks: Option<Step> ) {
+	pub fn step_day( &mut self , day: &Day , wait: Option<Step> , wait_seconds: Option<u32> , asks: Option<Step> ) {
 		let now = self.usual_pace( day );
 		if self.set_on != day.date {
 			( self.wait_ms , self.asks ) = ( None , None );
@@ -232,10 +315,13 @@ impl Settings {
 		}
 		if let Some( step ) = wait {
 			self.wait_ms = match step {
-				Step::More => Some( ( now.wait_ms + WAIT_STEP_MS ).min( WAIT_MAX_MS ) ),
-				Step::Less => Some( now.wait_ms.saturating_sub( WAIT_STEP_MS ).max( WAIT_MIN_MS ) ),
+				Step::More => Some( ( now.wait_ms + WAIT_STEP_MS ).min( WAIT_MAX_MS.max( now.wait_ms ) ) ),
+				Step::Less => Some( now.wait_ms.saturating_sub( WAIT_STEP_MS ).max( WAIT_MIN_MS.min( now.wait_ms ) ) ),
 				Step::Normal => None,
 			};
+		}
+		if let Some( seconds ) = wait_seconds {
+			self.wait_ms = Some( seconds.clamp( *WAIT_SECONDS.start() , *WAIT_SECONDS.end() ) * 1_000 );
 		}
 		if let Some( step ) = asks {
 			self.asks = match step {
@@ -250,12 +336,23 @@ impl Settings {
 		let mut pace = self.usual_pace( day );
 		pace.mode = self.mode_now();
 		if matches!( pace.mode , Mode::MoreTime | Mode::Easy ) {
-			pace.wait_ms = ( pace.wait_ms + WAIT_LONG_EXTRA_MS ).clamp( WAIT_LONG_MS , WAIT_LONGEST_MS );
+			pace.wait_ms = ( pace.wait_ms + WAIT_LONG_EXTRA_MS ).clamp( WAIT_LONG_MS , WAIT_LONGEST_MS ).max( pace.wait_ms );
 		}
 		match pace.mode {
 			Mode::Usual => {}
 			Mode::MoreTime => pace.asks = 2,
 			Mode::OneAsk | Mode::Easy => pace.asks = 1,
+			Mode::NoLimit => pace.asks = 0,
+		}
+		pace
+	}
+
+	/// The pace for a player the game speaks to in this style: a lot of
+	/// encouragement asks once more, unless less was asked for.
+	pub fn pace_in( &self , day: &Day , style: &Style ) -> Pace {
+		let mut pace = self.pace( day );
+		if pace.asks == 2 && style.encouragement == Encouragement::ALot {
+			pace.asks = 3;
 		}
 		pace
 	}
@@ -311,9 +408,14 @@ impl Day {
 		if silent < QUIET_AFTER || ( silent - QUIET_AFTER ) % QUIET_FULL_EVERY == QUIET_FULL_EVERY - 1 { 2 } else { 1 }
 	}
 
-	/// Which of `count` wordings of a kind of question is next, from 1: not
-	/// the one used last, then the one answered most often.
-	pub fn wording( &self , kind: &str , count: usize ) -> usize {
+	/// How many questions of a kind were answered or left.
+	pub fn asked( &self , kind: &str ) -> usize {
+		self.entries.iter().filter( |entry| entry.kind == kind && !entry.answer.is_late() ).count()
+	}
+
+	/// Which of these wordings of a kind of question is next: not the one
+	/// used last, then the one answered most often.
+	pub fn wording( &self , kind: &str , among: &[ usize ] ) -> usize {
 		let used = || self.entries.iter().filter( |entry| entry.kind == kind );
 		let last = used().next_back().map_or( 0 , |entry| entry.wording );
 		let score = |wording: usize| {
@@ -322,7 +424,22 @@ impl Day {
 			// One untried wording counts as half answered, so each gets its turn.
 			( ( 2 * answered + 1 ) * 1_000 / ( 2 * asked + 2 ) , std::cmp::Reverse( asked ) , std::cmp::Reverse( wording ) )
 		};
-		( 1..=count ).filter( |wording| count == 1 || *wording != last ).max_by_key( |wording| score( *wording ) ).unwrap_or( 1 )
+		let fresh = among.iter().copied().filter( |wording| among.len() == 1 || *wording != last );
+		fresh.max_by_key( |wording| score( *wording ) ).unwrap_or( 1 )
+	}
+
+	/// The latest answers that say what was heard, the newest last.
+	pub fn heard( &self ) -> Vec<Heard> {
+		let mut rows: Vec<Heard> = self
+			.entries
+			.iter()
+			.rev()
+			.filter( |entry| !entry.heard.is_empty() || entry.prompted )
+			.take( HEARD )
+			.map( |entry| Heard { at: entry.at , kind: entry.kind.clone() , answer: entry.answer , heard: entry.heard.clone() , prompted: entry.prompted } )
+			.collect();
+		rows.reverse();
+		rows
 	}
 
 	pub fn summary( &self ) -> Summary {
@@ -337,6 +454,7 @@ impl Day {
 			silences: count( &|entry| entry.answer == Answer::Silence ),
 			late,
 			by_assistant: count( &|entry| entry.by == Answerer::Assistant ),
+			prompted: count( &|entry| entry.prompted && entry.answer == Answer::Yes ),
 			usual_answer_ms: ( !times.is_empty() ).then( || times[ ( times.len() - 1 ) / 2 ] ),
 			longest_answer_ms: times.last().copied(),
 		}
@@ -379,7 +497,7 @@ mod tests {
 	use super::*;
 
 	fn entry( answer: Answer , ms: Option<u32> ) -> Entry {
-		Entry { at: Time::now() , game: "g".into() , kind: "roll".into() , wording: 1 , answer , by: Answerer::Player , ms }
+		Entry { at: Time::now() , game: "g".into() , kind: "roll".into() , wording: 1 , answer , by: Answerer::Player , ms , heard: String::new() , prompted: false }
 	}
 
 	fn day( entries: Vec<Entry> ) -> Day {
@@ -416,11 +534,77 @@ mod tests {
 		settings.set_mode( Mode::Easy );
 		assert_eq!( with( &settings ) , ( WAIT_LONG_MS , 1 , false ) );
 		// A step of the pace starts from the usual one, not from the mode's.
-		settings.step_day( &today , Some( Step::More ) , None );
+		settings.step_day( &today , Some( Step::More ) , None , None );
 		assert_eq!( settings.wait_ms , Some( WAIT_START_MS + WAIT_STEP_MS ) );
-		settings.step_day( &today , Some( Step::Normal ) , None );
+		settings.step_day( &today , Some( Step::Normal ) , None , None );
 		settings.mode_until = Some( Time::now().plus_minutes( -1 ) );
 		assert_eq!( with( &settings ) , usual );
+	}
+
+	#[test]
+	fn no_limit_stays_and_asks_until_there_is_an_answer() {
+		let mut settings = Settings::default();
+		settings.set_mode( Mode::NoLimit );
+		assert_eq!( ( settings.mode_until , settings.mode_now() , settings.pace( &day( vec![] ) ).asks ) , ( None , Mode::NoLimit , 0 ) );
+		settings.set_mode( Mode::Usual );
+		assert_eq!( settings.pace( &day( vec![] ) ).asks , 2 );
+	}
+
+	#[test]
+	fn a_lot_of_encouragement_asks_once_more() {
+		let mut settings = Settings::default();
+		settings.set_style( Change { encouragement: Some( Encouragement::ALot ) , ..Change::default() } , None );
+		let asks = |settings: &Settings| settings.pace_in( &day( vec![] ) , &settings.style_kept() ).asks;
+		assert_eq!( asks( &settings ) , 3 );
+		settings.set_mode( Mode::OneAsk );
+		assert_eq!( asks( &settings ) , 1 );
+		settings.set_mode( Mode::NoLimit );
+		assert_eq!( asks( &settings ) , 0 );
+	}
+
+	#[test]
+	fn an_exact_wait_holds_past_the_usual_limits() {
+		let mut settings = Settings::default();
+		let today = day( vec![] );
+		let wait = |settings: &Settings| settings.pace( &today ).wait_ms;
+		settings.step_day( &today , None , Some( 40 ) , None );
+		assert_eq!( wait( &settings ) , 40_000 );
+		settings.step_day( &today , Some( Step::More ) , None , None );
+		assert_eq!( wait( &settings ) , 40_000 , "more never makes it shorter" );
+		settings.set_mode( Mode::MoreTime );
+		assert_eq!( wait( &settings ) , 40_000 );
+		settings.step_day( &today , None , Some( 3 ) , None );
+		settings.set_mode( Mode::Usual );
+		assert_eq!( wait( &settings ) , 3_000 );
+	}
+
+	#[test]
+	fn a_change_for_one_table_is_kept_or_dropped() {
+		let name = |name: &str| Change { name: Some( name.into() ) , ..Change::default() };
+		let mut settings = Settings::default();
+		settings.set_style( name( "Bee" ) , None );
+		settings.set_style( name( "Queen Bee" ) , Some( "g" ) );
+		assert_eq!( ( settings.style_at( "g" ).name , settings.style_at( "h" ).name ) , ( "Queen Bee".into() , "Bee".into() ) );
+		let mut dropped = settings.clone();
+		dropped.settle_style( false );
+		assert_eq!( dropped.style_at( "g" ).name , "Bee" );
+		settings.settle_style( true );
+		assert_eq!( settings.style_at( "h" ).name , "Queen Bee" );
+		// A change from now on is also heard at the table with one of its own.
+		settings.set_style( name( "Bumble" ) , Some( "g" ) );
+		settings.set_style( name( "Bee" ) , None );
+		assert_eq!( settings.style_at( "g" ).name , "Bee" );
+	}
+
+	#[test]
+	fn the_day_keeps_what_was_heard() {
+		let mut entries = vec![ entry( Answer::Yes , None ) , entry( Answer::Yes , None ) , entry( Answer::No , None ) ];
+		entries[ 1 ].heard = "yes yes yeah".into();
+		entries[ 1 ].prompted = true;
+		let today = day( entries );
+		assert_eq!( today.summary().prompted , 1 );
+		let heard = today.heard();
+		assert_eq!( ( heard.len() , heard[ 0 ].heard.as_str() , heard[ 0 ].prompted ) , ( 1 , "yes yes yeah" , true ) );
 	}
 
 	#[test]
@@ -456,17 +640,17 @@ mod tests {
 	fn a_persons_change_holds_until_the_day_ends() {
 		let mut settings = Settings::default();
 		let today = day( vec![] );
-		settings.step_day( &today , Some( Step::More ) , Some( Step::Less ) );
+		settings.step_day( &today , Some( Step::More ) , None , Some( Step::Less ) );
 		settings.step_speech( Step::Less );
 		let pace = settings.pace( &today );
 		assert_eq!( ( pace.wait_ms , pace.asks , pace.speech_rate ) , ( 7_500 , 1 , 0.75 ) );
 		for _ in 0..5 {
-			settings.step_day( &today , Some( Step::More ) , None );
+			settings.step_day( &today , Some( Step::More ) , None , None );
 		}
 		assert_eq!( settings.pace( &today ).wait_ms , WAIT_MAX_MS );
 		let tomorrow = Day { date: "2026-12-27".into() , entries: vec![] };
 		assert_eq!( ( settings.pace( &tomorrow ).wait_ms , settings.pace( &tomorrow ).asks ) , ( WAIT_START_MS , 2 ) );
-		settings.step_day( &today , Some( Step::Normal ) , Some( Step::Normal ) );
+		settings.step_day( &today , Some( Step::Normal ) , None , Some( Step::Normal ) );
 		assert_eq!( ( settings.pace( &today ).wait_ms , settings.pace( &today ).asks ) , ( WAIT_START_MS , 2 ) );
 	}
 
@@ -482,13 +666,13 @@ mod tests {
 	#[test]
 	fn wordings_do_not_repeat_and_the_answered_one_comes_back() {
 		let mut today = day( vec![] );
-		let first = today.wording( "roll" , 3 );
+		let first = today.wording( "roll" , &[ 1 , 2 , 3 ] );
 		today.entries.push( Entry { wording: first , ..entry( Answer::Yes , None ) } );
-		let second = today.wording( "roll" , 3 );
+		let second = today.wording( "roll" , &[ 1 , 2 , 3 ] );
 		assert_ne!( first , second );
 		today.entries.push( Entry { wording: second , ..entry( Answer::Silence , None ) } );
-		assert_eq!( today.wording( "roll" , 3 ) , first );
-		assert_eq!( today.wording( "buy" , 1 ) , 1 );
+		assert_eq!( today.wording( "roll" , &[ 1 , 2 , 3 ] ) , first );
+		assert_eq!( today.wording( "buy" , &[ 1 ] ) , 1 );
 	}
 
 	#[test]

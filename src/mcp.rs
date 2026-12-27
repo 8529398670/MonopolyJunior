@@ -53,6 +53,9 @@ pub fn serve( c: &Ctx ) -> Result<Response> {
 	{
 		return Err( invalid( "unsupported MCP-Protocol-Version" ).into() );
 	}
+	if c.query( "tools" ).is_some_and( |tools| tools != "play" ) {
+		return Err( invalid( "tools may only be play" ).into() );
+	}
 	let refuse = |id: &Value , code , message: &str| Ok( failure( 400 , id , rpc_error( code , message ) ) );
 	let message = match serde_json::from_slice( &c.body_bytes()? ) {
 		Ok( Value::Object( message ) ) => message,
@@ -114,8 +117,14 @@ fn initialize( c: &Ctx , params: &Map<String , Value> ) -> Value {
 		"protocolVersion": version.unwrap_or( PROTOCOL_VERSIONS[ 0 ] ),
 		"capabilities": { "tools": { "listChanged": false } },
 		"serverInfo": { "name": c.config().app.name , "version": app_info::build().version },
-		"instructions": instructions( &c.base_url() , has_reference ),
+		"instructions": instructions( &c.base_url() , has_reference , only_play( c ) ),
 	} )
+}
+
+/// Whether the client asked for the small set, with /mcp?tools=play: only what
+/// a voice game needs, so that it loads fast and needs few approvals.
+fn only_play( c: &Ctx ) -> bool {
+	c.query( "tools" ) == Some( "play" )
 }
 
 /// Whether this caller is offered a tool. One it is not offered answers like
@@ -125,7 +134,7 @@ fn is_offered( c: &Ctx , tool: &Tool ) -> bool {
 	let Some( actor ) = actor.as_ref() else { return false };
 	let ( method , path ) = tool.route.split_once( ' ' ).unwrap_or_default();
 	let is_on = |feature| features::is_on( feature , &c.config() , &c.overrides() );
-	( !tool.admin_only || actor.role.is_admin() )
+	( tool.play || !only_play( c ) ) && ( !tool.admin_only || actor.role.is_admin() )
 		&& tool.feature.is_none_or( is_on )
 		&& guards::view_only( actor , method , path ).is_ok()
 }
@@ -140,6 +149,7 @@ fn list( c: &Ctx ) -> Result<Value , RpcError> {
 			if let Some( listed ) = listed.as_object_mut() {
 				listed.remove( "adminOnly" );
 				listed.remove( "route" );
+				listed.remove( "play" );
 			}
 			listed
 		} )
@@ -165,6 +175,7 @@ fn run( c: &Ctx , mut params: Map<String , Value> ) -> Result<Value , RpcError> 
 	let Found::Route( found ) = c.app.routes.find( method , path ) else {
 		return Err( rpc_error( INTERNAL_ERROR , "internal error" ) );
 	};
+	c.is_tool.set( true );
 	match call( c , found.route , tool.is_bulk , arguments ) {
 		Ok( value ) => Ok( result( value , false ) ),
 		Err( err ) => match as_refusal( &err ).filter( |refusal| refusal.status < 500 ) {
@@ -221,5 +232,20 @@ mod tests {
 		assert_eq!( answered[ "content" ][ 0 ][ "text" ] , r#"{"ok":true}"# );
 		assert_eq!( answered[ "structuredContent" ] , json!( { "ok": true } ) );
 		assert_eq!( answered[ "isError" ] , false );
+	}
+
+	#[test]
+	fn the_play_set_is_what_the_guide_needs() {
+		let guide = include_str!( "../static/voice-agent.md" );
+		let play: Vec<&str> = TOOLS.tools.iter().filter( |tool| tool.play ).map( |tool| tool.name.as_str() ).collect();
+		assert_eq!( play.len() , 15 );
+		// Whatever the guide tells an agent to call, up to what it must not.
+		let does = guide.split( "## Never" ).next().unwrap();
+		for tool in TOOLS.tools.iter().filter( |tool| does.contains( &format!( "`{}`" , tool.name ) ) ) {
+			assert!( tool.play , "{}" , tool.name );
+		}
+		for name in play.iter().filter( |name| **name != "whoami" ) {
+			assert!( guide.contains( name ) , "{name}" );
+		}
 	}
 }

@@ -3,11 +3,30 @@
 // here is ever near Yes and No.
 const VoiceSettings = {
 	steps: [ "less" , "normal" , "more" ],
-	modes: [ "usual" , "more_time" , "one_ask" , "easy" ],
+	modes: [ "usual" , "more_time" , "one_ask" , "easy" , "no_limit" ],
 	notes: [ "means_yes" , "means_no" , "talk" , "cheer" , "avoid" , "other" ],
-	may: [ "modes" , "pace" , "pause" , "undo" , "moves" , "tables" , "chat" ],
+	may: [ "modes" , "pace" , "notes" , "pause" , "undo" , "moves" , "tables" , "chat" ],
 	// The notes as the server has them, so a refresh leaves alone what is being typed.
 	saved: {},
+	// The style as shown, for the same reason, and which changes hold: always or game.
+	savedStyle: {},
+	words: [ "name" , "hello" , "praise" , "ask_roll_words" , "ask_place_words" ],
+	// Button groups that save at once: the group's id, the style field, its values, its texts.
+	choices: [
+		[ "voice-energy" , "energy" , [ "calm" , "warm" , "excited" ] , "voice.talks.energy_" ],
+		[ "voice-encouragement" , "encouragement" , [ "none" , "some" , "a_lot" ] , "voice.talks.encouragement_" ],
+		[ "voice-kind" , "style" , [ "mix" , "ask" , "lead" , "remind" , "cheer" ] , "voice.talks.kind_" ],
+		[ "voice-player" , "player" , [ "clear" , "repeats" , "sounds" ] , "voice.talks.player_" ],
+		[ "voice-roll-no" , "roll_no" , [ "ask_again" , "pause" ] , "voice.talks.roll_no_" ],
+	],
+	players: [ "clear" , "repeats" , "sounds" ],
+	hold: "always",
+	// The games being played with this player in them.
+	tables: [],
+	fillWords: false,
+	// The player type the starter text is for, and whether it has been fetched.
+	starterPlayer: null,
+	starterLoaded: false,
 
 	init() {
 		Dom.get( "voice-on" ).addEventListener( "change" , ( event ) => this.save( { on: event.target.checked } ) );
@@ -21,7 +40,28 @@ const VoiceSettings = {
 			Speech.setPick( event.target.value );
 			this.tryVoice();
 		} );
-		Dom.get( "voice-agent-copy" ).addEventListener( "click" , () => Dom.copy( Dom.get( "voice-agent-text" ) ) );
+		Dom.get( "voice-connector-url" ).value = window.location.origin + "/mcp?tools=play";
+		Dom.get( "voice-connector-copy" ).addEventListener( "click" , () => this.copyAddress() );
+		Dom.get( "voice-starter-copy" ).addEventListener( "click" , () => this.copyStarter() );
+		Dom.get( "voice-starter-player" ).replaceChildren( ...this.players.map( ( player ) => Dom.el( "button" , {
+			class: "btn btn-outline-primary" , text: I18n.get( "voice.talks.player_" + player ) , attrs: { type: "button" , "data-value": player } ,
+			on: { click: () => this.pickStarter( player ) } ,
+		} ) ) );
+		Dom.get( "voice-hold" ).replaceChildren( ...[ "always" , "game" ].map( ( hold ) => Dom.el( "button" , {
+			class: "btn btn-outline-primary" , text: I18n.get( "voice.talks.hold_" + hold ) , attrs: { type: "button" , "data-value": hold } ,
+			on: { click: () => { this.hold = hold; this.render(); } } ,
+		} ) ) );
+		this.choices.forEach( ( [ id , field , values , key ] ) => {
+			Dom.get( id ).replaceChildren( ...values.map( ( value ) => Dom.el( "button" , {
+				class: "btn btn-outline-primary" , text: I18n.get( key + value ) , attrs: { type: "button" , "data-value": value } ,
+				on: { click: () => this.style( { [ field ]: value } ) } ,
+			} ) ) );
+		} );
+		Dom.get( "voice-simple" ).addEventListener( "change" , ( event ) => this.style( { simple: event.target.checked } ) );
+		Dom.onSubmit( Dom.get( "voice-style-form" ) , ( event ) => this.saveWords( event ) );
+		Dom.get( "voice-style-keep" ).addEventListener( "click" , () => this.settle( "keep" ) );
+		Dom.get( "voice-style-drop" ).addEventListener( "click" , () => this.settle( "drop" ) );
+		Dom.get( "voice-wait-seconds" ).addEventListener( "change" , ( event ) => this.waitSeconds( event.target ) );
 		Dom.get( "voice-mode" ).replaceChildren( ...this.modes.map( ( mode ) => Dom.el( "button" , {
 			class: "btn btn-outline-primary" , text: I18n.get( "voice.modes." + mode ) , attrs: { type: "button" , "data-mode": mode } ,
 			on: { click: () => this.run( () => Api.setVoiceMode( mode ) ) } ,
@@ -42,6 +82,87 @@ const VoiceSettings = {
 		Dom.show( Dom.get( "voice-settings-panel" ) , true );
 		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.refresh(); } );
 		Changes.watch( "voice" , { screen: "voice" , refresh: () => this.refresh() } );
+	},
+
+	// The running table that "only this game" means: the one last open on this
+	// page, else the one that has a change already, else the newest.
+	table() {
+		const change = Voice.settings && Voice.settings.game_change;
+		const at = ( id ) => this.tables.find( ( game ) => game.id === id );
+		return at( Play.lastId ) || ( change && at( change.game_id ) ) || this.tables[ 0 ] || null;
+	},
+
+	// Where a style change goes: from now on, or only the open table.
+	scope() {
+		const table = this.table();
+		return this.hold === "game" && table ? { game_id: table.id , keep: false } : { keep: true };
+	},
+
+	async style( change ) { await this.run( () => Api.setVoiceStyle( Object.assign( {} , change , this.scope() ) ) ); },
+
+	async settle( change ) {
+		const was = Voice.settings && Voice.settings.game_change;
+		if ( was ) await this.run( () => Api.setVoiceStyle( { game_id: was.game_id , change: change } ) );
+	},
+
+	async saveWords( event ) {
+		event.preventDefault();
+		const typed = this.words.map( ( name ) => [ name , Dom.get( "voice-style-" + name ).value.trim() ] );
+		// Only what is new, so that a change for one game holds nothing else there.
+		const words = Object.fromEntries( typed.filter( ( [ name , text ] ) => text !== ( this.savedStyle[ name ] || "" ) ) );
+		if ( Object.keys( words ).length === 0 ) {
+			Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
+			return;
+		}
+		try {
+			await Api.setVoiceStyle( Object.assign( words , this.scope() ) );
+			this.fillWords = true;
+			Dom.toast( I18n.get( "ui.saved" ) , "ok" );
+		} catch ( error ) {
+			// The server names the field; the screen has a label for it.
+			const field = this.words.find( ( name ) => error.message.startsWith( name + " " ) );
+			App.showError( field ? I18n.get( "voice.talks." + field ) + error.message.slice( field.length ) : error.message );
+		}
+		await this.refresh();
+		this.fillWords = false;
+	},
+
+	async waitSeconds( input ) {
+		const seconds = Math.round( Number( input.value ) );
+		if ( seconds >= 3 && seconds <= 60 ) await this.pace( { wait_seconds: seconds } );
+		else this.render( true );
+	},
+
+	pickStarter( player ) {
+		this.starterPlayer = player;
+		this.render();
+		return this.loadStarter();
+	},
+
+	async loadStarter() {
+		try {
+			const out = await Api.voiceStarter( this.starterPlayer || ( Voice.settings && Voice.settings.style.player ) || "clear" );
+			Dom.text( Dom.get( "voice-agent-guide" ) , out.text );
+			this.starterLoaded = true;
+		} catch ( error ) {
+			App.showError( error.message );
+		}
+	},
+
+	async copyStarter() {
+		if ( !this.starterLoaded ) await this.loadStarter();
+		await Dom.copy( Dom.get( "voice-agent-guide" ) );
+	},
+
+	async copyAddress() {
+		const input = Dom.get( "voice-connector-url" );
+		try {
+			await navigator.clipboard.writeText( input.value );
+			Dom.toast( I18n.get( "ui.copied" ) , "ok" );
+		} catch ( error ) {
+			input.select();
+			Dom.toast( I18n.get( "ui.copy_hint" ) , "ok" );
+		}
 	},
 
 	tryVoice() { Speech.say( I18n.get( "voice.try_text" ) , Voice.settings ? Voice.settings.pace.speech_rate : null ); },
@@ -79,8 +200,8 @@ const VoiceSettings = {
 			if ( all || field.value === ( this.saved[ name ] || "" ) ) field.value = out.notes[ name ];
 		} );
 		this.saved = out.notes;
+		Dom.text( Dom.get( "voice-guide" ) , out.guide );
 		this.may.forEach( ( name ) => { Dom.get( "agent-may-" + name ).checked = out.may[ name ]; } );
-		Dom.text( Dom.get( "voice-agent-guide" ) , out.guide );
 	},
 
 	async save( change ) { await this.run( () => Api.setVoice( change ) ); },
@@ -97,10 +218,12 @@ const VoiceSettings = {
 
 	async refresh() {
 		try {
+			const [ today , agent , games ] = await Promise.all( [ Api.voiceDay() , Api.agentInstructions() , Api.games() ] );
+			this.tables = games.games.filter( ( game ) => game.status === "playing" && game.seats.some( ( seat ) => seat.user_id === Games.me.id ) );
 			await Voice.load();
-			const [ today , agent ] = await Promise.all( [ Api.voiceDay() , Api.agentInstructions() ] );
-			this.renderDay( today.day );
+			this.renderDay( today.day , today.heard || [] );
 			this.renderAgent( agent );
+			await this.loadStarter();
 		} catch ( error ) {
 			App.showError( error.message );
 		}
@@ -108,9 +231,43 @@ const VoiceSettings = {
 
 	seconds( ms ) { return ms == null ? "–" : Words.fill( "voice.seconds" , { count: ( ms / 1000 ).toFixed( 1 ) } ); },
 
-	render() {
+	// Marks the one button of a group that is on.
+	mark( group , value ) {
+		Dom.get( group ).querySelectorAll( "button" ).forEach( ( button ) => {
+			const on = button.dataset.value === value;
+			button.classList.toggle( "active" , on );
+			button.setAttribute( "aria-pressed" , String( on ) );
+		} );
+	},
+
+	renderStyle( settings ) {
+		const table = this.table();
+		if ( !table ) this.hold = "always";
+		const change = settings.game_change;
+		const here = this.hold === "game" && change && table && change.game_id === table.id ? change.change : {};
+		const style = Object.assign( {} , settings.style , here );
+		this.mark( "voice-hold" , this.hold );
+		Dom.get( "voice-hold" ).querySelector( '[data-value="game"]' ).disabled = !table;
+		Dom.text( Dom.get( "voice-hold-help" ) , !table ? I18n.get( "voice.talks.hold_game_help" ) : this.hold === "game" ? Words.fill( "voice.talks.hold_game_named" , { game: table.name } ) : I18n.get( "voice.talks.hold_always_help" ) );
+		Dom.show( Dom.get( "voice-style-notice" ) , Boolean( change ) );
+		this.words.forEach( ( name ) => {
+			const field = Dom.get( "voice-style-" + name );
+			if ( this.fillWords || field.value === ( this.savedStyle[ name ] || "" ) ) field.value = style[ name ] || "";
+		} );
+		this.savedStyle = style;
+		this.choices.forEach( ( [ id , field ] ) => this.mark( id , style[ field ] ) );
+		Dom.get( "voice-simple" ).checked = style.simple === true;
+		Dom.text( Dom.get( "voice-player-help" ) , I18n.get( "voice.talks.player_help." + style.player ) );
+		if ( !this.starterPlayer ) this.starterPlayer = style.player;
+		this.mark( "voice-starter-player" , this.starterPlayer );
+	},
+
+	render( force ) {
 		const settings = Voice.settings;
 		if ( !settings ) return;
+		this.renderStyle( settings );
+		const seconds = Dom.get( "voice-wait-seconds" );
+		if ( force || document.activeElement !== seconds ) seconds.value = settings.pace.wait_ms ? String( Math.round( settings.pace.wait_ms / 1000 ) ) : "";
 		Dom.get( "voice-on" ).checked = settings.on;
 		Dom.get( "voice-ask-roll" ).checked = settings.ask_roll;
 		Dom.get( "voice-aloud" ).checked = Voice.aloud;
@@ -124,14 +281,22 @@ const VoiceSettings = {
 		Dom.text( Dom.get( "voice-mode-help" ) , I18n.get( "voice.modes_help." + settings.pace.mode ) );
 		Dom.text( Dom.get( "voice-speech-now" ) , Words.fill( "voice.speech_now" , { percent: Math.round( settings.pace.speech_rate / 0.9 * 100 ) } ) );
 		Dom.text( Dom.get( "voice-wait-now" ) , this.seconds( settings.pace.wait_ms ) );
-		Dom.text( Dom.get( "voice-asks-now" ) , I18n.get( settings.pace.asks === 1 ? "voice.asks_one" : "voice.asks_two" ) );
+		Dom.text( Dom.get( "voice-asks-now" ) , I18n.get( { 0: "voice.asks_until" , 1: "voice.asks_one" , 3: "voice.asks_three" }[ settings.pace.asks ] || "voice.asks_two" ) );
 	},
 
-	renderDay( day ) {
-		const rows = [ [ "questions" , day.questions ] , [ "yes" , day.yes ] , [ "no" , day.no ] , [ "silences" , day.silences ] , [ "late" , day.late ] , [ "by_assistant" , day.by_assistant ] , [ "usual" , this.seconds( day.usual_answer_ms ) ] , [ "longest" , this.seconds( day.longest_answer_ms ) ] ];
+	renderDay( day , heard ) {
+		const rows = [ [ "questions" , day.questions ] , [ "yes" , day.yes ] , [ "no" , day.no ] , [ "silences" , day.silences ] , [ "late" , day.late ] , [ "by_assistant" , day.by_assistant ] , [ "prompted" , day.prompted || 0 ] , [ "usual" , this.seconds( day.usual_answer_ms ) ] , [ "longest" , this.seconds( day.longest_answer_ms ) ] ];
 		Dom.get( "voice-day" ).replaceChildren( ...rows.map( ( [ name , value ] ) => Dom.el( "div" , { class: "d-flex justify-content-between gap-3 py-1 border-bottom" , children: [
 			Dom.el( "dt" , { class: "fw-normal" , text: I18n.get( "voice.day." + name ) } ),
 			Dom.el( "dd" , { class: "mb-0 fw-semibold" , text: String( value ) } ),
+		] } ) ) );
+		Dom.show( Dom.get( "voice-heard-box" ) , heard.length > 0 );
+		Dom.get( "voice-heard" ).replaceChildren( ...heard.slice().reverse().map( ( one ) => Dom.el( "li" , { class: "d-flex flex-wrap align-items-center gap-2" , children: [
+			Dom.el( "span" , { class: "text-body-secondary" , children: [ Dom.when( one.at ) ] } ),
+			Dom.el( "span" , { text: I18n.get( "voice.heard.kind." + one.kind ) } ),
+			Dom.el( "strong" , { text: I18n.get( "voice.heard.answer." + one.answer ) } ),
+			...( one.heard ? [ Dom.el( "span" , { text: Words.fill( "voice.heard.quoted" , { heard: one.heard } ) } ) ] : [] ),
+			...( one.prompted ? [ Dom.el( "span" , { class: "badge text-bg-secondary" , text: I18n.get( "voice.heard.prompted" ) } ) ] : [] ),
 		] } ) ) );
 	},
 };

@@ -46,6 +46,8 @@ pub struct Ctx {
 	outgoing: RefCell<HeaderMap>,
 	/// The handler set the session cookie itself.
 	cookie_set: Cell<bool>,
+	/// An MCP tool is asking, not the page or a script: replies are short.
+	pub is_tool: Cell<bool>,
 	/// The first unexpected failure, for the log.
 	pub failure: RefCell<Option<String>>,
 }
@@ -80,6 +82,7 @@ impl Ctx {
 			sent: RefCell::new( Some( sent ) ),
 			outgoing: RefCell::default(),
 			cookie_set: Cell::new( false ),
+			is_tool: Cell::new( false ),
 			failure: RefCell::default(),
 		}
 	}

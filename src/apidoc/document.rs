@@ -132,6 +132,8 @@ pub struct Op {
 	pub destructive: bool,
 	/// The tool is for admins, though the route's role does not say it.
 	pub admin_only: bool,
+	/// The tool is one of the few that /mcp?tools=play offers.
+	pub mcp_play: bool,
 }
 
 impl Op {
@@ -163,6 +165,7 @@ impl Op {
 		read_only: false,
 		destructive: false,
 		admin_only: false,
+		mcp_play: false,
 	};
 
 	/// `POST /api/account/rename`.

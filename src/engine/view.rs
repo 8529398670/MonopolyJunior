@@ -18,6 +18,9 @@ pub struct PlayerView {
 	pub level: String,
 	/// The space they stand on, by its place in the park.
 	pub at: usize,
+	/// That space's name. Only MCP tools send it.
+	#[field( omit )]
+	pub space: Option<String>,
 	pub cash: u32,
 	/// Signs they have left to put up.
 	pub signs: u32,
@@ -33,6 +36,16 @@ pub struct Legal {
 	pub buy: bool,
 }
 
+/// A stall somebody has.
+#[schema]
+pub struct StallView {
+	pub space: usize,
+	pub name: String,
+	/// The seat that has it, or null for nobody.
+	pub owner: Option<usize>,
+	pub owner_name: Option<String>,
+}
+
 /// The game as one seat sees it.
 #[schema( name = "GameView" )]
 pub struct View {
@@ -45,6 +58,9 @@ pub struct View {
 	pub players: Vec<PlayerView>,
 	/// The seat that owns each space of the park, or null.
 	pub owners: Vec<Option<usize>>,
+	/// The stalls somebody has, by name. Only MCP tools send it.
+	#[field( omit )]
+	pub stalls: Option<Vec<StallView>>,
 	/// Money in the wishing well, for whoever lands on it. Always 0 in the standard rules.
 	pub well: u32,
 	pub phase: Phase,
@@ -79,11 +95,13 @@ pub fn view_for( state: &State , you: Option<usize> ) -> View {
 				auto: player.auto,
 				level: player.level.clone(),
 				at: player.at,
+				space: None,
 				cash: player.cash,
 				signs: player.signs,
 			} )
 			.collect(),
 		owners: state.owners.clone(),
+		stalls: None,
 		well: state.well,
 		phase: state.phase,
 		turn: state.turn,

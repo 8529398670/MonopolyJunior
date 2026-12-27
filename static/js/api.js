@@ -97,6 +97,8 @@ const Api = {
 	agentInstructions()          { return this.request( "/api/voice/agent" ); },
 	setAgentInstructions( change ) { return this.post( "/api/voice/agent" , change ); },
 	voiceDay()                   { return this.request( "/api/voice/day" ); },
+	setVoiceStyle( change )      { return this.post( "/api/voice/style" , change ); },
+	voiceStarter( player )       { return this.request( "/api/voice/starter" + this.query( { player: player } ) ); },
 	messages( id )               { return this.request( this.gamePath( id ) + "/messages" ); },
 
 	// People, their avatars, and direct messages. A picture's body is its own

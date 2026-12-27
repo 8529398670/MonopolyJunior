@@ -80,6 +80,7 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/logs/events`](#post-apilogsevents) | Record what happened on the page | browser session or API key, anyone signed in |
 | GET | [`/api/me`](#get-apime) | Who am I | browser session or API key, anyone signed in |
 | GET | [`/api/team`](#get-apiteam) | List team | browser session or API key, anyone signed in |
+| GET | [`/api/whoami`](#get-apiwhoami) | Who am I, in short | browser session or API key, anyone signed in |
 
 ### POST /api/account/avatar
 
@@ -782,7 +783,7 @@ The account this API key belongs to, the role it acts with (role -- never higher
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`whoami`](mcp.md#whoami) |
+| MCP tool | None, HTTP only: whoami has the short form, and all of this with full. |
 | Errors | 401, 429, 503 |
 
 **Reply 200**: Success
@@ -815,6 +816,34 @@ People with an active account, a page at a time: id and display name.
 | `members` | array of [`Member`](#member) | yes |  |  |
 | `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
 | `total` | integer | yes |  |  |
+
+### GET /api/whoami
+
+Who am I, in short
+
+The account you are signed in to: its id, name and role.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`whoami`](mcp.md#whoami) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `full` | query | boolean | no | default `false` | Also send everything GET /api/me has, in me: themes, shortcuts, play settings and what is switched on. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | integer | yes |  |  |
+| `me` | [`Me`](#me) | no |  |  |
+| `name` | string | yes |  | The account's name. |
+| `role` | string | yes | one of `instance_admin`, `admin`, `user`, `viewer` | The role this key acts with. Never higher than the account's. |
+| `say_name` | string | yes |  | The name to say out loud. The account's own, unless its yes or no settings have another. |
 
 ## Sign-in
 
@@ -4729,15 +4758,24 @@ Open a table and take its first seat. You are its host.
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds. The last three show one thing at a time. |
 | `park` | [`GamePark`](#gamepark) | no | default `1990` | The park to play in; list_boards has them. |
+| `practice` | boolean | no | default `false` | For trying things out: yes or no answers at this table are not kept, in the day's summary or anywhere. |
 | `rules` | [`GameRules`](#gamerules) | no | default `classic` | The rules to play by. In classic (1990), shows and the puddle pay into the well, whoever lands there takes what is in it, and not being able to afford a stall ends the game. In standard (2006), that money goes to the bank, the well is a resting place, and a stall you cannot afford is left alone. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### GET /api/games/{id}
 
@@ -4757,12 +4795,14 @@ One table with its board. view.legal says what you may do now, and view.log what
 |---|---|---|---|---|---|
 | `id` | path | string | yes | at least 1 characters |  |
 | `rev` | query | integer | no |  | The rev you have. When the table has not changed since, only changed (false) comes back. |
+| `since` | query | integer | no |  | The view.version you have. Only what is different since then comes back, in changes. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `changed` | boolean | yes |  | Whether the table is newer than the rev you sent. |
+| `changes` | any | no |  | With since, in place of game and view: the fields of view that are different now. players has only the players that changed, by seat, with their changed fields; stalls has the stalls that changed hands; log has the lines since then. Not there when since is no longer in the game's history. |
 | `game` | [`Game`](#game) or null | yes |  |  |
 | `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
 
@@ -4794,9 +4834,17 @@ Open a new table like a finished one, with its computer players. Anyone from the
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/autoplay
 
@@ -4827,9 +4875,17 @@ Have the computer play your seat for you, or take it back.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/back
 
@@ -4860,9 +4916,17 @@ Put the board back as it stood after any move in the game's history, to play on 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/bots/add
 
@@ -4893,9 +4957,17 @@ Seat a computer player before the game starts. Only the host may.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/bots/remove
 
@@ -4926,9 +4998,17 @@ Take a computer player's seat away before the game starts. Only the host may.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/character
 
@@ -4959,9 +5039,17 @@ Choose who you play as, before the game starts. No two players can be the same.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/delete
 
@@ -5021,9 +5109,17 @@ Stop a game with no winner. It stays, to be looked at. Only the host or an admin
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### GET /api/games/{id}/history
 
@@ -5103,9 +5199,17 @@ Take a seat at a table that has not started.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/leave
 
@@ -5169,9 +5273,17 @@ Make your move: roll the die, say where a free stall goes, or whether you buy a 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/options
 
@@ -5199,15 +5311,24 @@ Change a table's options at any time; what is left out stays. Only the host or a
 | `closing` | integer | no |  | Rounds until the park closes: 25, 50, 100, or 0 for never. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `pace_ms` | integer | no |  | 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time. |
+| `practice` | boolean | no |  | Whether it is a practice table, whose yes or no answers are not kept. |
 | `undo_all` | boolean | no |  | Whether everyone seated may undo, not only the host. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/players/remove
 
@@ -5238,9 +5359,17 @@ Take a person's seat away before the game starts. They can join again. Only the 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/redo
 
@@ -5270,9 +5399,17 @@ Make the move the latest undo took back again, with the same roll.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/rename
 
@@ -5303,9 +5440,17 @@ Give a table a new name. Only the host or an admin may.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/restart
 
@@ -5335,9 +5480,17 @@ Start a game over at the same table: same players and settings, everyone's money
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/restore
 
@@ -5367,9 +5520,17 @@ Put back a table deleted in the last ten minutes.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/resume
 
@@ -5399,9 +5560,17 @@ Let the game go on after an undo or a pause. Anyone seated may.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/seat-bot
 
@@ -5433,9 +5602,17 @@ Hand the seat of someone who has gone away to a computer player, or give it back
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/seat-request
 
@@ -5466,9 +5643,17 @@ Ask to play on for a computer player in a game that has started. It keeps playin
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/seat-request/answer
 
@@ -5500,9 +5685,17 @@ Answer someone who asked for a computer player's seat. Only the host or an admin
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/seat-request/cancel
 
@@ -5532,9 +5725,17 @@ Take back your request for a computer player's seat.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/start
 
@@ -5564,9 +5765,17 @@ Start the game with the players seated now. Only the host may.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### POST /api/games/{id}/undo
 
@@ -5596,9 +5805,17 @@ Take back the latest move, whoever made it. The computer players wait until some
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ## Instances
 
@@ -6282,6 +6499,7 @@ Text, as `image/png`.
 | POST | [`/api/games/{id}/late-answer`](#post-apigamesidlate-answer) | Take a late answer | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/pause`](#post-apigamesidpause) | Pause the game | browser session or API key, anyone signed in |
 | GET | [`/api/games/{id}/questions`](#get-apigamesidquestions) | Get the yes or no questions | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/shown`](#post-apigamesidshown) | Say what the screen shows | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/speaking`](#post-apigamesidspeaking) | Speak the questions here | browser session or API key, anyone signed in |
 | GET | [`/api/voice`](#get-apivoice) | See your yes or no settings | browser session or API key, anyone signed in |
 | POST | [`/api/voice`](#post-apivoice) | Change your yes or no settings | browser session or API key, anyone signed in |
@@ -6289,7 +6507,11 @@ Text, as `image/png`.
 | POST | [`/api/voice/agent`](#post-apivoiceagent) | Change the agent instructions | browser session only, anyone signed in |
 | GET | [`/api/voice/day`](#get-apivoiceday) | See today's answers | browser session or API key, anyone signed in |
 | POST | [`/api/voice/mode`](#post-apivoicemode) | Change how it asks right now | browser session or API key, anyone signed in |
+| POST | [`/api/voice/notes`](#post-apivoicenotes) | Save notes about the player | browser session or API key, anyone signed in |
 | POST | [`/api/voice/pace`](#post-apivoicepace) | Change the pace | browser session or API key, anyone signed in |
+| GET | [`/api/voice/start`](#get-apivoicestart) | Start playing | browser session or API key, anyone signed in |
+| GET | [`/api/voice/starter`](#get-apivoicestarter) | Get the starter instructions | browser session or API key, anyone signed in |
+| POST | [`/api/voice/style`](#post-apivoicestyle) | Change how the game speaks | browser session or API key, anyone signed in |
 
 ### POST /api/games/{id}/answer
 
@@ -6316,9 +6538,12 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `answer` | string | yes | one of `yes`, `no`, `default` | yes, no, or default for the default move after silence. Silence is not a yes. |
 | `by` | string | yes | one of `player`, `assistant`, `game` | Who gave it: player, assistant for one who reports the player's own answer, or game for default. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `heard` | string | no | at most 300 characters; default `` | The words you heard, as you heard them, for the player's helpers. Up to 300 characters. |
 | `move` | string | yes |  | The move of the question being answered: the first of questions. |
 | `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
+| `prompted` | boolean | no | default `false` | Whether the question before the answer had "say yes" in it. |
 | `version` | integer | yes |  | The version get_questions gave. |
+| `wait_seconds` | integer or null | no | 0 to 50 | Wait up to this many seconds, 0 to 50, for the next question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0. |
 
 **Reply 200**: Success
 
@@ -6327,17 +6552,21 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
-| `happened` | string | yes |  | What happened since the player last moved. Say it before the question. |
+| `happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
 | `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `praise` | string | yes |  | What to say to a yes or no just sent, or empty. |
 | `questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
+| `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
+| `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
 | `version` | integer | yes |  | Send it back with the answer. |
+| `you` | [`VoiceYou`](#voiceyou) or null | yes |  | The player's money, space and stalls, or null when they are not in the game. |
 
 ### POST /api/games/{id}/late-answer
 
@@ -6373,17 +6602,21 @@ Use an answer that came after the game had made the default move. The game goes 
 | `ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
-| `happened` | string | yes |  | What happened since the player last moved. Say it before the question. |
+| `happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
 | `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `praise` | string | yes |  | What to say to a yes or no just sent, or empty. |
 | `questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
+| `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
+| `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
 | `version` | integer | yes |  | Send it back with the answer. |
+| `you` | [`VoiceYou`](#voiceyou) or null | yes |  | The player's money, space and stalls, or null when they are not in the game. |
 
 ### POST /api/games/{id}/pause
 
@@ -6414,9 +6647,17 @@ Stop the game for everyone at the table, or go on. For the player's assistants o
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `game` | [`Game`](#game) | yes |  |  |
+| `game` | [`Game`](#game) | no |  |  |
+| `happened` | string | no |  | What a move did, in words. |
+| `id` | string | no |  | The table's id. |
 | `ok` | boolean | yes |  |  |
-| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+| `paused` | boolean | no |  |  |
+| `rev` | integer | no |  | Goes up with every change to the table. |
+| `seats` | array of [`GameSitting`](#gamesitting) | no |  | Who sits at a table that has not started. |
+| `set` | any | no |  | The options that were sent, as they are now. |
+| `status` | [`GameStatus`](#gamestatus) | no |  |  |
+| `version` | integer | no |  | The board's version, to send with a move. |
+| `view` | [`GameView`](#gameview) | no |  | The board as you see it. Not there in a lobby. |
 
 ### GET /api/games/{id}/questions
 
@@ -6435,8 +6676,8 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
 | `id` | path | string | yes | at least 1 characters |  |
-| `wait_seconds` | query | integer | no | 0 to 20; default `0` | Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does. |
-| `since` | query | integer | no |  | Tell what happened after this version. Left out: since the player last moved. |
+| `wait_seconds` | query | integer | no | 0 to 50 | Wait up to this many seconds, 0 to 50, for a question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0. |
+| `since` | query | integer | no |  | Tell what happened after this version. Left out, an MCP tool gets only what it has not been told yet, and anything else what happened since the player last moved. |
 
 **Reply 200**: Success
 
@@ -6445,17 +6686,55 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | `ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
-| `happened` | string | yes |  | What happened since the player last moved. Say it before the question. |
+| `happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
 | `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `praise` | string | yes |  | What to say to a yes or no just sent, or empty. |
 | `questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
+| `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
+| `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
 | `version` | integer | yes |  | Send it back with the answer. |
+| `you` | [`VoiceYou`](#voiceyou) or null | yes |  | The player's money, space and stalls, or null when they are not in the game. |
+
+### POST /api/games/{id}/shown
+
+Say what the screen shows
+
+Say what this page shows of a table, so that an agent does not talk about a move before the player can see it. It holds for 20 seconds.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: For the game's own page, which says what it shows. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `moving` | boolean | yes |  | Whether something is still moving. |
+| `on` | boolean | yes |  | false when the page is hidden or shows something else now. |
+| `page` | string | yes | 1 to 40 characters | A name the page made up for itself. |
+| `version` | integer | yes |  | The last version whose moves the page has shown. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### POST /api/games/{id}/speaking
 
@@ -6497,22 +6776,33 @@ Say that this page speaks the questions of a table. It holds for 20 seconds.
 
 See your yes or no settings
 
-Whether yes or no play is on for your account, and its pace today.
+Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
 | MCP tool | [`get_voice_settings`](mcp.md#get_voice_settings) |
-| Errors | 401, 429, 503 |
+| Errors | 400, 401, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `game_id` | query | string | no |  | Also say how fast this table goes. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
+| `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
+| `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
+| `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
 
 ### POST /api/voice
 
@@ -6539,9 +6829,14 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
+| `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
+| `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
+| `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
 
 ### GET /api/voice/agent
 
@@ -6569,12 +6864,12 @@ How to play for the player whose account this is: the guide, the notes about the
 
 Change the agent instructions
 
-Change the notes and the switches; what is left out stays. Only a person signed in can: an agent cannot change its own instructions.
+Change the notes and the switches; what is left out stays. Only a person signed in can: an agent may write the notes with save_notes, and never changes what it may do.
 
 |  |  |
 |---|---|
 | Who may call | browser session only, anyone signed in |
-| MCP tool | None, HTTP only: An agent does not change its own instructions. |
+| MCP tool | None, HTTP only: An agent does not change what it may do. save_notes writes the notes. |
 | Errors | 400, 401, 403, 429, 503 |
 
 **Request body**
@@ -6587,6 +6882,7 @@ Change the notes and the switches; what is left out stays. Only a person signed 
 | `may_chat` | boolean | no |  | Whether an agent may send, edit and delete messages. |
 | `may_modes` | boolean | no |  | Whether an agent may switch between the modes as it goes. |
 | `may_moves` | boolean | no |  | Whether an agent may move without a yes or no question. |
+| `may_notes` | boolean | no |  | Whether an agent may write the notes with save_notes. |
 | `may_pace` | boolean | no |  | Whether an agent may change the pace and the yes or no settings. |
 | `may_pause` | boolean | no |  | Whether an agent may pause the game and go on. |
 | `may_tables` | boolean | no |  | Whether an agent may open, start, end and change tables. |
@@ -6623,13 +6919,14 @@ The player's answers, silences and answer times today, in every game. For the pl
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `day` | [`VoiceDay`](#voiceday) | yes |  |  |
+| `heard` | array of [`VoiceHeard`](#voiceheard) | yes |  | The latest answers with the words that were heard, or that came after "say yes". The newest last. |
 | `ok` | boolean | yes |  |  |
 
 ### POST /api/voice/mode
 
 Change how it asks right now
 
-Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it.
+Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers.
 
 |  |  |
 |---|---|
@@ -6649,9 +6946,47 @@ Change how the game asks, right now: when it is not working, or when the player 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
+| `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
+| `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
+| `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+
+### POST /api/voice/notes
+
+Save notes about the player
+
+Write down something about the player for the next time, such as a sound that means yes. What is left out stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`save_notes`](mcp.md#save_notes) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `avoid` | string | no | at most 500 characters | What to avoid. |
+| `cheer` | string | no | at most 500 characters | What cheers the player on. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
+| `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
+| `other` | string | no | at most 2000 characters | Anything else. |
+| `replace` | boolean | no | default `false` | true puts the text in place of the note. Otherwise it goes on a new line under what is there. |
+| `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `instructions_version` | integer | yes |  |  |
+| `notes` | [`AgentNotes`](#agentnotes) | yes |  |  |
+| `ok` | boolean | yes |  |  |
 
 ### POST /api/voice/pace
 
@@ -6675,15 +7010,142 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 | `game_pace` | [`VoiceStep`](#voicestep) | no |  | How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may. |
 | `speech` | [`VoiceStep`](#voicestep) | no |  | How fast the voice speaks: more is faster, less is slower. |
 | `wait` | [`VoiceStep`](#voicestep) | no |  | How long the game waits for an answer: more gives the player more time. It holds for today. |
+| `wait_seconds` | integer | no | 3 to 60 | How long the game waits for an answer, in seconds, 3 to 60. It holds for today. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
+| `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
+| `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
+| `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+
+### GET /api/voice/start
+
+Start playing
+
+Everything to start playing with a player, in one call: the guide, the notes about them, their settings, their tables, and the first question. Call it before anything else, and follow the guide.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`start_play`](mcp.md#start_play) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `account` | [`PlayAccount`](#playaccount) | yes |  |  |
+| `guide` | string | yes |  | How to play with the player. Follow all of it. |
+| `instructions_version` | integer | yes |  | Goes up when the notes or what you may do change. |
+| `ok` | boolean | yes |  |  |
+| `questions` | object or null | yes |  | What get_questions says about the table, when there is exactly one. |
+| `questions.ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
+| `questions.changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
+| `questions.default` | string or null | yes |  | The move made after silence, or null. |
+| `questions.happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
+| `questions.instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
+| `questions.late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
+| `questions.ok` | boolean | yes |  |  |
+| `questions.pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `questions.praise` | string | yes |  | What to say to a yes or no just sent, or empty. |
+| `questions.questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
+| `questions.recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
+| `questions.said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
+| `questions.screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `questions.spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
+| `questions.state` | [`VoiceState`](#voicestate) | yes |  |  |
+| `questions.tone` | [`VoiceTone`](#voicetone) | yes |  |  |
+| `questions.version` | integer | yes |  | Send it back with the answer. |
+| `questions.you` | [`VoiceYou`](#voiceyou) or null | yes |  | The player's money, space and stalls, or null when they are not in the game. |
+| `settings` | object | yes |  | Every setting, with the notes about the player and what you may do. |
+| `settings.ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
+| `settings.game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
+| `settings.game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
+| `settings.may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
+| `settings.notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
+| `settings.ok` | boolean | yes |  |  |
+| `settings.on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `settings.pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `settings.style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+| `starter_version` | integer | yes |  | The newest version of the starter instructions. When yours has a lower number, tell the assistant that get_starter_instructions has a newer text. |
+| `tables` | array of [`PlayTable`](#playtable) | yes |  | The games being played with the player in them. With more than one, ask the assistant which. |
+
+### GET /api/voice/starter
+
+Get the starter instructions
+
+The text to paste once into an agent's own instructions, with the player's name and their yes and no filled in.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_starter_instructions`](mcp.md#get_starter_instructions) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `player` | query | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers: clear, repeats or sounds. Left out: as your settings have it. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | string | yes |  | The part that is only for Monopoly Junior. |
+| `ok` | boolean | yes |  |  |
+| `player` | [`VoicePlayer`](#voiceplayer) | yes |  |  |
+| `speak` | string | yes |  | How to speak and listen: the part that holds for every game. |
+| `text` | string | yes |  | The whole text, to paste into an agent's own instructions. |
+| `version` | integer | yes |  | Goes up when the game has a newer text. It is also in the text. |
+
+### POST /api/voice/style
+
+Change how the game speaks
+
+Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_voice_style`](mcp.md#set_voice_style) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
+| `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
+| `change` | [`VoiceSettle`](#voicesettle) | no |  | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | no |  |  |
+| `energy` | [`VoiceEnergy`](#voiceenergy) | no |  |  |
+| `game_id` | string | no |  | The table a change for one game is for. |
+| `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
+| `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
+| `name` | string | no | at most 40 characters | The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own. |
+| `player` | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
+| `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
+| `roll_no` | [`VoiceRollNo`](#voicerollno) | no |  |  |
+| `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
+| `style` | [`VoiceManner`](#voicemanner) | no |  | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `only_one_game` | boolean | yes |  | Whether a change holds at one table only and is still to be kept or dropped. |
+| `style` | [`VoiceStyle`](#voicestyle) | yes |  | How the game speaks now: at the table in game_id when that was sent. |
 
 ## Schemas
 
@@ -6747,6 +7209,7 @@ The shapes the routes above refer to by name.
 | `chat` | boolean | yes |  | Send, edit and delete messages. |
 | `modes` | boolean | yes |  | Switch between the modes with set_voice_mode, as it goes. |
 | `moves` | boolean | yes |  | Move without a yes or no question: game_move, set_autoplay and set_seat_bot. |
+| `notes` | boolean | yes |  | Save notes about the player with save_notes. It never changes these switches. |
 | `pace` | boolean | yes |  | Change the pace, and the yes or no settings. |
 | `pause` | boolean | yes |  | Pause the game and go on. |
 | `tables` | boolean | yes |  | Open, start, end and change tables, and who sits at them. |
@@ -6880,6 +7343,7 @@ String.
 | `pace_ms` | integer | yes |  | How long each move stays up before a computer player's next, in milliseconds. |
 | `park` | [`GamePark`](#gamepark) | yes |  | The park it is played in; get_board has its spaces. |
 | `paused` | boolean | yes |  | Whether the game is paused: nobody can move until someone resumes. |
+| `practice` | boolean | yes |  | A practice table: its yes or no answers are not kept. |
 | `requests` | array of [`SeatRequest`](#seatrequest) | yes |  | People asking to take a computer player's seat; the host answers with answer_seat_request. |
 | `rev` | integer | yes |  | Goes up with every change to the table. |
 | `rules` | [`GameRules`](#gamerules) | yes |  | The rules it is played by: standard (2006) or classic (1990). |
@@ -6930,6 +7394,15 @@ String.
 | `name` | string | yes |  |  |
 | `user_id` | integer | yes |  |  |
 
+### GameSitting
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `bot` | boolean | yes |  |  |
+| `character` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `user_id` | integer | yes |  |  |
+
 ### GameSpace
 
 | Field | Type | Required | Limits | Description |
@@ -6955,6 +7428,7 @@ String.
 | `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, passed_up, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, late, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
+| `log[].text` | string | no |  | The line in words, with the names of the spaces. Only MCP tools send it. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
 | `version` | integer | yes |  |  |
 
@@ -6973,6 +7447,7 @@ String.
 | `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, passed_up, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, late, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
+| `log[].text` | string | no |  | The line in words, with the names of the spaces. Only MCP tools send it. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
 | `owners` | array of integer or null | yes |  | The seat that owns each space of the park, or null. |
 | `park` | [`GamePark`](#gamepark) | yes |  | The park it is played in; get_board has its spaces. |
@@ -6986,9 +7461,15 @@ String.
 | `players[].level` | string | yes |  | How well a bot plays: easy, normal or hard. Empty for a person. |
 | `players[].name` | string | yes |  |  |
 | `players[].signs` | integer | yes |  | Signs they have left to put up. |
+| `players[].space` | string | no |  | That space's name. Only MCP tools send it. |
 | `players[].user_id` | integer | yes |  |  |
 | `round` | integer | yes |  | How many rounds have begun. |
 | `rules` | [`GameRules`](#gamerules) | yes |  | The rules it is played by: standard (2006) or classic (1990). |
+| `stalls` | array of object | no |  | The stalls somebody has, by name. Only MCP tools send it. |
+| `stalls[].name` | string | yes |  |  |
+| `stalls[].owner` | integer or null | yes |  | The seat that has it, or null for nobody. |
+| `stalls[].owner_name` | string or null | yes |  |  |
+| `stalls[].space` | integer | yes |  |  |
 | `turn` | integer | yes |  |  |
 | `version` | integer | yes |  |  |
 | `well` | integer | yes |  | Money in the wishing well, for whoever lands on it. Always 0 in the standard rules. |
@@ -7248,6 +7729,15 @@ One of these:
 | `display_name` | string | yes |  |  |
 | `id` | integer | yes |  |  |
 
+### PlayAccount
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | integer | yes |  |  |
+| `name` | string | yes |  | The account's name. Check that it is the player's own. |
+| `role` | string | yes | one of `instance_admin`, `admin`, `user`, `viewer` |  |
+| `say_name` | string | yes |  | The name to say out loud. |
+
 ### PlaySettings
 
 | Field | Type | Required | Limits | Description |
@@ -7268,6 +7758,16 @@ One of these:
 | `symbols` | boolean | yes |  | Show each pair's symbol on its color. |
 | `tints` | boolean | yes |  | Give the special spaces, such as the corners, a color of their own. |
 | `upright_top` | boolean | yes |  | With the color toward the middle, keep what is on the top row upright instead of upside down. |
+
+### PlayTable
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes |  |  |
+| `name` | string | yes |  |  |
+| `paused` | boolean | yes |  |  |
+| `players` | array of string | yes |  | Who plays, in order. |
+| `practice` | boolean | yes |  | A practice table: its answers are not kept. |
 
 ### PortalAccount
 
@@ -7481,6 +7981,14 @@ One of these:
 
 String.
 
+### VoiceAsk
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `prompts_yes` | boolean | yes |  | Whether it has "say yes" in it. Send prompted with a yes that came after it. |
+| `style` | [`VoiceManner`](#voicemanner) | yes |  | ask, lead, remind or cheer. |
+| `text` | string | yes |  |  |
+
 ### VoiceDay
 
 | Field | Type | Required | Limits | Description |
@@ -7490,10 +7998,40 @@ String.
 | `late` | integer | yes |  | Answers that came after the game had moved on. They are not in yes or no. |
 | `longest_answer_ms` | integer or null | yes |  | The longest time to answer, in milliseconds. |
 | `no` | integer | yes |  |  |
+| `prompted` | integer | yes |  | Of the yes answers, how many came after a question with "say yes" in it. They show that the player tried, and not always that they chose. |
 | `questions` | integer | yes |  |  |
 | `silences` | integer | yes |  | Choices nothing was said about, so the game made the default move. |
 | `usual_answer_ms` | integer or null | yes |  | The usual time to answer, in milliseconds, or null when none was measured. |
 | `yes` | integer | yes |  |  |
+
+### VoiceEncouragement
+
+String.
+
+### VoiceEnergy
+
+String.
+
+### VoiceGameChange
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `change` | [`VoiceStyleChange`](#voicestylechange) | yes |  | What is different there. The rest is as in style. |
+| `game_id` | string | yes |  |  |
+
+### VoiceHeard
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `answer` | [`VoiceAnswer`](#voiceanswer) | yes |  |  |
+| `at` | string (date-time) | yes |  |  |
+| `heard` | string | yes |  | What the agent heard, or empty when it did not say. |
+| `kind` | string | yes |  | roll, buy or place. |
+| `prompted` | boolean | yes |  | Whether the question before it had "say yes" in it. |
+
+### VoiceManner
+
+String.
 
 ### VoiceMode
 
@@ -7503,10 +8041,14 @@ String.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `asks` | integer | yes |  | How many times one choice is asked about before the game makes the default move: 1 or 2. |
+| `asks` | integer | yes |  | How many times one choice is asked about before the game makes the default move: 1 to 3, or 0 for until the player answers. |
 | `mode` | [`VoiceMode`](#voicemode) | yes |  | How the game asks right now. wait_ms and asks already follow it. |
 | `speech_rate` | number | yes |  | How fast the voice speaks; 0.9 is normal. |
 | `wait_ms` | integer | yes |  | How long to wait for an answer after a question, in milliseconds. |
+
+### VoicePlayer
+
+String.
 
 ### VoiceQuestion
 
@@ -7514,8 +8056,30 @@ String.
 |---|---|---|---|---|
 | `ask` | string | yes |  |  |
 | `move` | string | yes |  | The move a yes makes: roll, buy, or place_ and a space. Send it back with the answer. |
-| `other_asks` | array of string | yes |  | The same question in other words, for the second ask. |
-| `reason` | string | yes |  | A short reason, for the second ask. |
+| `other_asks` | array of [`VoiceAsk`](#voiceask) | yes |  | The same question in other words, for the later asks. |
+| `prompts_yes` | boolean | yes |  | Whether ask has "say yes" in it. Send prompted with a yes that came after it. |
+| `reason` | string | yes |  | A short reason, for a later ask, or empty. |
+| `style` | [`VoiceManner`](#voicemanner) | yes |  | How ask is put: ask, lead, remind or cheer. |
+
+### VoiceRollNo
+
+String.
+
+### VoiceScreen
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `moving` | boolean | yes |  | Whether something on it is still moving. |
+| `state` | [`VoiceScreenState`](#voicescreenstate) | yes |  |  |
+| `version` | integer or null | yes |  | The last version the page has shown, or null with no page. |
+
+### VoiceScreenState
+
+String.
+
+### VoiceSettle
+
+String.
 
 ### VoiceState
 
@@ -7524,6 +8088,58 @@ String.
 ### VoiceStep
 
 String.
+
+### VoiceStyle
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ask_place_words` | string | yes |  | The question about a free stall, or empty for the game's own. |
+| `ask_roll_words` | string | yes |  | The question about rolling, or empty for the game's own. |
+| `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | yes |  |  |
+| `energy` | [`VoiceEnergy`](#voiceenergy) | yes |  |  |
+| `hello` | string | yes |  | The hello before a question, or empty for the game's own. |
+| `name` | string | yes |  | The name the game says, or empty for the account's own. |
+| `player` | [`VoicePlayer`](#voiceplayer) | yes |  |  |
+| `praise` | string | yes |  | What the game says to an answer, or empty for the game's own. |
+| `roll_no` | [`VoiceRollNo`](#voicerollno) | yes |  |  |
+| `simple` | boolean | yes |  | Very short sentences, one fact at a time. |
+| `style` | [`VoiceManner`](#voicemanner) | yes |  | How questions are put. A real choice, such as where a free stall goes, is always a plain question. |
+
+### VoiceStyleChange
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
+| `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
+| `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | no |  |  |
+| `energy` | [`VoiceEnergy`](#voiceenergy) | no |  |  |
+| `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
+| `name` | string | no | at most 40 characters | The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own. |
+| `player` | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
+| `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
+| `roll_no` | [`VoiceRollNo`](#voicerollno) | no |  |  |
+| `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
+| `style` | [`VoiceManner`](#voicemanner) | no |  | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
+
+### VoiceTone
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | yes |  |  |
+| `energy` | [`VoiceEnergy`](#voiceenergy) | yes |  |  |
+| `player` | [`VoicePlayer`](#voiceplayer) | yes |  |  |
+| `roll_no` | [`VoiceRollNo`](#voicerollno) | yes |  |  |
+| `simple` | boolean | yes |  | Very short sentences, one fact at a time. |
+| `style` | [`VoiceManner`](#voicemanner) | yes |  |  |
+
+### VoiceYou
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cash` | integer | yes |  |  |
+| `name` | string | yes |  | The name to say. |
+| `space` | string | yes |  | The name of the space they stand on. |
+| `stalls` | array of string | yes |  | The names of the stalls they own. |
 
 ### Webhook
 

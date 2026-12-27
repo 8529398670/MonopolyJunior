@@ -10,10 +10,12 @@ use super::{ Game , Status , change , history , rule };
 use crate::db::Tx;
 use crate::engine::{ self , Action , Phase , State , SystemDice };
 use crate::errors::{ Result , conflict , invalid_field };
-use crate::models::voice::{ self , Answer , Answerer , Entry };
+use crate::models::voice::style::RollNo;
+use crate::models::voice::{ self , Answer , Answerer , Entry , Mode };
 use crate::time::Time;
 
-/// The first no to rolling asks again; this many pause the game.
+/// Where a no to rolling may pause the game, the first one asks again and this
+/// many pause it.
 const ROLL_REFUSALS: usize = 2;
 
 #[derive( Debug , Clone , Default , Serialize , Deserialize )]
@@ -61,6 +63,10 @@ pub struct Reply<'a> {
 	pub by: Answerer,
 	pub ms: Option<u32>,
 	pub wording: usize,
+	/// The words an agent heard.
+	pub heard: &'a str,
+	/// The question before it had "say yes" in it.
+	pub prompted: bool,
 }
 
 /// `place_12` is the kind `place` at space 12.
@@ -127,7 +133,9 @@ impl Game {
 
 /// Takes a yes, a no or a silence for the question that is open.
 pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answered> {
-	let ask_roll = voice::settings( tx , user_id )?.asks_roll();
+	let settings = voice::settings( tx , user_id )?;
+	let ask_roll = settings.asks_roll();
+	let roll_no = settings.style_at( id ).roll_no;
 	let mut by_game = None;
 	let mut is_asked = false;
 	let game = change( tx , id , |game| {
@@ -143,6 +151,9 @@ pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answ
 		if reply.question != question {
 			return Err( conflict( "that is not the question being asked" ).with( "move" , question ).into() );
 		}
+		if reply.answer == Answer::Silence && is_asked && settings.mode_now() == Mode::NoLimit {
+			return Err( conflict( "there is no time limit now: ask again, and wait for the player" ).into() );
+		}
 		if game.asking.version != reply.version {
 			( game.asking.version , game.asking.refused ) = ( reply.version , Vec::new() );
 		}
@@ -157,6 +168,9 @@ pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answ
 			}
 			( Answer::No , "roll" ) => {
 				game.asking.last = None;
+				if roll_no == RollNo::AskAgain {
+					return Ok( () );
+				}
 				game.asking.refused.push( question );
 				if game.asking.refused.len() >= ROLL_REFUSALS {
 					game.asking.refused.clear();
@@ -184,7 +198,7 @@ pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answ
 			( Answer::LateYes | Answer::LateNo , _ ) => Err( invalid_field( "answer" , "answer must be yes, no or default" ).into() ),
 		}
 	} )?;
-	if is_asked {
+	if is_asked && !game.practice {
 		voice::record( tx , user_id , entry( id , &reply , reply.answer ) )?;
 	}
 	Ok( Answered { game , by_game } )
@@ -199,6 +213,8 @@ fn entry( id: &str , reply: &Reply , answer: Answer ) -> Entry {
 		answer,
 		by: reply.by,
 		ms: reply.ms,
+		heard: reply.heard.to_string(),
+		prompted: reply.prompted,
 	}
 }
 
@@ -233,8 +249,10 @@ pub fn late_answer( tx: &Tx , id: &str , user_id: u64 , by_name: &str , yes: boo
 		game.make( seat , &wanted )
 	} )?;
 	let answer = if yes { Answer::LateYes } else { Answer::LateNo };
-	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 };
-	voice::record( tx , user_id , entry( id , &reply , answer ) )?;
+	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 , heard: "" , prompted: false };
+	if !game.practice {
+		voice::record( tx , user_id , entry( id , &reply , answer ) )?;
+	}
 	Ok( game )
 }
 

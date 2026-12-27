@@ -30,6 +30,7 @@ const Replay = {
 		if ( !Table.game || Table.game.id !== id || this.steps.length === 0 ) return;
 		this.views = new Map();
 		Table.replaying = true;
+		Shown.tell();
 		Table.closeInfo();
 		Dom.show( Dom.get( "replay-bar" ) , true );
 		const range = Dom.get( "replay-range" );
@@ -108,6 +109,7 @@ const Replay = {
 		this.pause();
 		this.asked += 1;
 		Table.replaying = false;
+		Shown.tell();
 		Dom.show( Dom.get( "replay-bar" ) , false );
 	},
 

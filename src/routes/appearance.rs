@@ -99,7 +99,7 @@ pub struct SetMyThemesOut {
 	tag = "Account",
 	feature = "appearance",
 	mcp = "set_themes",
-	mcp_note = "whoami shows the current list.",
+	mcp_note = "whoami with full shows the current list.",
 )]
 fn set_my_themes( c: &Ctx , input: SetMyThemesIn ) -> Result<SetMyThemesOut> {
 	let user_id = c.user_id()?;

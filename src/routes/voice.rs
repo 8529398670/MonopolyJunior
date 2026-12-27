@@ -6,14 +6,21 @@ use std::time::{ Duration , Instant };
 use macros::{ route , schema };
 use serde_json::json;
 
-use super::games::{ GameOut , change };
+use super::agent::{ GUIDE , starter_version };
+use super::games::{ GameOut , change , changed };
+use crate::db::Tx;
 use crate::engine::{ Phase , State };
 use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
+use crate::models::agent::{ May , Notes };
 use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
-use crate::models::voice::{ self , Answer , Answerer , Mode , Pace , Settings , Step , Summary , words };
+use crate::models::voice::style::{ Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
+use crate::models::voice::words::{ self , Ask };
+use crate::models::voice::{ self , Answer , Answerer , Day , Heard , Mode , Pace , Settings , Step , Summary };
+use crate::models::{ Role , users };
+use crate::speakers::{ Place , Screen , Shows };
 use crate::tables;
 
 /// The change topic of yes or no play's settings.
@@ -22,6 +29,10 @@ pub( super ) const TOPIC: &str = "voice";
 const LOOK_EVERY: Duration = Duration::from_millis( 250 );
 /// How much longer than usual the game waits before it asks about a roll again.
 const AGAIN_TIMES: u32 = 2;
+/// How long a tool waits for the player's turn when it does not say.
+const TOOL_WAITS: u64 = 20;
+/// How much longer than a move should take the screen is waited for.
+const SCREEN_EXTRA: Duration = Duration::from_secs( 8 );
 
 /// One choice, to be answered with yes or no.
 #[schema( name = "VoiceQuestion" )]
@@ -30,10 +41,38 @@ pub struct Question {
 	#[field( rename = "move" )]
 	pub action: String,
 	pub ask: String,
-	/// The same question in other words, for the second ask.
-	pub other_asks: Vec<String>,
-	/// A short reason, for the second ask.
+	/// How ask is put: ask, lead, remind or cheer.
+	pub style: Manner,
+	/// Whether ask has "say yes" in it. Send prompted with a yes that came after it.
+	pub prompts_yes: bool,
+	/// The same question in other words, for the later asks.
+	pub other_asks: Vec<Ask>,
+	/// A short reason, for a later ask, or empty.
 	pub reason: String,
+}
+
+/// The player, for questions like "How much money do I have?".
+#[schema( name = "VoiceYou" )]
+pub struct You {
+	/// The name to say.
+	pub name: String,
+	pub cash: u32,
+	/// The name of the space they stand on.
+	pub space: String,
+	/// The names of the stalls they own.
+	pub stalls: Vec<String>,
+}
+
+/// The tone the player's helpers have chosen, for what you say yourself.
+#[schema( name = "VoiceTone" )]
+pub struct Tone {
+	pub energy: Energy,
+	pub encouragement: Encouragement,
+	pub style: Manner,
+	/// Very short sentences, one fact at a time.
+	pub simple: bool,
+	pub player: PlayerType,
+	pub roll_no: RollNo,
 }
 
 /// What the table waits for.
@@ -43,7 +82,8 @@ pub enum Waiting {
 	Ask,
 	/// Nothing to ask, but the default move is still to be sent: rolling is not asked about.
 	Default,
-	/// Somebody else is on turn.
+	/// Somebody else is on turn, or the screen is still showing the last move. Ask nothing, and call
+	/// get_questions again.
 	Wait,
 	/// The game is paused. pause_game goes on.
 	Paused,
@@ -57,7 +97,9 @@ pub struct QuestionsOut {
 	pub state: Waiting,
 	/// Send it back with the answer.
 	pub version: u64,
-	/// What happened since the player last moved. Say it before the question.
+	/// What to say to a yes or no just sent, or empty.
+	pub praise: String,
+	/// What is new since your last call, as far as the screen has shown it. Say it before the question.
 	pub happened: String,
 	/// What to say about a move the game has just made by itself, or empty. The player did not choose it.
 	pub said: String,
@@ -69,6 +111,11 @@ pub struct QuestionsOut {
 	/// them, or you when nothing else does.
 	pub spoken_by: String,
 	pub pace: Pace,
+	pub tone: Tone,
+	/// The player's money, space and stalls, or null when they are not in the game.
+	pub you: Option<You>,
+	/// What the player's own screen shows.
+	pub screen: Screen,
 	/// The player's latest answers and silences, the newest last: how it is going right now.
 	pub recent: Vec<Answer>,
 	/// How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling.
@@ -92,32 +139,99 @@ fn last_own( state: &State , seat: usize ) -> u64 {
 	lines.find( |line| line.v < state.version && line.seat == Some( seat ) && own( &line.kind ) ).map_or( 0 , |line| line.v )
 }
 
+/// How the voice and the table are for one player right now.
+struct Now {
+	settings: Settings,
+	day: Day,
+	style: Style,
+	/// The board, with the names to say out loud in it.
+	state: Option<State>,
+}
+
+/// Puts the name the game says in place of each person's account name.
+fn say_names( tx: &Tx , game: &Game ) -> Result<Option<State>> {
+	let mut state = game.state.clone();
+	for player in state.iter_mut().flat_map( |state| &mut state.players ).filter( |player| !player.bot ) {
+		let name = voice::settings( tx , player.user_id )?.style_at( &game.id ).name;
+		if !name.is_empty() {
+			player.name = name;
+		}
+	}
+	Ok( state )
+}
+
+fn now_at( tx: &Tx , game: &Game , user_id: u64 ) -> Result<Now> {
+	let settings = voice::settings( tx , user_id )?;
+	let day = voice::today( tx , user_id , &settings )?;
+	Ok( Now { style: settings.style_at( &game.id ) , state: say_names( tx , game )? , day , settings } )
+}
+
+/// Which wordings the next question of a kind uses, the first ask first.
+fn wordings( c: &Ctx , game: &Game , now: &Now , kind: &str ) -> Vec<usize> {
+	words::order( &c.app.language , kind , &now.style , &now.day , game.practice.then( || game.version() ) )
+}
+
+fn screen_of( c: &Ctx , game: &Game , place: &Place ) -> Screen {
+	c.app.screens.look( place , game.version() , tables::pause_before_next( game ) + SCREEN_EXTRA )
+}
+
+/// Everything about the questions now. `since` is the version after which news
+/// is told; without one it is what this agent has not heard yet, or what came
+/// after the player's last move.
 fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
-	let ( settings , day ) = c.store()?.read( |tx| {
-		let settings = voice::settings( tx , user_id )?;
-		let day = voice::today( tx , user_id , &settings )?;
-		Ok( ( settings , day ) )
-	} )?;
+	let now = c.store()?.read( |tx| now_at( tx , game , user_id ) )?;
+	let Now { settings , day , style , .. } = &now;
 	let language = &c.app.language;
-	let pace = settings.pace( &day );
+	let place = place( c , &game.id , user_id )?;
+	let is_tool = c.is_tool.get();
+	let agent = c.actor()?.key().map( |key| key.id.clone() ).filter( |_| is_tool );
+	let screen = screen_of( c , game , &place );
+	// The page itself asks once it has shown everything: only an agent waits.
+	let is_moving = is_tool && screen.state == Shows::Moving;
 	let mut out = QuestionsOut {
 		ok: true,
 		state: Waiting::Over,
 		version: game.version(),
+		praise: String::new(),
 		happened: String::new(),
 		said: String::new(),
 		questions: Vec::new(),
 		default: None,
-		spoken_by: if c.app.speakers.is_spoken( &place( c , &game.id , user_id )? ) { "game" } else { "you" }.into(),
+		spoken_by: if c.app.speakers.is_spoken( &place ) { "game" } else { "you" }.into(),
 		ask_after_ms: 0,
 		late_move: game.late_question( user_id ).map( str::to_string ),
 		changed: false,
 		recent: day.recent(),
 		instructions_version: c.actor()?.user.agent.version,
-		pace,
+		pace: settings.pace_in( day , style ),
+		tone: Tone {
+			energy: style.energy,
+			encouragement: style.encouragement,
+			style: style.style,
+			simple: style.simple,
+			player: style.player,
+			roll_no: style.roll_no,
+		},
+		you: None,
+		screen,
 	};
-	let ( Some( state ) , Some( seat ) ) = ( &game.state , game.seat_of( user_id ) ) else { return Ok( out ) };
-	out.happened = words::happened( language , state , since.unwrap_or_else( || last_own( state , seat ) ) );
+	let ( Some( state ) , Some( seat ) ) = ( &now.state , game.seat_of( user_id ) ) else { return Ok( out ) };
+	let told = agent.as_ref().and_then( |key| c.app.told.last( &place , key ) ).filter( |told| *told <= state.version );
+	let since = match ( since , told ) {
+		( Some( since ) , _ ) => since,
+		( None , Some( told ) ) => told,
+		( None , None ) => last_own( state , seat ),
+	};
+	let until = if is_moving { out.screen.version.unwrap_or( 0 ).min( state.version ) } else { state.version };
+	out.happened = words::happened( language , state , seat , style , since , until );
+	if let Some( key ) = &agent {
+		c.app.told.tell( &place , key , until.max( told.unwrap_or( 0 ) ).max( since.min( state.version ) ) );
+	}
+	out.you = Some( you_of( state , seat ) );
+	if is_moving {
+		out.state = Waiting::Wait;
+		return Ok( out );
+	}
 	if game.status != Status::Playing || state.phase == Phase::Finished {
 		return Ok( out );
 	}
@@ -128,27 +242,66 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 	if open.again {
 		out.ask_after_ms = out.pace.wait_ms * AGAIN_TIMES;
 	}
-	out.questions = open
-		.moves
-		.into_iter()
-		.map( |action| {
-			let ( kind , at ) = parts( &action );
-			let wording = day.wording( kind , words::wordings( language , kind ) );
-			let asked = words::question( language , state , kind , at , wording );
-			Question { ask: asked.ask , other_asks: asked.others , reason: asked.reason , action }
-		} )
-		.collect();
+	for action in open.moves {
+		let ( kind , at ) = parts( &action );
+		let asked = words::question( language , state , kind , at , style , &wordings( c , game , &now , kind ) );
+		let mut asks = asked.asks.into_iter();
+		let Some( first ) = asks.next() else { continue };
+		out.questions.push( Question {
+			ask: first.text,
+			style: first.style,
+			prompts_yes: first.prompts_yes,
+			// Only the first question is asked now: the others come again after a no.
+			other_asks: if out.questions.is_empty() || !is_tool { asks.collect() } else { Vec::new() },
+			reason: asked.reason,
+			action,
+		} );
+	}
 	Ok( out )
+}
+
+fn you_of( state: &State , seat: usize ) -> You {
+	let player = &state.players[ seat ];
+	let spaces = state.park.spaces();
+	let owned = state.owners.iter().enumerate().filter( |( _ , owner )| **owner == Some( seat ) );
+	You {
+		name: player.name.clone(),
+		cash: player.cash,
+		space: spaces.get( player.at ).map( |space| space.name.clone() ).unwrap_or_default(),
+		stalls: owned.map( |( at , _ )| spaces[ at ].name.clone() ).collect(),
+	}
+}
+
+/// Waits up to `seconds` for something to ask, and for the screen to have
+/// shown what came before it.
+fn watch( c: &Ctx , id: &str , user_id: u64 , seconds: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
+	let scope = c.scope()?;
+	let place = place( c , id , user_id )?;
+	let until = Instant::now() + Duration::from_secs( seconds );
+	loop {
+		let ( game , ask_roll ) = scope.store.read( |tx| Ok( ( games::get( tx , id )? , voice::settings( tx , user_id )?.asks_roll() ) ) )?;
+		// A look wakes a table the server was restarted under.
+		tables::kick( &c.app , &scope.id , &game );
+		let is_playing = game.status == Status::Playing && !game.paused && game.seat_of( user_id ).is_some();
+		let is_waiting = is_playing && game.open_questions( user_id , ask_roll ).is_none();
+		let is_moving = c.is_tool.get() && screen_of( c , &game , &place ).state == Shows::Moving;
+		if !( is_waiting || is_moving ) || Instant::now() >= until {
+			return questions_of( c , &game , user_id , since );
+		}
+		std::thread::sleep( LOOK_EVERY );
+	}
 }
 
 #[schema]
 pub struct GetQuestionsIn {
 	#[field( path , min_length = 1 , error = "invalid game id" )]
 	pub id: String,
-	/// Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does.
-	#[field( query , minimum = 0 , maximum = 20 , default = 0 , error = "wait_seconds must be 0 to 20" )]
-	pub wait_seconds: u64,
-	/// Tell what happened after this version. Left out: since the player last moved.
+	/// Wait up to this many seconds, 0 to 50, for a question to open, and answer as soon as one does. Left
+	/// out, an MCP tool waits 20 and anything else 0.
+	#[field( query , minimum = 0 , maximum = 50 , error = "wait_seconds must be 0 to 50" )]
+	pub wait_seconds: Option<u64>,
+	/// Tell what happened after this version. Left out, an MCP tool gets only what it has not been told
+	/// yet, and anything else what happened since the player last moved.
 	#[field( query )]
 	pub since: Option<u64>,
 }
@@ -162,26 +315,15 @@ pub struct GetQuestionsIn {
 	tag = "Yes or no play",
 	errors = [ 404 ],
 	mcp = "get_questions",
-	mcp_note = "When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then the first question.",
+	mcp_play,
+	mcp_note = "When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. The reply waits until the player's screen has shown the moves.",
 )]
 fn get_questions( c: &Ctx , input: GetQuestionsIn ) -> Result<QuestionsOut> {
-	let user_id = c.user_id()?;
-	let scope = c.scope()?;
-	let until = Instant::now() + Duration::from_secs( input.wait_seconds );
-	loop {
-		let ( game , ask_roll ) =
-			scope.store.read( |tx| Ok( ( games::get( tx , &input.id )? , voice::settings( tx , user_id )?.asks_roll() ) ) )?;
-		// A look wakes a table the server was restarted under.
-		tables::kick( &c.app , &scope.id , &game );
-		let is_waiting = game.status == Status::Playing
-			&& !game.paused
-			&& game.seat_of( user_id ).is_some()
-			&& game.open_questions( user_id , ask_roll ).is_none();
-		if !is_waiting || Instant::now() >= until {
-			return questions_of( c , &game , user_id , input.since );
-		}
-		std::thread::sleep( LOOK_EVERY );
-	}
+	watch( c , &input.id , c.user_id()? , waits( c , input.wait_seconds ) , input.since )
+}
+
+fn waits( c: &Ctx , asked: Option<u64> ) -> u64 {
+	asked.unwrap_or( if c.is_tool.get() { TOOL_WAITS } else { 0 } )
 }
 
 #[schema]
@@ -202,6 +344,16 @@ pub struct AnswerQuestionIn {
 	/// How long the player took from the end of the question, in milliseconds, when you know it.
 	#[field( omit , nullable )]
 	pub ms: Option<u32>,
+	/// The words you heard, as you heard them, for the player's helpers. Up to 300 characters.
+	#[field( default = "" , max_length = 300 , error = "heard must be at most 300 characters" )]
+	pub heard: String,
+	/// Whether the question before the answer had "say yes" in it.
+	#[field( default = false )]
+	pub prompted: bool,
+	/// Wait up to this many seconds, 0 to 50, for the next question to open, and answer as soon as one
+	/// does. Left out, an MCP tool waits 20 and anything else 0.
+	#[field( omit , nullable , minimum = 0 , maximum = 50 , error = "wait_seconds must be 0 to 50" )]
+	pub wait_seconds: Option<u64>,
 }
 
 fn answerer( by: &str ) -> Answerer {
@@ -220,7 +372,8 @@ fn answerer( by: &str ) -> Answerer {
 	tag = "Yes or no play",
 	errors = [ 404 , 409 ],
 	mcp = "answer_question",
-	mcp_note = "An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. The first no to rolling asks again after ask_after_ms; a second one pauses the game. When said is not empty the game chose the move: do not say that the player did.",
+	mcp_play,
+	mcp_note = "An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.",
 )]
 fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> {
 	let user_id = c.user_id()?;
@@ -237,26 +390,48 @@ fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> 
 		Answer::Silence => None,
 		_ => input.ms.or_else( || c.app.speakers.since_asked( &place , Some( input.version ) , &input.action ) ),
 	};
-	let language = &c.app.language;
 	let mut by_game = None;
-	let game = change( c , |tx| {
-		let day = voice::today( tx , user_id , &voice::settings( tx , user_id )? )?;
+	let mut praise = String::new();
+	let game = changed( c , |tx| {
+		let game = games::get( tx , &input.id )?;
+		let now = now_at( tx , &game , user_id )?;
 		let kind = parts( &input.action ).0;
-		let wording = day.wording( kind , words::wordings( language , kind ) );
-		let reply = Reply { version: input.version , question: &input.action , answer , by , ms , wording };
+		let wording = wordings( c , &game , &now , kind ).first().copied().unwrap_or( 1 );
+		let reply = Reply {
+			version: input.version,
+			question: &input.action,
+			answer,
+			by,
+			ms,
+			wording,
+			heard: input.heard.trim(),
+			prompted: input.prompted && answer == Answer::Yes,
+		};
 		let done = asking::answer( tx , &input.id , user_id , reply )?;
 		by_game = done.by_game;
+		// A no that is no answer is not one to be happy about.
+		let is_nothing = kind == "roll" && answer == Answer::No && now.style.roll_no == RollNo::AskAgain;
+		if let ( Some( state ) , Some( seat ) ) = ( &now.state , game.seat_of( user_id ) )
+			&& answer != Answer::Silence
+			&& !is_nothing
+		{
+			praise = words::praise( &c.app.language , &now.style , &state.players[ seat ].name );
+		}
 		Ok( done.game )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
-	after( c , &game.game.id , user_id , input.version , by_game )
+	let mut out = after( c , &game , user_id , input.version , by_game , waits( c , input.wait_seconds ) )?;
+	out.praise = praise;
+	Ok( out )
 }
 
-/// The questions after an answer, with what the answer did.
-fn after( c: &Ctx , id: &str , user_id: u64 , before: u64 , by_game: Option<String> ) -> Result<QuestionsOut> {
-	let game = c.store()?.read( |tx| games::get( tx , id ) )?;
-	let mut out = questions_of( c , &game , user_id , Some( before ) )?;
-	out.changed = out.version != before;
+/// The questions after an answer, with what the answer did. `game` is the
+/// table as the answer left it.
+fn after( c: &Ctx , game: &Game , user_id: u64 , before: u64 , by_game: Option<String> , seconds: u64 ) -> Result<QuestionsOut> {
+	// An agent also hears what it had not been told before the answer.
+	let since = ( !c.is_tool.get() ).then_some( before );
+	let mut out = watch( c , &game.id , user_id , seconds , since )?;
+	out.changed = game.version() != before;
 	if let ( Some( state ) , Some( name ) ) = ( &game.state , by_game ) {
 		let ( kind , at ) = parts( &name );
 		out.said = words::by_game( &c.app.language , state , kind , at.unwrap_or( 0 ) );
@@ -286,6 +461,7 @@ pub struct LateAnswerIn {
 	tag = "Yes or no play",
 	errors = [ 404 , 409 ],
 	mcp = "take_late_answer",
+	mcp_play,
 	mcp_note = "For the question in late_move. changed says whether the board changed: a roll is never thrown again.",
 )]
 fn take_late_answer( c: &Ctx , input: LateAnswerIn ) -> Result<QuestionsOut> {
@@ -293,7 +469,7 @@ fn take_late_answer( c: &Ctx , input: LateAnswerIn ) -> Result<QuestionsOut> {
 	let name = c.actor()?.user.display_name.clone();
 	let place = place( c , &input.id , user_id )?;
 	let mut before = 0;
-	let game = change( c , |tx| {
+	let game = changed( c , |tx| {
 		let now = games::get( tx , &input.id )?;
 		before = now.version();
 		let asked = now.late_question( user_id ).unwrap_or_default();
@@ -301,7 +477,7 @@ fn take_late_answer( c: &Ctx , input: LateAnswerIn ) -> Result<QuestionsOut> {
 		asking::late_answer( tx , &input.id , user_id , &name , input.answer == "yes" , answerer( &input.by ) , ms )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
-	after( c , &game.game.id , user_id , before , None )
+	after( c , &game , user_id , before , None , waits( c , None ) )
 }
 
 #[schema]
@@ -314,7 +490,7 @@ pub struct PauseGameIn {
 
 /// Stop the game for everyone at the table, or go on. For the player's assistants only: never ask the
 /// player about it. Anyone seated may.
-#[route( "POST /api/games/{id}/pause" , summary = "Pause the game" , tag = "Yes or no play" , errors = [ 404 , 409 ] , mcp = "pause_game" )]
+#[route( "POST /api/games/{id}/pause" , summary = "Pause the game" , tag = "Yes or no play" , errors = [ 404 , 409 ] , mcp = "pause_game" , mcp_play )]
 fn pause_game( c: &Ctx , input: PauseGameIn ) -> Result<GameOut> {
 	let user_id = c.user_id()?;
 	change( c , |tx| if input.paused { games::pause( tx , &input.id , user_id ) } else { games::resume( tx , &input.id , user_id ) } )
@@ -372,6 +548,48 @@ fn speaking( c: &Ctx , input: SpeakingIn ) -> Result<SpeakingOut> {
 }
 
 #[schema]
+pub struct ShownIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// A name the page made up for itself.
+	#[field( min_length = 1 , max_length = 40 , error = "page must be 1 to 40 characters" )]
+	pub page: String,
+	/// The last version whose moves the page has shown.
+	pub version: u64,
+	/// Whether something is still moving.
+	pub moving: bool,
+	/// false when the page is hidden or shows something else now.
+	pub on: bool,
+}
+
+#[schema]
+pub struct ShownOut {
+	pub ok: bool,
+}
+
+/// Say what this page shows of a table, so that an agent does not talk about a move before the player
+/// can see it. It holds for 20 seconds.
+#[route(
+	"POST /api/games/{id}/shown",
+	summary = "Say what the screen shows",
+	tag = "Yes or no play",
+	mcp_http = "For the game's own page, which says what it shows.",
+)]
+fn shown( c: &Ctx , input: ShownIn ) -> Result<ShownOut> {
+	let place = place( c , &input.id , c.user_id()? )?;
+	c.app.screens.report( place , &input.page , input.on.then_some( ( input.version , input.moving ) ) );
+	Ok( ShownOut { ok: true } )
+}
+
+/// A change to how the game speaks that holds at one table only.
+#[schema( name = "VoiceGameChange" )]
+pub struct GameChange {
+	pub game_id: String,
+	/// What is different there. The rest is as in style.
+	pub change: Change,
+}
+
+#[schema]
 pub struct VoiceOut {
 	pub ok: bool,
 	/// Whether the game asks this account yes or no questions.
@@ -379,19 +597,75 @@ pub struct VoiceOut {
 	/// Whether it asks before each roll. When false it rolls by itself.
 	pub ask_roll: bool,
 	pub pace: Pace,
+	/// How the game speaks, from now on.
+	#[field( omit )]
+	pub style: Option<Style>,
+	/// What holds at one table only, until it is kept or dropped with set_voice_style.
+	#[field( omit )]
+	pub game_change: Option<GameChange>,
+	/// What the player's helpers wrote about them.
+	#[field( omit )]
+	pub notes: Option<Notes>,
+	/// What an agent may do.
+	#[field( omit )]
+	pub may: Option<May>,
+	/// With game_id: how long each move stays up at that table, in milliseconds.
+	#[field( omit )]
+	pub game_pace_ms: Option<u32>,
+}
+
+fn game_change( settings: &Settings ) -> Option<GameChange> {
+	let game_id = settings.game_with_change()?;
+	Some( GameChange { game_id: game_id.to_string() , change: settings.change_at( game_id )?.clone() } )
 }
 
 fn voice_out( c: &Ctx , user_id: u64 , settings: &Settings ) -> Result<VoiceOut> {
 	let day = c.store()?.read( |tx| voice::today( tx , user_id , settings ) )?;
-	Ok( VoiceOut { ok: true , on: settings.on , ask_roll: settings.ask_roll , pace: settings.pace( &day ) } )
+	let mut out = VoiceOut {
+		ok: true,
+		on: settings.on,
+		ask_roll: settings.ask_roll,
+		pace: settings.pace_in( &day , &settings.style_kept() ),
+		style: None,
+		game_change: None,
+		notes: None,
+		may: None,
+		game_pace_ms: None,
+	};
+	// A tool that changed one thing gets a short reply.
+	if !c.is_tool.get() {
+		out.style = Some( settings.style_kept() );
+		out.game_change = game_change( settings );
+	}
+	Ok( out )
 }
 
-/// Whether yes or no play is on for your account, and its pace today.
-#[route( "GET /api/voice" , summary = "See your yes or no settings" , tag = "Yes or no play" , mcp = "get_voice_settings" )]
-fn get_voice( c: &Ctx ) -> Result<VoiceOut> {
-	let user_id = c.user_id()?;
-	let settings = c.store()?.read( |tx| voice::settings( tx , user_id ) )?;
-	voice_out( c , user_id , &settings )
+/// All of it, with the notes and what an agent may do.
+fn voice_all( c: &Ctx , user_id: u64 , game_id: Option<&str> ) -> Result<VoiceOut> {
+	let ( settings , pace_ms ) = c.store()?.read( |tx| {
+		let pace_ms = game_id.map( |id| Ok::<_ , crate::errors::Error>( games::get( tx , id )?.pace_ms ) ).transpose()?;
+		Ok( ( voice::settings( tx , user_id )? , pace_ms ) )
+	} )?;
+	let mut out = voice_out( c , user_id , &settings )?;
+	let agent = c.actor()?.user.agent.clone();
+	out.style = Some( settings.style_kept() );
+	out.game_change = game_change( &settings );
+	( out.notes , out.may , out.game_pace_ms ) = ( Some( agent.notes ) , Some( agent.may ) , pace_ms );
+	Ok( out )
+}
+
+#[schema]
+pub struct GetVoiceIn {
+	/// Also say how fast this table goes.
+	#[field( query )]
+	pub game_id: Option<String>,
+}
+
+/// Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes
+/// about the player, and what an agent may do.
+#[route( "GET /api/voice" , summary = "See your yes or no settings" , tag = "Yes or no play" , errors = [ 404 ] , mcp = "get_voice_settings" , mcp_play )]
+fn get_voice( c: &Ctx , input: GetVoiceIn ) -> Result<VoiceOut> {
+	voice_all( c , c.user_id()? , input.game_id.as_deref() )
 }
 
 #[schema]
@@ -428,6 +702,9 @@ pub struct SetVoicePaceIn {
 	/// How long the game waits for an answer: more gives the player more time. It holds for today.
 	#[field( omit )]
 	pub wait: Option<Step>,
+	/// How long the game waits for an answer, in seconds, 3 to 60. It holds for today.
+	#[field( omit , minimum = 3 , maximum = 60 , error = "wait_seconds must be 3 to 60" )]
+	pub wait_seconds: Option<u32>,
 	/// How fast the other players' moves follow each other: more is faster. It needs game_id, and only
 	/// the table's host or an admin may.
 	#[field( omit )]
@@ -448,14 +725,15 @@ pub struct SetVoicePaceIn {
 	tag = "Yes or no play",
 	errors = [ 403 , 404 ],
 	mcp = "set_voice_pace",
-	mcp_note = "\"Talk slower\" is speech less; \"give her more time\" is wait more; \"slow the game down\" is game_pace less; \"ask less\" is asks less; \"slow down\" alone is speech less with wait more; \"go back to normal\" is normal for all four. Confirm in a few words, such as \"Okay, slower.\"",
+	mcp_play,
+	mcp_note = "\"Talk slower\" is speech less; \"give her more time\" is wait more; \"wait ten seconds\" is wait_seconds 10; \"slow the game down\" is game_pace less; \"ask less\" is asks less; \"slow down\" alone is speech less with wait more; \"go back to normal\" is normal for all four. Confirm in a few words, such as \"Okay, slower.\"",
 )]
 fn set_voice_pace( c: &Ctx , input: SetVoicePaceIn ) -> Result<VoiceOut> {
 	let user_id = c.user_id()?;
 	if let Some( step ) = input.game_pace {
 		let id = input.game_id.as_deref().ok_or_else( || invalid_field( "game_id" , "game_pace needs the game_id of its table" ) )?;
 		let by = c.actor()?.by();
-		change( c , |tx| {
+		changed( c , |tx| {
 			let pace_ms = next_pace( games::get( tx , id )?.pace_ms , step );
 			games::set_options( tx , id , &by , Options { pace_ms: Some( pace_ms ) , ..Options::default() } )
 		} )?;
@@ -465,7 +743,7 @@ fn set_voice_pace( c: &Ctx , input: SetVoicePaceIn ) -> Result<VoiceOut> {
 			if let Some( step ) = input.speech {
 				settings.step_speech( step );
 			}
-			settings.step_day( day , input.wait , input.asks );
+			settings.step_day( day , input.wait , input.wait_seconds , input.asks );
 		} )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
@@ -479,12 +757,13 @@ pub struct SetVoiceModeIn {
 
 /// Change how the game asks, right now: when it is not working, or when the player is ready for more
 /// again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again
-/// to keep it.
+/// to keep it. Only no_limit stays: the question is open until the player answers.
 #[route(
 	"POST /api/voice/mode",
 	summary = "Change how it asks right now",
 	tag = "Yes or no play",
 	mcp = "set_voice_mode",
+	mcp_play,
 	mcp_note = "You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.",
 )]
 fn set_voice_mode( c: &Ctx , input: SetVoiceModeIn ) -> Result<VoiceOut> {
@@ -493,6 +772,82 @@ fn set_voice_mode( c: &Ctx , input: SetVoiceModeIn ) -> Result<VoiceOut> {
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
 	c.audit( Kind::Ui , "changed how yes or no play asks" , json!( { "mode": input.mode } ) );
 	voice_out( c , user_id , &settings )
+}
+
+/// Settles a change that held at one table only.
+#[schema( name = "VoiceSettle" )]
+pub enum Settle {
+	/// It holds from now on, at every table.
+	Keep,
+	/// It is gone.
+	Drop,
+}
+
+#[schema]
+pub struct SetVoiceStyleIn {
+	#[field( flatten )]
+	pub style: Change,
+	/// Settle an earlier change for one game: keep makes it hold from now on, drop takes it back.
+	#[field( omit )]
+	pub change: Option<Settle>,
+	/// The table a change for one game is for.
+	#[field( omit )]
+	pub game_id: Option<String>,
+	/// true holds from now on, false only at the table in game_id. Left out: only there when game_id is
+	/// sent, and otherwise from now on.
+	#[field( omit )]
+	pub keep: Option<bool>,
+}
+
+#[schema]
+pub struct VoiceStyleOut {
+	pub ok: bool,
+	/// How the game speaks now: at the table in game_id when that was sent.
+	pub style: Style,
+	/// Whether a change holds at one table only and is still to be kept or dropped.
+	pub only_one_game: bool,
+}
+
+/// Change how the game speaks to the player: their name, the words, the tone and how much it
+/// encourages. What is left out stays, and the next question already follows it.
+#[route(
+	"POST /api/voice/style",
+	summary = "Change how the game speaks",
+	tag = "Yes or no play",
+	errors = [ 404 ],
+	mcp = "set_voice_style",
+	mcp_play,
+	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee\" is name; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
+)]
+fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> {
+	let user_id = c.user_id()?;
+	let change = input.style.clean()?;
+	let is_kept = input.keep.unwrap_or( input.game_id.is_none() );
+	let game_id = input.game_id.as_deref();
+	if !is_kept && game_id.is_none() {
+		return Err( invalid_field( "game_id" , "a change for one game needs the game_id of its table" ).into() );
+	}
+	let settings = c.store()?.write( |tx| {
+		if let Some( id ) = game_id {
+			games::get( tx , id )?;
+		}
+		voice::change_settings( tx , user_id , |settings , _| {
+			if let Some( settle ) = input.change {
+				settings.settle_style( settle == Settle::Keep );
+			}
+			if change != Change::default() {
+				settings.set_style( change , game_id.filter( |_| !is_kept ) );
+			}
+		} )
+	} )?;
+	c.app.changes.publish( &c.scope()?.id , TOPIC );
+	// The name and the words are about a person: the log says only that they changed.
+	c.audit( Kind::Ui , "changed how the game speaks" , json!( { "one_game": !is_kept } ) );
+	Ok( VoiceStyleOut {
+		ok: true,
+		style: game_id.map_or_else( || settings.style_kept() , |id| settings.style_at( id ) ),
+		only_one_game: settings.game_with_change().is_some(),
+	} )
 }
 
 /// The table's next pace: PACES goes from fast to slow.
@@ -509,14 +864,94 @@ fn next_pace( now: u32 , step: Step ) -> u32 {
 pub struct DayOut {
 	pub ok: bool,
 	pub day: Summary,
+	/// The latest answers with the words that were heard, or that came after "say yes". The newest last.
+	pub heard: Vec<Heard>,
 }
 
 /// The player's answers, silences and answer times today, in every game. For the player's assistants.
-#[route( "GET /api/voice/day" , summary = "See today's answers" , tag = "Yes or no play" , mcp = "get_day_summary" )]
+#[route( "GET /api/voice/day" , summary = "See today's answers" , tag = "Yes or no play" , mcp = "get_day_summary" , mcp_play )]
 fn get_day( c: &Ctx ) -> Result<DayOut> {
 	let user_id = c.user_id()?;
 	let day = c.store()?.read( |tx| voice::today( tx , user_id , &voice::settings( tx , user_id )? ) )?;
-	Ok( DayOut { ok: true , day: day.summary() } )
+	Ok( DayOut { ok: true , day: day.summary() , heard: day.heard() } )
+}
+
+#[schema( name = "PlayAccount" )]
+pub struct PlayAccount {
+	pub id: u64,
+	/// The account's name. Check that it is the player's own.
+	pub name: String,
+	/// The name to say out loud.
+	pub say_name: String,
+	pub role: Role,
+}
+
+/// A game the player is in.
+#[schema( name = "PlayTable" )]
+pub struct PlayTable {
+	pub id: String,
+	pub name: String,
+	pub paused: bool,
+	/// A practice table: its answers are not kept.
+	pub practice: bool,
+	/// Who plays, in order.
+	pub players: Vec<String>,
+}
+
+#[schema]
+pub struct StartPlayOut {
+	pub ok: bool,
+	/// How to play with the player. Follow all of it.
+	pub guide: String,
+	/// Goes up when the notes or what you may do change.
+	pub instructions_version: u64,
+	/// The newest version of the starter instructions. When yours has a lower number, tell the assistant
+	/// that get_starter_instructions has a newer text.
+	pub starter_version: u32,
+	pub account: PlayAccount,
+	/// Every setting, with the notes about the player and what you may do.
+	pub settings: VoiceOut,
+	/// The games being played with the player in them. With more than one, ask the assistant which.
+	pub tables: Vec<PlayTable>,
+	/// What get_questions says about the table, when there is exactly one.
+	pub questions: Option<QuestionsOut>,
+}
+
+/// Everything to start playing with a player, in one call: the guide, the notes about them, their
+/// settings, their tables, and the first question. Call it before anything else, and follow the guide.
+#[route( "GET /api/voice/start" , summary = "Start playing" , tag = "Yes or no play" , mcp = "start_play" , mcp_play )]
+fn start_play( c: &Ctx ) -> Result<StartPlayOut> {
+	let user_id = c.user_id()?;
+	let settings = voice_all( c , user_id , None )?;
+	let ( user , running ) = c.store()?.read( |tx| {
+		let is_theirs = |game: &Game| game.status == Status::Playing && game.seat_of( user_id ).is_some();
+		Ok( ( users::require( tx , user_id )? , games::list( tx )?.into_iter().filter( is_theirs ).collect::<Vec<_>>() ) )
+	} )?;
+	let role = c.actor()?.role;
+	let said = settings.style.as_ref().map( |style| style.name.clone() ).filter( |name| !name.is_empty() );
+	let questions = match running.as_slice() {
+		[ only ] => Some( watch( c , &only.id , user_id , 0 , None )? ),
+		_ => None,
+	};
+	Ok( StartPlayOut {
+		ok: true,
+		guide: GUIDE.into(),
+		instructions_version: user.agent.version,
+		starter_version: starter_version(),
+		account: PlayAccount { id: user_id , say_name: said.unwrap_or_else( || user.display_name.clone() ) , name: user.display_name , role },
+		settings,
+		tables: running
+			.iter()
+			.map( |game| PlayTable {
+				id: game.id.clone(),
+				name: game.name.clone(),
+				paused: game.paused,
+				practice: game.practice,
+				players: game.seats.iter().map( |seat| seat.name.clone() ).collect(),
+			} )
+			.collect(),
+		questions,
+	} )
 }
 
 #[cfg( test )]

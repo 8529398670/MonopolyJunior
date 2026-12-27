@@ -1,6 +1,7 @@
 //! What an account tells the voice agents that play for it: notes about the
 //! player, and what an agent may do. An agent is any request signed with an
-//! API key, over MCP or not. It reads all of this and changes none of it.
+//! API key, over MCP or not. It reads all of this, and may write the notes
+//! while that switch is on. It never changes the switches.
 
 use macros::schema;
 use serde::{ Deserialize , Serialize };
@@ -37,6 +38,8 @@ pub struct May {
 	pub pace: bool,
 	/// Switch between the modes with set_voice_mode, as it goes.
 	pub modes: bool,
+	/// Save notes about the player with save_notes. It never changes these switches.
+	pub notes: bool,
 	/// Pause the game and go on.
 	pub pause: bool,
 	/// Undo and redo moves, and go back to an earlier one.
@@ -51,7 +54,7 @@ pub struct May {
 
 impl Default for May {
 	fn default() -> May {
-		May { pace: true , modes: true , pause: true , undo: true , moves: true , tables: true , chat: true }
+		May { pace: true , modes: true , notes: true , pause: true , undo: true , moves: true , tables: true , chat: true }
 	}
 }
 
@@ -75,6 +78,9 @@ impl May {
 		if path == "/api/voice/mode" {
 			return self.modes;
 		}
+		if path == "/api/voice/notes" {
+			return self.notes;
+		}
 		if path == "/api/voice" || path.starts_with( "/api/voice/" ) {
 			return self.pace;
 		}
@@ -86,7 +92,7 @@ impl May {
 		}
 		let Some( rest ) = path.strip_prefix( "/api/games/{id}/" ) else { return true };
 		match rest.split( '/' ).next().unwrap_or_default() {
-			"answer" | "late-answer" | "speaking" => true,
+			"answer" | "late-answer" | "speaking" | "shown" => true,
 			"pause" | "resume" => self.pause,
 			"undo" | "redo" | "back" => self.undo,
 			"move" | "autoplay" | "seat-bot" => self.moves,
@@ -115,13 +121,15 @@ mod tests {
 	use crate::models::credentials::test_support::{ account , store };
 	use crate::models::{ Role , users };
 
-	const NOTHING: May = May { pace: false , modes: false , pause: false , undo: false , moves: false , tables: false , chat: false };
+	const NOTHING: May = May { pace: false , modes: false , notes: false , pause: false , undo: false , moves: false , tables: false , chat: false };
 
 	#[test]
 	fn each_switch_stops_its_own_routes_only() {
 		let paths = [
 			( "/api/voice/pace" , May { pace: true , ..NOTHING } ),
 			( "/api/voice/mode" , May { modes: true , ..NOTHING } ),
+			( "/api/voice/notes" , May { notes: true , ..NOTHING } ),
+			( "/api/voice/style" , May { pace: true , ..NOTHING } ),
 			( "/api/voice" , May { pace: true , ..NOTHING } ),
 			( "/api/games/{id}/pause" , May { pause: true , ..NOTHING } ),
 			( "/api/games/{id}/resume" , May { pause: true , ..NOTHING } ),

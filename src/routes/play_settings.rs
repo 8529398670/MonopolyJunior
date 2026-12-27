@@ -121,7 +121,7 @@ pub struct PlaySettingsOut {
 	summary = "Change your board settings",
 	tag = "Account",
 	mcp = "set_play_settings",
-	mcp_note = "whoami shows the current ones, under play.",
+	mcp_note = "whoami with full shows the current ones, under play.",
 )]
 fn set_play_settings( c: &Ctx , input: SetPlaySettingsIn ) -> Result<PlaySettingsOut> {
 	let user_id = c.user_id()?;

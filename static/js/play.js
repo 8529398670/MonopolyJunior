@@ -7,6 +7,8 @@
 const Play = {
 	me: null,
 	game: null,
+	// The table last open in this visit, for the Yes or no play screen.
+	lastId: null,
 	sideKey: "park.side",
 
 	init( me ) {
@@ -95,6 +97,7 @@ const Play = {
 		if ( this.game && this.game.id === game.id && game.rev < this.game.rev ) return;
 		this.newRequests( game );
 		this.game = game;
+		this.lastId = game.id;
 		Board.use( game.park );
 		Dom.get( "felt" ).setAttribute( "data-scenery" , Board.layout.scenery );
 		const lobby = game.status === "lobby";
@@ -348,6 +351,7 @@ const Play = {
 		Dom.get( "option-closing" ).addEventListener( "change" , ( event ) => this.act( "options" , { closing: Number( event.target.value ) } ) );
 		Dom.get( "option-undo-all" ).addEventListener( "change" , ( event ) => this.act( "options" , { undo_all: event.target.checked } ) );
 		Dom.get( "option-ask-buy" ).addEventListener( "change" , ( event ) => this.act( "options" , { ask_buy: event.target.checked } ) );
+		Dom.get( "option-practice" ).addEventListener( "change" , ( event ) => this.act( "options" , { practice: event.target.checked } ) );
 		Dom.onPress( Dom.get( "option-pause" ) , () => this.act( "pause" , { paused: !this.game.paused } ) );
 		Dom.get( "option-auto" ).addEventListener( "change" , ( event ) => this.act( "autoplay" , { on: event.target.checked } ) );
 		Dom.onPress( Dom.get( "option-replay" ) , () => {
@@ -371,6 +375,7 @@ const Play = {
 		Dom.get( "option-closing" ).value = String( game.closing );
 		Dom.get( "option-undo-all" ).checked = game.undo_all;
 		Dom.get( "option-ask-buy" ).checked = game.ask_buy;
+		Dom.get( "option-practice" ).checked = game.practice === true;
 		Dom.show( Dom.get( "option-pause" ) , playing && Boolean( seat || manage ) );
 		Dom.text( Dom.get( "option-pause" ) , I18n.get( game.paused ? "play.unpause" : "play.pause" ) );
 		Dom.show( Dom.get( "option-auto-row" ) , playing && Boolean( seat ) );

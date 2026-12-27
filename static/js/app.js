@@ -331,6 +331,7 @@ const App = {
 			loading.push( Avatar.init( me ) );
 			Table.init( me );
 			Replay.init();
+			Shown.init();
 			Chat.init();
 			AvatarPicker.init();
 			loading.push( Direct.init( me ) );

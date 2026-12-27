@@ -31,7 +31,7 @@ pub struct SetMyShortcutsOut {
 	tag = "Account",
 	feature = "shortcuts",
 	mcp = "set_shortcuts",
-	mcp_note = "whoami shows the current set.",
+	mcp_note = "whoami with full shows the current set.",
 )]
 fn set_my_shortcuts( c: &Ctx , input: SetMyShortcutsIn ) -> Result<SetMyShortcutsOut> {
 	let user_id = c.user_id()?;

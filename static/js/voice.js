@@ -24,11 +24,17 @@ const Voice = {
 	heard: null,
 	heardAt: null,
 	askedAt: 0,
+	// Whether the question asked last had "say yes" in it.
+	prompted: false,
 	sending: false,
 	// The question the game has just answered by itself, while its buttons stay.
 	late: null,
 	lateMs: 8000,
 	renewMs: 8000,
+	// Between two sentences, in simple speech.
+	pauseMs: 600,
+	// With no time limit the quiet between two asks grows up to this.
+	quietMs: 60000,
 	// Everything said goes one after the other.
 	saying: Promise.resolve(),
 
@@ -120,7 +126,7 @@ const Voice = {
 			this.seen = "";
 			return;
 		}
-		const signature = [ game.id , out.version , out.state , out.questions.length ? out.questions[ 0 ].move : "" , out.ask_after_ms > 0 ].join( "|" );
+		const signature = [ game.id , out.version , out.state , out.questions.length ? out.questions[ 0 ].move + out.questions[ 0 ].ask : "" , out.ask_after_ms > 0 ].join( "|" );
 		if ( signature === this.signature ) return;
 		this.signature = signature;
 		this.begin( out );
@@ -149,28 +155,39 @@ const Voice = {
 
 		await this.wait( out.ask_after_ms );
 		const question = out.questions[ 0 ];
-		const again = question.reason + " " + ( question.other_asks[ 0 ] || question.ask );
-		for ( let count = 0; count < out.pace.asks; count += 1 ) {
+		const asks = [ { text: question.ask , prompts_yes: question.prompts_yes } , ...question.other_asks ];
+		// A helper may take the time limit away while a question is open.
+		const forever = () => this.settings.pace.mode === "no_limit";
+		for ( let count = 0; forever() || count < ( out.pace.asks || 2 ); count += 1 ) {
 			if ( gone() ) return;
+			const ask = asks[ count % asks.length ];
 			this.point( question );
-			await this.say( count === 0 ? question.ask : again , gone );
+			await this.say( ( count === 1 ? question.reason + " " : "" ) + ask.text , gone );
 			if ( gone() ) return;
+			this.prompted = ask.prompts_yes;
 			this.askedAt = Date.now();
 			this.claim( question );
-			await this.wait( out.pace.wait_ms );
+			await this.wait( forever() ? Math.min( out.pace.wait_ms * Math.pow( 1.5 , count ) , Math.max( this.quietMs , out.pace.wait_ms ) ) : out.pace.wait_ms );
 		}
 		if ( !gone() ) await this.send( "default" , question.move );
 	},
 
 	wait( ms ) { return new Promise( ( resolve ) => window.setTimeout( resolve , ms ) ); },
 
-	// Says a text once what is being said is done, unless it is out of date by then.
+	// Says a text once what is being said is done, unless it is out of date by
+	// then. In simple speech each sentence has a pause after it.
 	say( text , gone , started ) {
-		if ( !text ) return Promise.resolve();
-		this.saying = this.saying.then( () => {
-			if ( gone && gone() ) return null;
+		if ( !text || !text.trim() ) return Promise.resolve();
+		this.saying = this.saying.then( async () => {
+			if ( gone && gone() ) return;
 			if ( started ) started();
-			return Speech.say( text , this.out ? this.out.pace.speech_rate : this.settings.pace.speech_rate );
+			const simple = this.out ? this.out.tone.simple : this.settings.style.simple;
+			const parts = simple ? text.trim().split( /(?<=[.!?])\s+/ ) : [ text ];
+			for ( let at = 0; at < parts.length; at += 1 ) {
+				if ( at > 0 ) await this.wait( this.pauseMs );
+				if ( gone && gone() ) return;
+				await Speech.say( parts[ at ] , this.settings.pace.speech_rate );
+			}
 		} );
 		return this.saying;
 	},
@@ -231,7 +248,10 @@ const Voice = {
 		try {
 			const body = { version: this.out.version , move: move , answer: answer , by: answer === "default" ? "game" : "player" };
 			if ( answer !== "default" ) body.ms = askedAt ? Date.now() - askedAt : 0;
+			if ( answer === "yes" ) body.prompted = askedAt > 0 && this.prompted;
 			const out = await Api.gameDo( id , "answer" , body );
+			// Only the page that speaks has asked, and answers in words.
+			if ( this.speaks ) this.say( out.praise , () => !this.active() );
 			this.say( out.said , () => !this.active() );
 			this.keepLate( answer === "default" ? question : null , askedAt );
 		} catch ( error ) {

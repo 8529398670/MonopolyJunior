@@ -307,6 +307,10 @@
             "description": "Move without a yes or no question: game_move, set_autoplay and set_seat_bot.",
             "type": "boolean"
           },
+          "notes": {
+            "description": "Save notes about the player with save_notes. It never changes these switches.",
+            "type": "boolean"
+          },
           "pace": {
             "description": "Change the pace, and the yes or no settings.",
             "type": "boolean"
@@ -328,6 +332,7 @@
           "chat",
           "modes",
           "moves",
+          "notes",
           "pace",
           "pause",
           "tables",
@@ -732,6 +737,10 @@
             "description": "Whether the game is paused: nobody can move until someone resumes.",
             "type": "boolean"
           },
+          "practice": {
+            "description": "A practice table: its yes or no answers are not kept.",
+            "type": "boolean"
+          },
           "requests": {
             "description": "People asking to take a computer player's seat; the host answers with answer_seat_request.",
             "items": {
@@ -781,6 +790,7 @@
           "pace_ms",
           "park",
           "paused",
+          "practice",
           "requests",
           "rev",
           "rules",
@@ -903,6 +913,29 @@
         ],
         "type": "object"
       },
+      "GameSitting": {
+        "properties": {
+          "bot": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bot",
+          "character",
+          "name",
+          "user_id"
+        ],
+        "type": "object"
+      },
       "GameSpace": {
         "properties": {
           "at": {
@@ -975,6 +1008,10 @@
                     "integer",
                     "null"
                   ]
+                },
+                "text": {
+                  "description": "The line in words, with the names of the spaces. Only MCP tools send it.",
+                  "type": "string"
                 },
                 "v": {
                   "description": "The version of the game this line's move made.",
@@ -1060,6 +1097,10 @@
                     "null"
                   ]
                 },
+                "text": {
+                  "description": "The line in words, with the names of the spaces. Only MCP tools send it.",
+                  "type": "string"
+                },
                 "v": {
                   "description": "The version of the game this line's move made.",
                   "type": "integer"
@@ -1130,6 +1171,10 @@
                   "description": "Signs they have left to put up.",
                   "type": "integer"
                 },
+                "space": {
+                  "description": "That space's name. Only MCP tools send it.",
+                  "type": "string"
+                },
                 "user_id": {
                   "type": "integer"
                 }
@@ -1156,6 +1201,40 @@
           "rules": {
             "$ref": "#/components/schemas/GameRules",
             "description": "The rules it is played by: standard (2006) or classic (1990)."
+          },
+          "stalls": {
+            "description": "The stalls somebody has, by name. Only MCP tools send it.",
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "owner": {
+                  "description": "The seat that has it, or null for nobody.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "owner_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "space": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "owner",
+                "owner_name",
+                "space"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "turn": {
             "type": "integer"
@@ -2208,6 +2287,37 @@
         ],
         "type": "object"
       },
+      "PlayAccount": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "description": "The account's name. Check that it is the player's own.",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "instance_admin",
+              "admin",
+              "user",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "say_name": {
+            "description": "The name to say out loud.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "say_name"
+        ],
+        "type": "object"
+      },
       "PlaySettings": {
         "properties": {
           "band": {
@@ -2286,6 +2396,38 @@
           "symbols",
           "tints",
           "upright_top"
+        ],
+        "type": "object"
+      },
+      "PlayTable": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "players": {
+            "description": "Who plays, in order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "practice": {
+            "description": "A practice table: its answers are not kept.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "paused",
+          "players",
+          "practice"
         ],
         "type": "object"
       },
@@ -3133,6 +3275,27 @@
         ],
         "type": "string"
       },
+      "VoiceAsk": {
+        "properties": {
+          "prompts_yes": {
+            "description": "Whether it has \"say yes\" in it. Send prompted with a yes that came after it.",
+            "type": "boolean"
+          },
+          "style": {
+            "$ref": "#/components/schemas/VoiceManner",
+            "description": "ask, lead, remind or cheer."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompts_yes",
+          "style",
+          "text"
+        ],
+        "type": "object"
+      },
       "VoiceDay": {
         "properties": {
           "by_assistant": {
@@ -3155,6 +3318,10 @@
             ]
           },
           "no": {
+            "type": "integer"
+          },
+          "prompted": {
+            "description": "Of the yes answers, how many came after a question with \"say yes\" in it. They show that the player tried, and not always that they chose.",
             "type": "integer"
           },
           "questions": {
@@ -3181,6 +3348,7 @@
           "late",
           "longest_answer_ms",
           "no",
+          "prompted",
           "questions",
           "silences",
           "usual_answer_ms",
@@ -3188,19 +3356,93 @@
         ],
         "type": "object"
       },
+      "VoiceEncouragement": {
+        "enum": [
+          "none",
+          "some",
+          "a_lot"
+        ],
+        "type": "string"
+      },
+      "VoiceEnergy": {
+        "enum": [
+          "calm",
+          "warm",
+          "excited"
+        ],
+        "type": "string"
+      },
+      "VoiceGameChange": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/VoiceStyleChange",
+            "description": "What is different there. The rest is as in style."
+          },
+          "game_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "change",
+          "game_id"
+        ],
+        "type": "object"
+      },
+      "VoiceHeard": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/VoiceAnswer"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "heard": {
+            "description": "What the agent heard, or empty when it did not say.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "roll, buy or place.",
+            "type": "string"
+          },
+          "prompted": {
+            "description": "Whether the question before it had \"say yes\" in it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "answer",
+          "at",
+          "heard",
+          "kind",
+          "prompted"
+        ],
+        "type": "object"
+      },
+      "VoiceManner": {
+        "enum": [
+          "ask",
+          "lead",
+          "remind",
+          "cheer",
+          "mix"
+        ],
+        "type": "string"
+      },
       "VoiceMode": {
         "enum": [
           "usual",
           "more_time",
           "one_ask",
-          "easy"
+          "easy",
+          "no_limit"
         ],
         "type": "string"
       },
       "VoicePace": {
         "properties": {
           "asks": {
-            "description": "How many times one choice is asked about before the game makes the default move: 1 or 2.",
+            "description": "How many times one choice is asked about before the game makes the default move: 1 to 3, or 0 for until the player answers.",
             "type": "integer"
           },
           "mode": {
@@ -3224,6 +3466,14 @@
         ],
         "type": "object"
       },
+      "VoicePlayer": {
+        "enum": [
+          "clear",
+          "repeats",
+          "sounds"
+        ],
+        "type": "string"
+      },
       "VoiceQuestion": {
         "properties": {
           "ask": {
@@ -3234,24 +3484,81 @@
             "type": "string"
           },
           "other_asks": {
-            "description": "The same question in other words, for the second ask.",
+            "description": "The same question in other words, for the later asks.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/VoiceAsk"
             },
             "type": "array"
           },
+          "prompts_yes": {
+            "description": "Whether ask has \"say yes\" in it. Send prompted with a yes that came after it.",
+            "type": "boolean"
+          },
           "reason": {
-            "description": "A short reason, for the second ask.",
+            "description": "A short reason, for a later ask, or empty.",
             "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/VoiceManner",
+            "description": "How ask is put: ask, lead, remind or cheer."
           }
         },
         "required": [
           "ask",
           "move",
           "other_asks",
-          "reason"
+          "prompts_yes",
+          "reason",
+          "style"
         ],
         "type": "object"
+      },
+      "VoiceRollNo": {
+        "enum": [
+          "ask_again",
+          "pause"
+        ],
+        "type": "string"
+      },
+      "VoiceScreen": {
+        "properties": {
+          "moving": {
+            "description": "Whether something on it is still moving.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VoiceScreenState"
+          },
+          "version": {
+            "description": "The last version the page has shown, or null with no page.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "moving",
+          "state",
+          "version"
+        ],
+        "type": "object"
+      },
+      "VoiceScreenState": {
+        "enum": [
+          "shown",
+          "moving",
+          "behind",
+          "no_page"
+        ],
+        "type": "string"
+      },
+      "VoiceSettle": {
+        "enum": [
+          "keep",
+          "drop"
+        ],
+        "type": "string"
       },
       "VoiceState": {
         "enum": [
@@ -3270,6 +3577,176 @@
           "normal"
         ],
         "type": "string"
+      },
+      "VoiceStyle": {
+        "properties": {
+          "ask_place_words": {
+            "description": "The question about a free stall, or empty for the game's own.",
+            "type": "string"
+          },
+          "ask_roll_words": {
+            "description": "The question about rolling, or empty for the game's own.",
+            "type": "string"
+          },
+          "encouragement": {
+            "$ref": "#/components/schemas/VoiceEncouragement"
+          },
+          "energy": {
+            "$ref": "#/components/schemas/VoiceEnergy"
+          },
+          "hello": {
+            "description": "The hello before a question, or empty for the game's own.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the game says, or empty for the account's own.",
+            "type": "string"
+          },
+          "player": {
+            "$ref": "#/components/schemas/VoicePlayer"
+          },
+          "praise": {
+            "description": "What the game says to an answer, or empty for the game's own.",
+            "type": "string"
+          },
+          "roll_no": {
+            "$ref": "#/components/schemas/VoiceRollNo"
+          },
+          "simple": {
+            "description": "Very short sentences, one fact at a time.",
+            "type": "boolean"
+          },
+          "style": {
+            "$ref": "#/components/schemas/VoiceManner",
+            "description": "How questions are put. A real choice, such as where a free stall goes, is always a plain question."
+          }
+        },
+        "required": [
+          "ask_place_words",
+          "ask_roll_words",
+          "encouragement",
+          "energy",
+          "hello",
+          "name",
+          "player",
+          "praise",
+          "roll_no",
+          "simple",
+          "style"
+        ],
+        "type": "object"
+      },
+      "VoiceStyleChange": {
+        "properties": {
+          "ask_place_words": {
+            "description": "The question about a free stall, such as \"{name}, do you want the {space}?\", up to 160 characters. It must have {space} in it. Empty goes back to the game's own.",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "ask_roll_words": {
+            "description": "The question about rolling, such as \"Want to roll?\", up to 160 characters. The hello and \"Your turn!\" come before it, unless it has {name} in it. Empty goes back to the game's own.",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "encouragement": {
+            "$ref": "#/components/schemas/VoiceEncouragement"
+          },
+          "energy": {
+            "$ref": "#/components/schemas/VoiceEnergy"
+          },
+          "hello": {
+            "description": "The hello before a question, such as \"Hey {name}!\", up to 80 characters. Empty goes back to the game's own.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "player": {
+            "$ref": "#/components/schemas/VoicePlayer",
+            "description": "How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others."
+          },
+          "praise": {
+            "description": "What to say to an answer, such as \"I heard you!\", up to 80 characters. Empty goes back to the game's own.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "roll_no": {
+            "$ref": "#/components/schemas/VoiceRollNo"
+          },
+          "simple": {
+            "description": "Very short sentences, one fact at a time. On unless it is turned off.",
+            "type": "boolean"
+          },
+          "style": {
+            "$ref": "#/components/schemas/VoiceManner",
+            "description": "How questions are put: ask, lead, remind, cheer, or mix for a different one each time."
+          }
+        },
+        "type": "object"
+      },
+      "VoiceTone": {
+        "properties": {
+          "encouragement": {
+            "$ref": "#/components/schemas/VoiceEncouragement"
+          },
+          "energy": {
+            "$ref": "#/components/schemas/VoiceEnergy"
+          },
+          "player": {
+            "$ref": "#/components/schemas/VoicePlayer"
+          },
+          "roll_no": {
+            "$ref": "#/components/schemas/VoiceRollNo"
+          },
+          "simple": {
+            "description": "Very short sentences, one fact at a time.",
+            "type": "boolean"
+          },
+          "style": {
+            "$ref": "#/components/schemas/VoiceManner"
+          }
+        },
+        "required": [
+          "encouragement",
+          "energy",
+          "player",
+          "roll_no",
+          "simple",
+          "style"
+        ],
+        "type": "object"
+      },
+      "VoiceYou": {
+        "properties": {
+          "cash": {
+            "type": "integer"
+          },
+          "name": {
+            "description": "The name to say.",
+            "type": "string"
+          },
+          "space": {
+            "description": "The name of the space they stand on.",
+            "type": "string"
+          },
+          "stalls": {
+            "description": "The names of the stalls they own.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cash",
+          "name",
+          "space",
+          "stalls"
+        ],
+        "type": "object"
       },
       "Webhook": {
         "properties": {
@@ -13475,6 +13952,11 @@
                     "default": "1990",
                     "description": "The park to play in; list_boards has them."
                   },
+                  "practice": {
+                    "default": false,
+                    "description": "For trying things out: yes or no answers at this table are not kept, in the day's summary or anywhere.",
+                    "type": "boolean"
+                  },
                   "rules": {
                     "$ref": "#/components/schemas/GameRules",
                     "default": "classic",
@@ -13499,25 +13981,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -13576,6 +14081,14 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "description": "The view.version you have. Only what is different since then comes back, in changes.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -13587,6 +14100,9 @@
                     "changed": {
                       "description": "Whether the table is newer than the rev you sent.",
                       "type": "boolean"
+                    },
+                    "changes": {
+                      "description": "With since, in place of game and view: the fields of view that are different now. players has only the players that changed, by seat, with their changed fields; stalls has the stalls that changed hands; log has the lines since then. Not there when since is no longer in the game's history."
                     },
                     "game": {
                       "oneOf": [
@@ -13693,25 +14209,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -13798,6 +14337,12 @@
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
+                  "heard": {
+                    "default": "",
+                    "description": "The words you heard, as you heard them, for the player's helpers. Up to 300 characters.",
+                    "maxLength": 300,
+                    "type": "string"
+                  },
                   "move": {
                     "description": "The move of the question being answered: the first of questions.",
                     "type": "string"
@@ -13809,9 +14354,23 @@
                       "null"
                     ]
                   },
+                  "prompted": {
+                    "default": false,
+                    "description": "Whether the question before the answer had \"say yes\" in it.",
+                    "type": "boolean"
+                  },
                   "version": {
                     "description": "The version get_questions gave.",
                     "type": "integer"
+                  },
+                  "wait_seconds": {
+                    "description": "Wait up to this many seconds, 0 to 50, for the next question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0.",
+                    "maximum": 50,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -13848,7 +14407,7 @@
                       ]
                     },
                     "happened": {
-                      "description": "What happened since the player last moved. Say it before the question.",
+                      "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
                       "type": "string"
                     },
                     "instructions_version": {
@@ -13868,6 +14427,10 @@
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
+                    "praise": {
+                      "description": "What to say to a yes or no just sent, or empty.",
+                      "type": "string"
+                    },
                     "questions": {
                       "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
                       "items": {
@@ -13886,6 +14449,10 @@
                       "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
                       "type": "string"
                     },
+                    "screen": {
+                      "$ref": "#/components/schemas/VoiceScreen",
+                      "description": "What the player's own screen shows."
+                    },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                       "type": "string"
@@ -13893,9 +14460,23 @@
                     "state": {
                       "$ref": "#/components/schemas/VoiceState"
                     },
+                    "tone": {
+                      "$ref": "#/components/schemas/VoiceTone"
+                    },
                     "version": {
                       "description": "Send it back with the answer.",
                       "type": "integer"
+                    },
+                    "you": {
+                      "description": "The player's money, space and stalls, or null when they are not in the game.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/VoiceYou"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -13907,12 +14488,16 @@
                     "late_move",
                     "ok",
                     "pace",
+                    "praise",
                     "questions",
                     "recent",
                     "said",
+                    "screen",
                     "spoken_by",
                     "state",
-                    "version"
+                    "tone",
+                    "version",
+                    "you"
                   ],
                   "type": "object"
                 }
@@ -14003,25 +14588,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -14113,25 +14721,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -14226,25 +14857,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -14336,25 +14990,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -14446,25 +15123,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -14635,25 +15335,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -14884,25 +15607,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -15026,7 +15772,7 @@
                       ]
                     },
                     "happened": {
-                      "description": "What happened since the player last moved. Say it before the question.",
+                      "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
                       "type": "string"
                     },
                     "instructions_version": {
@@ -15046,6 +15792,10 @@
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
+                    "praise": {
+                      "description": "What to say to a yes or no just sent, or empty.",
+                      "type": "string"
+                    },
                     "questions": {
                       "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
                       "items": {
@@ -15064,6 +15814,10 @@
                       "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
                       "type": "string"
                     },
+                    "screen": {
+                      "$ref": "#/components/schemas/VoiceScreen",
+                      "description": "What the player's own screen shows."
+                    },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                       "type": "string"
@@ -15071,9 +15825,23 @@
                     "state": {
                       "$ref": "#/components/schemas/VoiceState"
                     },
+                    "tone": {
+                      "$ref": "#/components/schemas/VoiceTone"
+                    },
                     "version": {
                       "description": "Send it back with the answer.",
                       "type": "integer"
+                    },
+                    "you": {
+                      "description": "The player's money, space and stalls, or null when they are not in the game.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/VoiceYou"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -15085,12 +15853,16 @@
                     "late_move",
                     "ok",
                     "pace",
+                    "praise",
                     "questions",
                     "recent",
                     "said",
+                    "screen",
                     "spoken_by",
                     "state",
-                    "version"
+                    "tone",
+                    "version",
+                    "you"
                   ],
                   "type": "object"
                 }
@@ -15655,25 +16427,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -15754,6 +16549,10 @@
                     "description": "800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time.",
                     "type": "integer"
                   },
+                  "practice": {
+                    "description": "Whether it is a practice table, whose yes or no answers are not kept.",
+                    "type": "boolean"
+                  },
                   "undo_all": {
                     "description": "Whether everyone seated may undo, not only the host.",
                     "type": "boolean"
@@ -15774,25 +16573,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -15881,25 +16703,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -15991,25 +16836,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16068,18 +16936,17 @@
             }
           },
           {
-            "description": "Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does.",
+            "description": "Wait up to this many seconds, 0 to 50, for a question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0.",
             "in": "query",
             "name": "wait_seconds",
             "schema": {
-              "default": 0,
-              "maximum": 20,
+              "maximum": 50,
               "minimum": 0,
               "type": "integer"
             }
           },
           {
-            "description": "Tell what happened after this version. Left out: since the player last moved.",
+            "description": "Tell what happened after this version. Left out, an MCP tool gets only what it has not been told yet, and anything else what happened since the player last moved.",
             "in": "query",
             "name": "since",
             "schema": {
@@ -16109,7 +16976,7 @@
                       ]
                     },
                     "happened": {
-                      "description": "What happened since the player last moved. Say it before the question.",
+                      "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
                       "type": "string"
                     },
                     "instructions_version": {
@@ -16129,6 +16996,10 @@
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
+                    "praise": {
+                      "description": "What to say to a yes or no just sent, or empty.",
+                      "type": "string"
+                    },
                     "questions": {
                       "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
                       "items": {
@@ -16147,6 +17018,10 @@
                       "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
                       "type": "string"
                     },
+                    "screen": {
+                      "$ref": "#/components/schemas/VoiceScreen",
+                      "description": "What the player's own screen shows."
+                    },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                       "type": "string"
@@ -16154,9 +17029,23 @@
                     "state": {
                       "$ref": "#/components/schemas/VoiceState"
                     },
+                    "tone": {
+                      "$ref": "#/components/schemas/VoiceTone"
+                    },
                     "version": {
                       "description": "Send it back with the answer.",
                       "type": "integer"
+                    },
+                    "you": {
+                      "description": "The player's money, space and stalls, or null when they are not in the game.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/VoiceYou"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -16168,12 +17057,16 @@
                     "late_move",
                     "ok",
                     "pace",
+                    "praise",
                     "questions",
                     "recent",
                     "said",
+                    "screen",
                     "spoken_by",
                     "state",
-                    "version"
+                    "tone",
+                    "version",
+                    "you"
                   ],
                   "type": "object"
                 }
@@ -16253,25 +17146,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16364,25 +17280,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16465,25 +17404,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16569,25 +17531,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16673,25 +17658,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16788,25 +17796,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -16898,25 +17929,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -17013,25 +18067,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -17117,25 +18194,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -17174,6 +18274,112 @@
         "tags": [
           "Games"
         ]
+      }
+    },
+    "/api/games/{id}/shown": {
+      "post": {
+        "description": "Say what this page shows of a table, so that an agent does not talk about a move before the player can see it. It holds for 20 seconds.",
+        "operationId": "post_api_games_id_shown",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "moving": {
+                    "description": "Whether something is still moving.",
+                    "type": "boolean"
+                  },
+                  "on": {
+                    "description": "false when the page is hidden or shows something else now.",
+                    "type": "boolean"
+                  },
+                  "page": {
+                    "description": "A name the page made up for itself.",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "The last version whose moves the page has shown.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "moving",
+                  "on",
+                  "page",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Say what the screen shows",
+        "tags": [
+          "Yes or no play"
+        ],
+        "x-mcp-http": "For the game's own page, which says what it shows."
       }
     },
     "/api/games/{id}/speaking": {
@@ -17342,25 +18548,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -17446,25 +18675,48 @@
                     "game": {
                       "$ref": "#/components/schemas/Game"
                     },
+                    "happened": {
+                      "description": "What a move did, in words.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The table's id.",
+                      "type": "string"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "rev": {
+                      "description": "Goes up with every change to the table.",
+                      "type": "integer"
+                    },
+                    "seats": {
+                      "description": "Who sits at a table that has not started.",
+                      "items": {
+                        "$ref": "#/components/schemas/GameSitting"
+                      },
+                      "type": "array"
+                    },
+                    "set": {
+                      "description": "The options that were sent, as they are now."
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/GameStatus"
+                    },
+                    "version": {
+                      "description": "The board's version, to send with a move.",
+                      "type": "integer"
+                    },
                     "view": {
-                      "description": "The board as you see it, or null in a lobby.",
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/GameView"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/GameView",
+                      "description": "The board as you see it. Not there in a lobby."
                     }
                   },
                   "required": [
-                    "game",
-                    "ok",
-                    "view"
+                    "ok"
                   ],
                   "type": "object"
                 }
@@ -19489,7 +20741,8 @@
         "summary": "Who am I",
         "tags": [
           "Account"
-        ]
+        ],
+        "x-mcp-http": "whoami has the short form, and all of this with full."
       }
     },
     "/api/owner/control": {
@@ -23629,8 +24882,18 @@
     },
     "/api/voice": {
       "get": {
-        "description": "Whether yes or no play is on for your account, and its pace today.",
+        "description": "Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.",
         "operationId": "get_api_voice",
+        "parameters": [
+          {
+            "description": "Also say how fast this table goes.",
+            "in": "query",
+            "name": "game_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -23641,6 +24904,22 @@
                       "description": "Whether it asks before each roll. When false it rolls by itself.",
                       "type": "boolean"
                     },
+                    "game_change": {
+                      "$ref": "#/components/schemas/VoiceGameChange",
+                      "description": "What holds at one table only, until it is kept or dropped with set_voice_style."
+                    },
+                    "game_pace_ms": {
+                      "description": "With game_id: how long each move stays up at that table, in milliseconds.",
+                      "type": "integer"
+                    },
+                    "may": {
+                      "$ref": "#/components/schemas/AgentMay",
+                      "description": "What an agent may do."
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "What the player's helpers wrote about them."
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -23650,6 +24929,10 @@
                     },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/VoiceStyle",
+                      "description": "How the game speaks, from now on."
                     }
                   },
                   "required": [
@@ -23664,8 +24947,14 @@
             },
             "description": "Success"
           },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
           "401": {
             "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
           },
           "429": {
             "$ref": "#/components/responses/E429"
@@ -23725,6 +25014,22 @@
                       "description": "Whether it asks before each roll. When false it rolls by itself.",
                       "type": "boolean"
                     },
+                    "game_change": {
+                      "$ref": "#/components/schemas/VoiceGameChange",
+                      "description": "What holds at one table only, until it is kept or dropped with set_voice_style."
+                    },
+                    "game_pace_ms": {
+                      "description": "With game_id: how long each move stays up at that table, in milliseconds.",
+                      "type": "integer"
+                    },
+                    "may": {
+                      "$ref": "#/components/schemas/AgentMay",
+                      "description": "What an agent may do."
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "What the player's helpers wrote about them."
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -23734,6 +25039,10 @@
                     },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/VoiceStyle",
+                      "description": "How the game speaks, from now on."
                     }
                   },
                   "required": [
@@ -23844,7 +25153,7 @@
         ]
       },
       "post": {
-        "description": "Change the notes and the switches; what is left out stays. Only a person signed in can: an agent cannot change its own instructions.",
+        "description": "Change the notes and the switches; what is left out stays. Only a person signed in can: an agent may write the notes with save_notes, and never changes what it may do.",
         "operationId": "post_api_voice_agent",
         "requestBody": {
           "content": {
@@ -23876,6 +25185,10 @@
                   },
                   "may_moves": {
                     "description": "Whether an agent may move without a yes or no question.",
+                    "type": "boolean"
+                  },
+                  "may_notes": {
+                    "description": "Whether an agent may write the notes with save_notes.",
                     "type": "boolean"
                   },
                   "may_pace": {
@@ -23984,7 +25297,7 @@
         "tags": [
           "Yes or no play"
         ],
-        "x-mcp-http": "An agent does not change its own instructions."
+        "x-mcp-http": "An agent does not change what it may do. save_notes writes the notes."
       }
     },
     "/api/voice/day": {
@@ -24000,12 +25313,20 @@
                     "day": {
                       "$ref": "#/components/schemas/VoiceDay"
                     },
+                    "heard": {
+                      "description": "The latest answers with the words that were heard, or that came after \"say yes\". The newest last.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceHeard"
+                      },
+                      "type": "array"
+                    },
                     "ok": {
                       "type": "boolean"
                     }
                   },
                   "required": [
                     "day",
+                    "heard",
                     "ok"
                   ],
                   "type": "object"
@@ -24040,7 +25361,7 @@
     },
     "/api/voice/mode": {
       "post": {
-        "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it.",
+        "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers.",
         "operationId": "post_api_voice_mode",
         "requestBody": {
           "content": {
@@ -24075,6 +25396,22 @@
                       "description": "Whether it asks before each roll. When false it rolls by itself.",
                       "type": "boolean"
                     },
+                    "game_change": {
+                      "$ref": "#/components/schemas/VoiceGameChange",
+                      "description": "What holds at one table only, until it is kept or dropped with set_voice_style."
+                    },
+                    "game_pace_ms": {
+                      "description": "With game_id: how long each move stays up at that table, in milliseconds.",
+                      "type": "integer"
+                    },
+                    "may": {
+                      "$ref": "#/components/schemas/AgentMay",
+                      "description": "What an agent may do."
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "What the player's helpers wrote about them."
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -24084,6 +25421,10 @@
                     },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/VoiceStyle",
+                      "description": "How the game speaks, from now on."
                     }
                   },
                   "required": [
@@ -24128,6 +25469,119 @@
         ]
       }
     },
+    "/api/voice/notes": {
+      "post": {
+        "description": "Write down something about the player for the next time, such as a sound that means yes. What is left out stays.",
+        "operationId": "post_api_voice_notes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "avoid": {
+                    "description": "What to avoid.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "cheer": {
+                    "description": "What cheers the player on.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "means_no": {
+                    "description": "The sounds, words or signs that mean no.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "means_yes": {
+                    "description": "The sounds, words or signs that mean yes.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "other": {
+                    "description": "Anything else.",
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "replace": {
+                    "default": false,
+                    "description": "true puts the text in place of the note. Otherwise it goes on a new line under what is there.",
+                    "type": "boolean"
+                  },
+                  "talk": {
+                    "description": "What to call the player, and how to talk to them.",
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "instructions_version": {
+                      "type": "integer"
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "instructions_version",
+                    "notes",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Save notes about the player",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
     "/api/voice/pace": {
       "post": {
         "description": "Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it.",
@@ -24161,6 +25615,12 @@
                   "wait": {
                     "$ref": "#/components/schemas/VoiceStep",
                     "description": "How long the game waits for an answer: more gives the player more time. It holds for today."
+                  },
+                  "wait_seconds": {
+                    "description": "How long the game waits for an answer, in seconds, 3 to 60. It holds for today.",
+                    "maximum": 60,
+                    "minimum": 3,
+                    "type": "integer"
                   }
                 },
                 "type": "object"
@@ -24179,6 +25639,22 @@
                       "description": "Whether it asks before each roll. When false it rolls by itself.",
                       "type": "boolean"
                     },
+                    "game_change": {
+                      "$ref": "#/components/schemas/VoiceGameChange",
+                      "description": "What holds at one table only, until it is kept or dropped with set_voice_style."
+                    },
+                    "game_pace_ms": {
+                      "description": "With game_id: how long each move stays up at that table, in milliseconds.",
+                      "type": "integer"
+                    },
+                    "may": {
+                      "$ref": "#/components/schemas/AgentMay",
+                      "description": "What an agent may do."
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "What the player's helpers wrote about them."
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -24188,6 +25664,10 @@
                     },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/VoiceStyle",
+                      "description": "How the game speaks, from now on."
                     }
                   },
                   "required": [
@@ -24232,6 +25712,558 @@
         "summary": "Change the pace",
         "tags": [
           "Yes or no play"
+        ]
+      }
+    },
+    "/api/voice/start": {
+      "get": {
+        "description": "Everything to start playing with a player, in one call: the guide, the notes about them, their settings, their tables, and the first question. Call it before anything else, and follow the guide.",
+        "operationId": "get_api_voice_start",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "account": {
+                      "$ref": "#/components/schemas/PlayAccount"
+                    },
+                    "guide": {
+                      "description": "How to play with the player. Follow all of it.",
+                      "type": "string"
+                    },
+                    "instructions_version": {
+                      "description": "Goes up when the notes or what you may do change.",
+                      "type": "integer"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "questions": {
+                      "description": "What get_questions says about the table, when there is exactly one.",
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "ask_after_ms": {
+                              "description": "How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling.",
+                              "type": "integer"
+                            },
+                            "changed": {
+                              "description": "With answer_question and take_late_answer: whether the board changed.",
+                              "type": "boolean"
+                            },
+                            "default": {
+                              "description": "The move made after silence, or null.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "happened": {
+                              "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
+                              "type": "string"
+                            },
+                            "instructions_version": {
+                              "description": "When it is not the one you read, call get_agent_instructions again.",
+                              "type": "integer"
+                            },
+                            "late_move": {
+                              "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "pace": {
+                              "$ref": "#/components/schemas/VoicePace"
+                            },
+                            "praise": {
+                              "description": "What to say to a yes or no just sent, or empty.",
+                              "type": "string"
+                            },
+                            "questions": {
+                              "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
+                              "items": {
+                                "$ref": "#/components/schemas/VoiceQuestion"
+                              },
+                              "type": "array"
+                            },
+                            "recent": {
+                              "description": "The player's latest answers and silences, the newest last: how it is going right now.",
+                              "items": {
+                                "$ref": "#/components/schemas/VoiceAnswer"
+                              },
+                              "type": "array"
+                            },
+                            "said": {
+                              "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
+                              "type": "string"
+                            },
+                            "screen": {
+                              "$ref": "#/components/schemas/VoiceScreen",
+                              "description": "What the player's own screen shows."
+                            },
+                            "spoken_by": {
+                              "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
+                              "type": "string"
+                            },
+                            "state": {
+                              "$ref": "#/components/schemas/VoiceState"
+                            },
+                            "tone": {
+                              "$ref": "#/components/schemas/VoiceTone"
+                            },
+                            "version": {
+                              "description": "Send it back with the answer.",
+                              "type": "integer"
+                            },
+                            "you": {
+                              "description": "The player's money, space and stalls, or null when they are not in the game.",
+                              "oneOf": [
+                                {
+                                  "$ref": "#/components/schemas/VoiceYou"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "ask_after_ms",
+                            "changed",
+                            "default",
+                            "happened",
+                            "instructions_version",
+                            "late_move",
+                            "ok",
+                            "pace",
+                            "praise",
+                            "questions",
+                            "recent",
+                            "said",
+                            "screen",
+                            "spoken_by",
+                            "state",
+                            "tone",
+                            "version",
+                            "you"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "settings": {
+                      "description": "Every setting, with the notes about the player and what you may do.",
+                      "properties": {
+                        "ask_roll": {
+                          "description": "Whether it asks before each roll. When false it rolls by itself.",
+                          "type": "boolean"
+                        },
+                        "game_change": {
+                          "$ref": "#/components/schemas/VoiceGameChange",
+                          "description": "What holds at one table only, until it is kept or dropped with set_voice_style."
+                        },
+                        "game_pace_ms": {
+                          "description": "With game_id: how long each move stays up at that table, in milliseconds.",
+                          "type": "integer"
+                        },
+                        "may": {
+                          "$ref": "#/components/schemas/AgentMay",
+                          "description": "What an agent may do."
+                        },
+                        "notes": {
+                          "$ref": "#/components/schemas/AgentNotes",
+                          "description": "What the player's helpers wrote about them."
+                        },
+                        "ok": {
+                          "type": "boolean"
+                        },
+                        "on": {
+                          "description": "Whether the game asks this account yes or no questions.",
+                          "type": "boolean"
+                        },
+                        "pace": {
+                          "$ref": "#/components/schemas/VoicePace"
+                        },
+                        "style": {
+                          "$ref": "#/components/schemas/VoiceStyle",
+                          "description": "How the game speaks, from now on."
+                        }
+                      },
+                      "required": [
+                        "ask_roll",
+                        "ok",
+                        "on",
+                        "pace"
+                      ],
+                      "type": "object"
+                    },
+                    "starter_version": {
+                      "description": "The newest version of the starter instructions. When yours has a lower number, tell the assistant that get_starter_instructions has a newer text.",
+                      "type": "integer"
+                    },
+                    "tables": {
+                      "description": "The games being played with the player in them. With more than one, ask the assistant which.",
+                      "items": {
+                        "$ref": "#/components/schemas/PlayTable"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "account",
+                    "guide",
+                    "instructions_version",
+                    "ok",
+                    "questions",
+                    "settings",
+                    "starter_version",
+                    "tables"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Start playing",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
+    "/api/voice/starter": {
+      "get": {
+        "description": "The text to paste once into an agent's own instructions, with the player's name and their yes and no filled in.",
+        "operationId": "get_api_voice_starter",
+        "parameters": [
+          {
+            "description": "How the player answers: clear, repeats or sounds. Left out: as your settings have it.",
+            "in": "query",
+            "name": "player",
+            "schema": {
+              "$ref": "#/components/schemas/VoicePlayer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "description": "The part that is only for Monopoly Junior.",
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "player": {
+                      "$ref": "#/components/schemas/VoicePlayer"
+                    },
+                    "speak": {
+                      "description": "How to speak and listen: the part that holds for every game.",
+                      "type": "string"
+                    },
+                    "text": {
+                      "description": "The whole text, to paste into an agent's own instructions.",
+                      "type": "string"
+                    },
+                    "version": {
+                      "description": "Goes up when the game has a newer text. It is also in the text.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "player",
+                    "speak",
+                    "text",
+                    "version"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get the starter instructions",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
+    "/api/voice/style": {
+      "post": {
+        "description": "Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.",
+        "operationId": "post_api_voice_style",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ask_place_words": {
+                    "description": "The question about a free stall, such as \"{name}, do you want the {space}?\", up to 160 characters. It must have {space} in it. Empty goes back to the game's own.",
+                    "maxLength": 160,
+                    "type": "string"
+                  },
+                  "ask_roll_words": {
+                    "description": "The question about rolling, such as \"Want to roll?\", up to 160 characters. The hello and \"Your turn!\" come before it, unless it has {name} in it. Empty goes back to the game's own.",
+                    "maxLength": 160,
+                    "type": "string"
+                  },
+                  "change": {
+                    "$ref": "#/components/schemas/VoiceSettle",
+                    "description": "Settle an earlier change for one game: keep makes it hold from now on, drop takes it back."
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "encouragement": {
+                    "$ref": "#/components/schemas/VoiceEncouragement"
+                  },
+                  "energy": {
+                    "$ref": "#/components/schemas/VoiceEnergy"
+                  },
+                  "game_id": {
+                    "description": "The table a change for one game is for.",
+                    "type": "string"
+                  },
+                  "hello": {
+                    "description": "The hello before a question, such as \"Hey {name}!\", up to 80 characters. Empty goes back to the game's own.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "keep": {
+                    "description": "true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "description": "The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own.",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "player": {
+                    "$ref": "#/components/schemas/VoicePlayer",
+                    "description": "How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others."
+                  },
+                  "praise": {
+                    "description": "What to say to an answer, such as \"I heard you!\", up to 80 characters. Empty goes back to the game's own.",
+                    "maxLength": 80,
+                    "type": "string"
+                  },
+                  "roll_no": {
+                    "$ref": "#/components/schemas/VoiceRollNo"
+                  },
+                  "simple": {
+                    "description": "Very short sentences, one fact at a time. On unless it is turned off.",
+                    "type": "boolean"
+                  },
+                  "style": {
+                    "$ref": "#/components/schemas/VoiceManner",
+                    "description": "How questions are put: ask, lead, remind, cheer, or mix for a different one each time."
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "only_one_game": {
+                      "description": "Whether a change holds at one table only and is still to be kept or dropped.",
+                      "type": "boolean"
+                    },
+                    "style": {
+                      "$ref": "#/components/schemas/VoiceStyle",
+                      "description": "How the game speaks now: at the table in game_id when that was sent."
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "only_one_game",
+                    "style"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change how the game speaks",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
+    "/api/whoami": {
+      "get": {
+        "description": "The account you are signed in to: its id, name and role.",
+        "operationId": "get_api_whoami",
+        "parameters": [
+          {
+            "description": "Also send everything GET /api/me has, in me: themes, shortcuts, play settings and what is switched on.",
+            "in": "query",
+            "name": "full",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "me": {
+                      "$ref": "#/components/schemas/Me"
+                    },
+                    "name": {
+                      "description": "The account's name.",
+                      "type": "string"
+                    },
+                    "role": {
+                      "description": "The role this key acts with. Never higher than the account's.",
+                      "enum": [
+                        "instance_admin",
+                        "admin",
+                        "user",
+                        "viewer"
+                      ],
+                      "type": "string"
+                    },
+                    "say_name": {
+                      "description": "The name to say out loud. The account's own, unless its yes or no settings have another.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "role",
+                    "say_name"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Who am I, in short",
+        "tags": [
+          "Account"
         ]
       }
     },

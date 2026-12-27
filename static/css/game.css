@@ -238,6 +238,8 @@ g.tile-well .tile-price { text-anchor: start; }
 .choice-button { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; }
 .choice-button .art { width: 2.2rem; height: 2.2rem; }
 /* Yes or no play. While a question is up, only it and the last line show. */
+/* The seconds to answer, typed on the Yes or no play screen. */
+.voice-seconds { width: 5rem; }
 .voice-panel { display: flex; flex-direction: column; align-items: center; gap: clamp(0.5rem, calc(var(--cell) * 0.2), 1.2rem); width: 100%; max-width: 40rem; padding: clamp(0.5rem, calc(var(--cell) * 0.2), 1.2rem); border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; }
 .voice-panel[hidden] { display: none; }
 .voice-ask { font-size: clamp(1.15rem, calc(var(--cell) * 0.4), 2.2rem); font-weight: 800; line-height: 1.2; }

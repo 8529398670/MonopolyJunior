@@ -24,6 +24,10 @@
       "route": "GET /api/mcp.md"
     },
     {
+      "reason": "whoami has the short form, and all of this with full.",
+      "route": "GET /api/me"
+    },
+    {
       "reason": "For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance.",
       "route": "GET /api/owner/instances"
     },
@@ -58,6 +62,10 @@
     {
       "reason": "File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key.",
       "route": "POST /api/files/{file_id}/chunks/{index}"
+    },
+    {
+      "reason": "For the game's own page, which says what it shows.",
+      "route": "POST /api/games/{id}/shown"
     },
     {
       "reason": "For the game's own page, which says that it speaks.",
@@ -100,7 +108,7 @@
       "route": "POST /api/portal/owner-login-link"
     },
     {
-      "reason": "An agent does not change its own instructions.",
+      "reason": "An agent does not change what it may do. save_notes writes the notes.",
       "route": "POST /api/voice/agent"
     },
     {
@@ -147,6 +155,7 @@
         "type": "object"
       },
       "name": "add_bot",
+      "play": false,
       "route": "POST /api/games/{id}/bots/add",
       "title": "Add a computer player"
     },
@@ -174,6 +183,7 @@
         "type": "object"
       },
       "name": "admin_cancel_login_link",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/cancel-login-link",
       "title": "Stop an account's login link working (admin)"
     },
@@ -222,6 +232,7 @@
         "type": "object"
       },
       "name": "admin_cancel_login_link_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/cancel-login-link",
       "title": "Stop an account's login link working, for many at once (admin)"
     },
@@ -268,6 +279,7 @@
         "type": "object"
       },
       "name": "admin_copy_user_data",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/copy-from",
       "title": "Copy another account's data into this one (admin)"
     },
@@ -316,6 +328,7 @@
         "type": "object"
       },
       "name": "admin_create_invite_link",
+      "play": false,
       "route": "POST /api/admin/invite-links",
       "title": "Create an invite link (admin)"
     },
@@ -362,6 +375,7 @@
         "type": "object"
       },
       "name": "admin_create_mirror",
+      "play": false,
       "route": "POST /api/admin/mirrors",
       "title": "Mirror one account's data into another (admin)"
     },
@@ -433,6 +447,7 @@
         "type": "object"
       },
       "name": "admin_create_user",
+      "play": false,
       "route": "POST /api/admin/users",
       "title": "Create an account (admin)"
     },
@@ -491,6 +506,7 @@
         "type": "object"
       },
       "name": "admin_create_view_link",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/view-links",
       "title": "Make a view link to an account (admin)"
     },
@@ -517,6 +533,7 @@
         "type": "object"
       },
       "name": "admin_delete_invite_link",
+      "play": false,
       "route": "POST /api/admin/invite-links/{link_id}/delete",
       "title": "Delete an invite link (admin)"
     },
@@ -564,6 +581,7 @@
         "type": "object"
       },
       "name": "admin_delete_invite_link_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/invite-links/delete",
       "title": "Delete an invite link, for many at once (admin)"
     },
@@ -595,6 +613,7 @@
         "type": "object"
       },
       "name": "admin_delete_mirror",
+      "play": false,
       "route": "POST /api/admin/mirrors/{mirror_id}/delete",
       "title": "End a mirror (admin)"
     },
@@ -626,6 +645,7 @@
         "type": "object"
       },
       "name": "admin_delete_user",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/delete",
       "title": "Delete an account (admin)"
     },
@@ -683,6 +703,7 @@
         "type": "object"
       },
       "name": "admin_delete_user_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/delete",
       "title": "Delete an account, for many at once (admin)"
     },
@@ -701,6 +722,7 @@
         "type": "object"
       },
       "name": "admin_get_theme_defaults",
+      "play": false,
       "route": "GET /api/admin/theme-defaults",
       "title": "Default themes (admin)"
     },
@@ -754,6 +776,7 @@
         "type": "object"
       },
       "name": "admin_list_files",
+      "play": false,
       "route": "GET /api/admin/files",
       "title": "List everyone's files (admin)"
     },
@@ -806,6 +829,7 @@
         "type": "object"
       },
       "name": "admin_list_invite_links",
+      "play": false,
       "route": "GET /api/admin/invite-links",
       "title": "List invite links (admin)"
     },
@@ -830,6 +854,7 @@
         "type": "object"
       },
       "name": "admin_list_mirrors",
+      "play": false,
       "route": "GET /api/admin/mirrors",
       "title": "Mirrors between accounts (admin)"
     },
@@ -869,6 +894,7 @@
         "type": "object"
       },
       "name": "admin_list_user_sessions",
+      "play": false,
       "route": "GET /api/admin/users/{user_id}/sessions",
       "title": "An account's signed-in devices (admin)"
     },
@@ -922,6 +948,7 @@
         "type": "object"
       },
       "name": "admin_list_users",
+      "play": false,
       "route": "GET /api/admin/users",
       "title": "List users (admin)"
     },
@@ -949,6 +976,7 @@
         "type": "object"
       },
       "name": "admin_list_view_links",
+      "play": false,
       "route": "GET /api/admin/users/{user_id}/view-links",
       "title": "An account's view links (admin)"
     },
@@ -994,6 +1022,7 @@
         "type": "object"
       },
       "name": "admin_reissue_login",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/reissue-login",
       "title": "A new login link for an account (admin)"
     },
@@ -1034,6 +1063,7 @@
         "type": "object"
       },
       "name": "admin_rename_invite_link",
+      "play": false,
       "route": "POST /api/admin/invite-links/{link_id}/rename",
       "title": "Rename an invite link (admin)"
     },
@@ -1075,6 +1105,7 @@
         "type": "object"
       },
       "name": "admin_rename_user",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/rename",
       "title": "Rename someone (admin)"
     },
@@ -1102,6 +1133,7 @@
         "type": "object"
       },
       "name": "admin_reset_two_factor",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/reset-two-factor",
       "title": "Turn off an account's two-factor (admin)"
     },
@@ -1150,6 +1182,7 @@
         "type": "object"
       },
       "name": "admin_reset_two_factor_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/reset-two-factor",
       "title": "Turn off an account's two-factor, for many at once (admin)"
     },
@@ -1176,6 +1209,7 @@
         "type": "object"
       },
       "name": "admin_restore_invite_link",
+      "play": false,
       "route": "POST /api/admin/invite-links/{link_id}/restore",
       "title": "Undo deleting an invite link (admin)"
     },
@@ -1223,6 +1257,7 @@
         "type": "object"
       },
       "name": "admin_restore_invite_link_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/invite-links/restore",
       "title": "Undo deleting an invite link, for many at once (admin)"
     },
@@ -1250,6 +1285,7 @@
         "type": "object"
       },
       "name": "admin_revoke_access",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/revoke-access",
       "title": "Revoke a user's access (admin)"
     },
@@ -1298,6 +1334,7 @@
         "type": "object"
       },
       "name": "admin_revoke_access_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/revoke-access",
       "title": "Revoke a user's access, for many at once (admin)"
     },
@@ -1324,6 +1361,7 @@
         "type": "object"
       },
       "name": "admin_revoke_invite_link",
+      "play": false,
       "route": "POST /api/admin/invite-links/{link_id}/revoke",
       "title": "Switch off an invite link (admin)"
     },
@@ -1371,6 +1409,7 @@
         "type": "object"
       },
       "name": "admin_revoke_invite_link_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/invite-links/revoke",
       "title": "Switch off an invite link, for many at once (admin)"
     },
@@ -1403,6 +1442,7 @@
         "type": "object"
       },
       "name": "admin_revoke_user_session",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/sessions/{session_id}/revoke",
       "title": "Sign out one of an account's devices (admin)"
     },
@@ -1456,6 +1496,7 @@
         "type": "object"
       },
       "name": "admin_revoke_user_session_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/sessions/revoke",
       "title": "Sign out one of an account's devices, for many at once (admin)"
     },
@@ -1490,6 +1531,7 @@
         "type": "object"
       },
       "name": "admin_revoke_view_link",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/view-links/{link_id}/revoke",
       "title": "Stop an account's view link (admin)"
     },
@@ -1532,6 +1574,7 @@
         "type": "object"
       },
       "name": "admin_set_invite_link_limits",
+      "play": false,
       "route": "POST /api/admin/invite-links/{link_id}/limits",
       "title": "Change an invite link's places and expiry (admin)"
     },
@@ -1742,6 +1785,7 @@
         "type": "object"
       },
       "name": "admin_set_theme_defaults",
+      "play": false,
       "route": "POST /api/admin/theme-defaults",
       "title": "Replace the default themes (admin)"
     },
@@ -1773,6 +1817,7 @@
         "type": "object"
       },
       "name": "admin_set_user_disabled",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/disabled",
       "title": "Disable or enable a user (admin)"
     },
@@ -1828,6 +1873,7 @@
         "type": "object"
       },
       "name": "admin_set_user_disabled_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/disabled",
       "title": "Disable or enable a user, for many at once (admin)"
     },
@@ -1864,6 +1910,7 @@
         "type": "object"
       },
       "name": "admin_set_user_expiry",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/expiry",
       "title": "Set when an account expires (admin)"
     },
@@ -1901,6 +1948,7 @@
         "type": "object"
       },
       "name": "admin_set_user_role",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/role",
       "title": "Change an account's role (admin)"
     },
@@ -1968,6 +2016,7 @@
         "type": "object"
       },
       "name": "admin_set_user_role_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/users/role",
       "title": "Change an account's role, for many at once (admin)"
     },
@@ -2172,6 +2221,7 @@
         "type": "object"
       },
       "name": "admin_set_user_theme",
+      "play": false,
       "route": "POST /api/admin/users/{user_id}/theme",
       "title": "Give an account a theme (admin)"
     },
@@ -2190,6 +2240,7 @@
         "type": "object"
       },
       "name": "admin_storage",
+      "play": false,
       "route": "GET /api/admin/storage",
       "title": "Storage for everyone (admin)"
     },
@@ -2216,6 +2267,7 @@
         "type": "object"
       },
       "name": "admin_switch_on_invite_link",
+      "play": false,
       "route": "POST /api/admin/invite-links/{link_id}/switch-on",
       "title": "Switch an invite link back on (admin)"
     },
@@ -2263,6 +2315,7 @@
         "type": "object"
       },
       "name": "admin_switch_on_invite_link_bulk",
+      "play": false,
       "route": "POST /api/bulk/admin/invite-links/switch-on",
       "title": "Switch an invite link back on, for many at once (admin)"
     },
@@ -2290,6 +2343,7 @@
         "type": "object"
       },
       "name": "admin_sync_mirror",
+      "play": false,
       "route": "POST /api/admin/mirrors/{mirror_id}/sync",
       "title": "Bring a mirror up to date now (admin)"
     },
@@ -2301,7 +2355,7 @@
         "readOnlyHint": false,
         "title": "Answer the question"
       },
-      "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. The first no to rolling asks again after ask_after_ms; a second one pauses the game. When said is not empty the game chose the move: do not say that the player did.",
+      "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2323,6 +2377,12 @@
             ],
             "type": "string"
           },
+          "heard": {
+            "default": "",
+            "description": "The words you heard, as you heard them, for the player's helpers. Up to 300 characters.",
+            "maxLength": 300,
+            "type": "string"
+          },
           "id": {
             "minLength": 1,
             "type": "string"
@@ -2338,9 +2398,23 @@
               "null"
             ]
           },
+          "prompted": {
+            "default": false,
+            "description": "Whether the question before the answer had \"say yes\" in it.",
+            "type": "boolean"
+          },
           "version": {
             "description": "The version get_questions gave.",
             "type": "integer"
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds, 0 to 50, for the next question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0.",
+            "maximum": 50,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2353,6 +2427,7 @@
         "type": "object"
       },
       "name": "answer_question",
+      "play": true,
       "route": "POST /api/games/{id}/answer",
       "title": "Answer the question"
     },
@@ -2389,6 +2464,7 @@
         "type": "object"
       },
       "name": "answer_seat_request",
+      "play": false,
       "route": "POST /api/games/{id}/seat-request/answer",
       "title": "Answer a seat request"
     },
@@ -2407,6 +2483,7 @@
         "type": "object"
       },
       "name": "cancel_my_login_link",
+      "play": false,
       "route": "POST /api/account/login-link/cancel",
       "title": "Stop your own login link working"
     },
@@ -2434,6 +2511,7 @@
         "type": "object"
       },
       "name": "cancel_seat_request",
+      "play": false,
       "route": "POST /api/games/{id}/seat-request/cancel",
       "title": "Stop asking for a seat"
     },
@@ -2452,6 +2530,7 @@
         "type": "object"
       },
       "name": "clear_avatar",
+      "play": false,
       "route": "POST /api/account/avatar/clear",
       "title": "Remove your avatar"
     },
@@ -2508,6 +2587,11 @@
             ],
             "type": "string"
           },
+          "practice": {
+            "default": false,
+            "description": "For trying things out: yes or no answers at this table are not kept, in the day's summary or anywhere.",
+            "type": "boolean"
+          },
           "rules": {
             "default": "classic",
             "description": "The rules to play by. In classic (1990), shows and the puddle pay into the well, whoever lands there takes what is in it, and not being able to afford a stall ends the game. In standard (2006), that money goes to the bank, the well is a resting place, and a stall you cannot afford is left alone.",
@@ -2524,6 +2608,7 @@
         "type": "object"
       },
       "name": "create_game",
+      "play": false,
       "route": "POST /api/games",
       "title": "Open a table"
     },
@@ -2561,6 +2646,7 @@
         "type": "object"
       },
       "name": "create_my_login_link",
+      "play": false,
       "route": "POST /api/account/login-link",
       "title": "A login link for yourself"
     },
@@ -2593,6 +2679,7 @@
         "type": "object"
       },
       "name": "delete_direct_message",
+      "play": false,
       "route": "POST /api/conversations/{user_id}/messages/{seq}/delete",
       "title": "Delete a direct message"
     },
@@ -2620,6 +2707,7 @@
         "type": "object"
       },
       "name": "delete_game",
+      "play": false,
       "route": "POST /api/games/{id}/delete",
       "title": "Delete a table"
     },
@@ -2651,6 +2739,7 @@
         "type": "object"
       },
       "name": "delete_message",
+      "play": false,
       "route": "POST /api/games/{id}/messages/{seq}/delete",
       "title": "Delete a message"
     },
@@ -2689,6 +2778,7 @@
         "type": "object"
       },
       "name": "edit_direct_message",
+      "play": false,
       "route": "POST /api/conversations/{user_id}/messages/{seq}/edit",
       "title": "Edit a direct message"
     },
@@ -2726,6 +2816,7 @@
         "type": "object"
       },
       "name": "edit_message",
+      "play": false,
       "route": "POST /api/games/{id}/messages/{seq}/edit",
       "title": "Edit a message"
     },
@@ -2753,6 +2844,7 @@
         "type": "object"
       },
       "name": "end_game",
+      "play": false,
       "route": "POST /api/games/{id}/end",
       "title": "End the game"
     },
@@ -2779,6 +2871,7 @@
         "type": "object"
       },
       "name": "files_delete",
+      "play": false,
       "route": "POST /api/files/{file_id}/delete",
       "title": "Delete a file"
     },
@@ -2826,6 +2919,7 @@
         "type": "object"
       },
       "name": "files_delete_bulk",
+      "play": false,
       "route": "POST /api/bulk/files/delete",
       "title": "Delete a file, for many at once"
     },
@@ -2852,6 +2946,7 @@
         "type": "object"
       },
       "name": "files_download_url",
+      "play": false,
       "route": "GET /api/files/{file_id}/download",
       "title": "Where to download a file"
     },
@@ -2878,6 +2973,7 @@
         "type": "object"
       },
       "name": "files_finish_upload",
+      "play": false,
       "route": "POST /api/files/{file_id}/finish",
       "title": "Finish an upload"
     },
@@ -2904,6 +3000,7 @@
         "type": "object"
       },
       "name": "files_get",
+      "play": false,
       "route": "GET /api/files/{file_id}",
       "title": "One of your files"
     },
@@ -2956,6 +3053,7 @@
         "type": "object"
       },
       "name": "files_list",
+      "play": false,
       "route": "GET /api/files",
       "title": "List your files"
     },
@@ -2994,6 +3092,7 @@
         "type": "object"
       },
       "name": "files_rename",
+      "play": false,
       "route": "POST /api/files/{file_id}/rename",
       "title": "Rename a file"
     },
@@ -3020,6 +3119,7 @@
         "type": "object"
       },
       "name": "files_restore",
+      "play": false,
       "route": "POST /api/files/{file_id}/restore",
       "title": "Restore a deleted file"
     },
@@ -3067,6 +3167,7 @@
         "type": "object"
       },
       "name": "files_restore_bulk",
+      "play": false,
       "route": "POST /api/bulk/files/restore",
       "title": "Restore a deleted file, for many at once"
     },
@@ -3101,6 +3202,7 @@
         "type": "object"
       },
       "name": "files_start_upload",
+      "play": false,
       "route": "POST /api/files",
       "title": "Start uploading a file"
     },
@@ -3132,6 +3234,7 @@
         "type": "object"
       },
       "name": "game_go_back",
+      "play": false,
       "route": "POST /api/games/{id}/back",
       "title": "Go back to a move"
     },
@@ -3178,6 +3281,7 @@
         "type": "object"
       },
       "name": "game_move",
+      "play": false,
       "route": "POST /api/games/{id}/move",
       "title": "Make a move"
     },
@@ -3205,6 +3309,7 @@
         "type": "object"
       },
       "name": "game_redo",
+      "play": false,
       "route": "POST /api/games/{id}/redo",
       "title": "Redo a move"
     },
@@ -3232,6 +3337,7 @@
         "type": "object"
       },
       "name": "game_undo",
+      "play": false,
       "route": "POST /api/games/{id}/undo",
       "title": "Undo a move"
     },
@@ -3250,6 +3356,7 @@
         "type": "object"
       },
       "name": "get_agent_instructions",
+      "play": true,
       "route": "GET /api/voice/agent",
       "title": "Get the agent instructions"
     },
@@ -3279,6 +3386,7 @@
         "type": "object"
       },
       "name": "get_board",
+      "play": false,
       "route": "GET /api/board",
       "title": "See a park's spaces"
     },
@@ -3318,6 +3426,7 @@
         "type": "object"
       },
       "name": "get_conversation",
+      "play": false,
       "route": "GET /api/conversations/{user_id}",
       "title": "Read a conversation"
     },
@@ -3336,6 +3445,7 @@
         "type": "object"
       },
       "name": "get_day_summary",
+      "play": true,
       "route": "GET /api/voice/day",
       "title": "See today's answers"
     },
@@ -3347,7 +3457,7 @@
         "readOnlyHint": true,
         "title": "See a table"
       },
-      "description": "One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.",
+      "description": "One table with its board. view.legal says what you may do now, and view.log what happened. Send since with the version you have, and only the changes come back. Spaces are numbered from 0 in walking order; 0 is the gate. view.stalls names the ones somebody has, and view.log has the newest 20 lines, in words. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3358,6 +3468,10 @@
           "rev": {
             "description": "The rev you have. When the table has not changed since, only changed (false) comes back.",
             "type": "integer"
+          },
+          "since": {
+            "description": "The view.version you have. Only what is different since then comes back, in changes.",
+            "type": "integer"
           }
         },
         "required": [
@@ -3366,6 +3480,7 @@
         "type": "object"
       },
       "name": "get_game",
+      "play": true,
       "route": "GET /api/games/{id}",
       "title": "See a table"
     },
@@ -3393,6 +3508,7 @@
         "type": "object"
       },
       "name": "get_game_history",
+      "play": false,
       "route": "GET /api/games/{id}/history",
       "title": "List a game's moves"
     },
@@ -3424,6 +3540,7 @@
         "type": "object"
       },
       "name": "get_game_version",
+      "play": false,
       "route": "GET /api/games/{id}/history/{version}",
       "title": "See an earlier board"
     },
@@ -3435,7 +3552,7 @@
         "readOnlyHint": true,
         "title": "Get the yes or no questions"
       },
-      "description": "The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then the first question.",
+      "description": "The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. The reply waits until the player's screen has shown the moves.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3444,13 +3561,12 @@
             "type": "string"
           },
           "since": {
-            "description": "Tell what happened after this version. Left out: since the player last moved.",
+            "description": "Tell what happened after this version. Left out, an MCP tool gets only what it has not been told yet, and anything else what happened since the player last moved.",
             "type": "integer"
           },
           "wait_seconds": {
-            "default": 0,
-            "description": "Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does.",
-            "maximum": 20,
+            "description": "Wait up to this many seconds, 0 to 50, for a question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0.",
+            "maximum": 50,
             "minimum": 0,
             "type": "integer"
           }
@@ -3461,6 +3577,7 @@
         "type": "object"
       },
       "name": "get_questions",
+      "play": true,
       "route": "GET /api/games/{id}/questions",
       "title": "Get the yes or no questions"
     },
@@ -3470,15 +3587,50 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
-        "title": "See your yes or no settings"
+        "title": "Get the starter instructions"
       },
-      "description": "Whether yes or no play is on for your account, and its pace today.",
+      "description": "The text to paste once into an agent's own instructions, with the player's name and their yes and no filled in. For the player's assistant, who pastes it into your instructions. You need not read it out.",
       "inputSchema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "player": {
+            "description": "How the player answers: clear, repeats or sounds. Left out: as your settings have it.",
+            "enum": [
+              "clear",
+              "repeats",
+              "sounds"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_starter_instructions",
+      "play": true,
+      "route": "GET /api/voice/starter",
+      "title": "Get the starter instructions"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "See your yes or no settings"
+      },
+      "description": "Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "game_id": {
+            "description": "Also say how fast this table goes.",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "name": "get_voice_settings",
+      "play": true,
       "route": "GET /api/voice",
       "title": "See your yes or no settings"
     },
@@ -3509,6 +3661,7 @@
         "type": "object"
       },
       "name": "join_game",
+      "play": false,
       "route": "POST /api/games/{id}/join",
       "title": "Join a table"
     },
@@ -3548,6 +3701,7 @@
         "type": "object"
       },
       "name": "label_my_session",
+      "play": false,
       "route": "POST /api/account/sessions/{session_id}/label",
       "title": "Name one of your devices"
     },
@@ -3575,6 +3729,7 @@
         "type": "object"
       },
       "name": "leave_game",
+      "play": false,
       "route": "POST /api/games/{id}/leave",
       "title": "Leave a table"
     },
@@ -3593,6 +3748,7 @@
         "type": "object"
       },
       "name": "list_boards",
+      "play": false,
       "route": "GET /api/boards",
       "title": "List the parks"
     },
@@ -3611,6 +3767,7 @@
         "type": "object"
       },
       "name": "list_conversations",
+      "play": false,
       "route": "GET /api/conversations",
       "title": "List your conversations"
     },
@@ -3642,6 +3799,7 @@
         "type": "object"
       },
       "name": "list_games",
+      "play": false,
       "route": "GET /api/games",
       "title": "List the tables"
     },
@@ -3669,6 +3827,7 @@
         "type": "object"
       },
       "name": "list_messages",
+      "play": false,
       "route": "GET /api/games/{id}/messages",
       "title": "Read a table's chat"
     },
@@ -3700,6 +3859,7 @@
         "type": "object"
       },
       "name": "list_my_sessions",
+      "play": false,
       "route": "GET /api/account/sessions",
       "title": "Your signed-in devices"
     },
@@ -3731,6 +3891,7 @@
         "type": "object"
       },
       "name": "list_people",
+      "play": false,
       "route": "GET /api/people",
       "title": "List the people here"
     },
@@ -3762,6 +3923,7 @@
         "type": "object"
       },
       "name": "list_team",
+      "play": false,
       "route": "GET /api/team",
       "title": "List team"
     },
@@ -3794,6 +3956,7 @@
         "type": "object"
       },
       "name": "mark_conversation_read",
+      "play": false,
       "route": "POST /api/conversations/{user_id}/read",
       "title": "Mark a conversation read"
     },
@@ -3836,6 +3999,7 @@
         "type": "object"
       },
       "name": "mint_api_key",
+      "play": false,
       "route": "POST /api/keys/self/mint",
       "title": "Make a short-lived key for an agent"
     },
@@ -3854,6 +4018,7 @@
         "type": "object"
       },
       "name": "my_storage",
+      "play": false,
       "route": "GET /api/account/storage",
       "title": "Your storage"
     },
@@ -3885,6 +4050,7 @@
         "type": "object"
       },
       "name": "pause_game",
+      "play": true,
       "route": "POST /api/games/{id}/pause",
       "title": "Pause the game"
     },
@@ -3912,6 +4078,7 @@
         "type": "object"
       },
       "name": "play_again",
+      "play": false,
       "route": "POST /api/games/{id}/again",
       "title": "Play again"
     },
@@ -3943,6 +4110,7 @@
         "type": "object"
       },
       "name": "remove_bot",
+      "play": false,
       "route": "POST /api/games/{id}/bots/remove",
       "title": "Remove a computer player"
     },
@@ -3974,6 +4142,7 @@
         "type": "object"
       },
       "name": "remove_player",
+      "play": false,
       "route": "POST /api/games/{id}/players/remove",
       "title": "Remove a player"
     },
@@ -4007,6 +4176,7 @@
         "type": "object"
       },
       "name": "rename_account",
+      "play": false,
       "route": "POST /api/account/rename",
       "title": "Rename your account"
     },
@@ -4039,6 +4209,7 @@
         "type": "object"
       },
       "name": "rename_game",
+      "play": false,
       "route": "POST /api/games/{id}/rename",
       "title": "Rename a table"
     },
@@ -4070,6 +4241,7 @@
         "type": "object"
       },
       "name": "request_seat",
+      "play": false,
       "route": "POST /api/games/{id}/seat-request",
       "title": "Ask for a computer player's seat"
     },
@@ -4097,6 +4269,7 @@
         "type": "object"
       },
       "name": "restart_game",
+      "play": false,
       "route": "POST /api/games/{id}/restart",
       "title": "Restart the game"
     },
@@ -4124,6 +4297,7 @@
         "type": "object"
       },
       "name": "restore_game",
+      "play": false,
       "route": "POST /api/games/{id}/restore",
       "title": "Restore a table"
     },
@@ -4151,6 +4325,7 @@
         "type": "object"
       },
       "name": "resume_game",
+      "play": false,
       "route": "POST /api/games/{id}/resume",
       "title": "Resume the game"
     },
@@ -4169,6 +4344,7 @@
         "type": "object"
       },
       "name": "revoke_my_other_sessions",
+      "play": false,
       "route": "POST /api/account/sessions/revoke-others",
       "title": "Sign out all your devices"
     },
@@ -4195,6 +4371,7 @@
         "type": "object"
       },
       "name": "revoke_my_session",
+      "play": false,
       "route": "POST /api/account/sessions/{session_id}/revoke",
       "title": "Sign out one of your devices"
     },
@@ -4242,8 +4419,64 @@
         "type": "object"
       },
       "name": "revoke_my_session_bulk",
+      "play": false,
       "route": "POST /api/bulk/account/sessions/revoke",
       "title": "Sign out one of your devices, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Save notes about the player"
+      },
+      "description": "Write down something about the player for the next time, such as a sound that means yes. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. A note is one short line, and is added to what is there unless replace is true.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "avoid": {
+            "description": "What to avoid.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "cheer": {
+            "description": "What cheers the player on.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "means_no": {
+            "description": "The sounds, words or signs that mean no.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "means_yes": {
+            "description": "The sounds, words or signs that mean yes.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "other": {
+            "description": "Anything else.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "replace": {
+            "default": false,
+            "description": "true puts the text in place of the note. Otherwise it goes on a new line under what is there.",
+            "type": "boolean"
+          },
+          "talk": {
+            "description": "What to call the player, and how to talk to them.",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "save_notes",
+      "play": true,
+      "route": "POST /api/voice/notes",
+      "title": "Save notes about the player"
     },
     {
       "adminOnly": false,
@@ -4275,6 +4508,7 @@
         "type": "object"
       },
       "name": "send_direct_message",
+      "play": false,
       "route": "POST /api/conversations/{user_id}/messages",
       "title": "Send a direct message"
     },
@@ -4307,6 +4541,7 @@
         "type": "object"
       },
       "name": "send_message",
+      "play": false,
       "route": "POST /api/games/{id}/messages",
       "title": "Say something"
     },
@@ -4337,6 +4572,7 @@
         "type": "object"
       },
       "name": "set_autoplay",
+      "play": false,
       "route": "POST /api/games/{id}/autoplay",
       "title": "Turn autoplay on or off"
     },
@@ -4387,6 +4623,7 @@
         "type": "object"
       },
       "name": "set_avatar",
+      "play": false,
       "route": "POST /api/account/avatar",
       "title": "Set your avatar"
     },
@@ -4418,6 +4655,7 @@
         "type": "object"
       },
       "name": "set_character",
+      "play": false,
       "route": "POST /api/games/{id}/character",
       "title": "Choose your character"
     },
@@ -4449,6 +4687,10 @@
             "description": "800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time.",
             "type": "integer"
           },
+          "practice": {
+            "description": "Whether it is a practice table, whose yes or no answers are not kept.",
+            "type": "boolean"
+          },
           "undo_all": {
             "description": "Whether everyone seated may undo, not only the host.",
             "type": "boolean"
@@ -4460,6 +4702,7 @@
         "type": "object"
       },
       "name": "set_game_options",
+      "play": false,
       "route": "POST /api/games/{id}/options",
       "title": "Change a table's options"
     },
@@ -4471,7 +4714,7 @@
         "readOnlyHint": false,
         "title": "Change your board settings"
       },
-      "description": "Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami shows the current ones, under play.",
+      "description": "Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami with full shows the current ones, under play.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4565,6 +4808,7 @@
         "type": "object"
       },
       "name": "set_play_settings",
+      "play": false,
       "route": "POST /api/account/play",
       "title": "Change your board settings"
     },
@@ -4601,6 +4845,7 @@
         "type": "object"
       },
       "name": "set_seat_bot",
+      "play": false,
       "route": "POST /api/games/{id}/seat-bot",
       "title": "Hand a seat to the computer"
     },
@@ -4612,7 +4857,7 @@
         "readOnlyHint": false,
         "title": "Change your keyboard shortcuts"
       },
-      "description": "Replace your changed keyboard shortcuts: action name to binding, such as \"search\": \"Mod+K\" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.",
+      "description": "Replace your changed keyboard shortcuts: action name to binding, such as \"search\": \"Mod+K\" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami with full shows the current set.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4630,6 +4875,7 @@
         "type": "object"
       },
       "name": "set_shortcuts",
+      "play": false,
       "route": "POST /api/account/shortcuts",
       "title": "Change your keyboard shortcuts"
     },
@@ -4656,6 +4902,7 @@
         "type": "object"
       },
       "name": "set_theme",
+      "play": false,
       "route": "POST /api/account/theme",
       "title": "Pick your theme"
     },
@@ -4667,7 +4914,7 @@
         "readOnlyHint": false,
         "title": "Replace your own themes"
       },
-      "description": "Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami shows the current list.",
+      "description": "Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami with full shows the current list.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4870,6 +5117,7 @@
         "type": "object"
       },
       "name": "set_themes",
+      "play": false,
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
     },
@@ -4881,7 +5129,7 @@
         "readOnlyHint": false,
         "title": "Change how it asks right now"
       },
-      "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.",
+      "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4890,7 +5138,8 @@
               "usual",
               "more_time",
               "one_ask",
-              "easy"
+              "easy",
+              "no_limit"
             ],
             "type": "string"
           }
@@ -4901,6 +5150,7 @@
         "type": "object"
       },
       "name": "set_voice_mode",
+      "play": true,
       "route": "POST /api/voice/mode",
       "title": "Change how it asks right now"
     },
@@ -4912,7 +5162,7 @@
         "readOnlyHint": false,
         "title": "Change the pace"
       },
-      "description": "Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. \"Talk slower\" is speech less; \"give her more time\" is wait more; \"slow the game down\" is game_pace less; \"ask less\" is asks less; \"slow down\" alone is speech less with wait more; \"go back to normal\" is normal for all four. Confirm in a few words, such as \"Okay, slower.\"",
+      "description": "Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. \"Talk slower\" is speech less; \"give her more time\" is wait more; \"wait ten seconds\" is wait_seconds 10; \"slow the game down\" is game_pace less; \"ask less\" is asks less; \"slow down\" alone is speech less with wait more; \"go back to normal\" is normal for all four. Confirm in a few words, such as \"Okay, slower.\"",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4955,11 +5205,18 @@
               "normal"
             ],
             "type": "string"
+          },
+          "wait_seconds": {
+            "description": "How long the game waits for an answer, in seconds, 3 to 60. It holds for today.",
+            "maximum": 60,
+            "minimum": 3,
+            "type": "integer"
           }
         },
         "type": "object"
       },
       "name": "set_voice_pace",
+      "play": true,
       "route": "POST /api/voice/pace",
       "title": "Change the pace"
     },
@@ -4987,8 +5244,117 @@
         "type": "object"
       },
       "name": "set_voice_settings",
+      "play": false,
       "route": "POST /api/voice",
       "title": "Change your yes or no settings"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change how the game speaks"
+      },
+      "description": "Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. \"Call her Bee\" is name; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ask_place_words": {
+            "description": "The question about a free stall, such as \"{name}, do you want the {space}?\", up to 160 characters. It must have {space} in it. Empty goes back to the game's own.",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "ask_roll_words": {
+            "description": "The question about rolling, such as \"Want to roll?\", up to 160 characters. The hello and \"Your turn!\" come before it, unless it has {name} in it. Empty goes back to the game's own.",
+            "maxLength": 160,
+            "type": "string"
+          },
+          "change": {
+            "description": "Settle an earlier change for one game: keep makes it hold from now on, drop takes it back.",
+            "enum": [
+              "keep",
+              "drop"
+            ],
+            "type": "string"
+          },
+          "encouragement": {
+            "enum": [
+              "none",
+              "some",
+              "a_lot"
+            ],
+            "type": "string"
+          },
+          "energy": {
+            "enum": [
+              "calm",
+              "warm",
+              "excited"
+            ],
+            "type": "string"
+          },
+          "game_id": {
+            "description": "The table a change for one game is for.",
+            "type": "string"
+          },
+          "hello": {
+            "description": "The hello before a question, such as \"Hey {name}!\", up to 80 characters. Empty goes back to the game's own.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "keep": {
+            "description": "true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "player": {
+            "description": "How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others.",
+            "enum": [
+              "clear",
+              "repeats",
+              "sounds"
+            ],
+            "type": "string"
+          },
+          "praise": {
+            "description": "What to say to an answer, such as \"I heard you!\", up to 80 characters. Empty goes back to the game's own.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "roll_no": {
+            "enum": [
+              "ask_again",
+              "pause"
+            ],
+            "type": "string"
+          },
+          "simple": {
+            "description": "Very short sentences, one fact at a time. On unless it is turned off.",
+            "type": "boolean"
+          },
+          "style": {
+            "description": "How questions are put: ask, lead, remind, cheer, or mix for a different one each time.",
+            "enum": [
+              "ask",
+              "lead",
+              "remind",
+              "cheer",
+              "mix"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_voice_style",
+      "play": true,
+      "route": "POST /api/voice/style",
+      "title": "Change how the game speaks"
     },
     {
       "adminOnly": false,
@@ -5014,8 +5380,28 @@
         "type": "object"
       },
       "name": "start_game",
+      "play": false,
       "route": "POST /api/games/{id}/start",
       "title": "Start the game"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Start playing"
+      },
+      "description": "Everything to start playing with a player, in one call: the guide, the notes about them, their settings, their tables, and the first question. Call it before anything else, and follow the guide.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "start_play",
+      "play": true,
+      "route": "GET /api/voice/start",
+      "title": "Start playing"
     },
     {
       "adminOnly": false,
@@ -5064,6 +5450,7 @@
         "type": "object"
       },
       "name": "take_late_answer",
+      "play": true,
       "route": "POST /api/games/{id}/late-answer",
       "title": "Take a late answer"
     },
@@ -5073,17 +5460,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
-        "title": "Who am I"
+        "title": "Who am I, in short"
       },
-      "description": "The account this API key belongs to, the role it acts with (role -- never higher than the key's own scope), and the account's own role.",
+      "description": "The account you are signed in to: its id, name and role.",
       "inputSchema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "full": {
+            "default": false,
+            "description": "Also send everything GET /api/me has, in me: themes, shortcuts, play settings and what is switched on.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "name": "whoami",
-      "route": "GET /api/me",
-      "title": "Who am I"
+      "play": true,
+      "route": "GET /api/whoami",
+      "title": "Who am I, in short"
     }
   ],
   "transport": "Streamable HTTP, stateless: one JSON-RPC message per POST, a JSON reply"

@@ -61,6 +61,7 @@ const Table = {
 		this.run += 1;
 		this.game = this.live = this.shown = this.target = null;
 		this.running = this.rolling = this.replaying = false;
+		Shown.tell();
 		this.closeInfo();
 	},
 
@@ -141,6 +142,7 @@ const Table = {
 
 	async catchUp() {
 		this.running = true;
+		Shown.tell();
 		const run = ++this.run;
 		while ( this.target.version > this.shown.version ) {
 			const view = this.target;
@@ -156,6 +158,7 @@ const Table = {
 				if ( run !== this.run ) return;
 			}
 			this.shown.version = version;
+			Shown.tell();
 			if ( !Steady.beat() ) this.shown.round = view.round;
 			else if ( this.target.version === version ) {
 				await Steady.arrive();
@@ -172,6 +175,7 @@ const Table = {
 	},
 
 	settle() {
+		Shown.tell();
 		if ( this.shown.phase === "finished" && !this.replaying ) this.renderResult();
 		if ( this.onSettled ) this.onSettled();
 	},

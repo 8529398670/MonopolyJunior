@@ -70,6 +70,7 @@ const Games = {
 		const players = Dom.get( "game-players-" + last.max_players );
 		if ( players ) players.checked = true;
 		Dom.get( "game-ask-buy" ).checked = last.ask_buy === true;
+		Dom.get( "game-practice" ).checked = last.practice === true;
 		[ [ "game-park" , this.parks , last.board ] , [ "game-rules" , this.rules , last.rule_set ] , [ "game-closing" , this.closings , last.closing ] , [ "game-pace" , this.paces , last.pace_ms ] ].forEach( ( [ id , values , value ] ) => {
 			if ( values.includes( value ) ) Dom.get( id ).value = String( value );
 		} );
@@ -78,7 +79,7 @@ const Games = {
 	// Straight into a game with two computer players.
 	async quick() {
 		try {
-			const game = ( await Api.createGame( { name: this.defaultName() , max_players: 3 , character: this.character , park: Dom.get( "game-park" ).value , ask_buy: Dom.get( "game-ask-buy" ).checked } ) ).game;
+			const game = ( await Api.createGame( { name: this.defaultName() , max_players: 3 , character: this.character , park: Dom.get( "game-park" ).value , ask_buy: Dom.get( "game-ask-buy" ).checked , practice: Dom.get( "game-practice" ).checked } ) ).game;
 			await Api.gameDo( game.id , "bots/add" , { level: "normal" } );
 			await Api.gameDo( game.id , "bots/add" , { level: "normal" } );
 			await Api.gameDo( game.id , "start" );
@@ -96,6 +97,7 @@ const Games = {
 				closing: Number( Dom.get( "game-closing" ).value ),
 				pace_ms: Number( Dom.get( "game-pace" ).value ),
 				ask_buy: Dom.get( "game-ask-buy" ).checked,
+				practice: Dom.get( "game-practice" ).checked,
 			};
 			const park = Dom.get( "game-park" ).value;
 			const rules = Dom.get( "game-rules" ).value;

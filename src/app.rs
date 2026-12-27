@@ -41,6 +41,8 @@ pub struct App {
 	pub runners: crate::tables::Runners,
 	/// The pages that speak yes or no questions.
 	pub speakers: crate::speakers::Speakers,
+	pub screens: crate::speakers::Screens,
+	pub told: crate::speakers::Told,
 	pub logs: InstanceLogs,
 	pub metrics: Metrics,
 	warned_about_proxy: AtomicBool,
@@ -77,6 +79,8 @@ impl App {
 			jobs: Jobs::new(),
 			runners: Default::default(),
 			speakers: Default::default(),
+			screens: Default::default(),
+			told: Default::default(),
 			logs: InstanceLogs::new( encrypt ),
 			metrics: Metrics::new(),
 			warned_about_proxy: AtomicBool::new( false ),

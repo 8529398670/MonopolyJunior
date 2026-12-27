@@ -93,6 +93,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`get_game_history`](#get_game_history) | [`GET /api/games/{id}/history`](api.md#get-apigamesidhistory) | any key | List a game's moves |
 | [`get_game_version`](#get_game_version) | [`GET /api/games/{id}/history/{version}`](api.md#get-apigamesidhistoryversion) | any key | See an earlier board |
 | [`get_questions`](#get_questions) | [`GET /api/games/{id}/questions`](api.md#get-apigamesidquestions) | any key | Get the yes or no questions |
+| [`get_starter_instructions`](#get_starter_instructions) | [`GET /api/voice/starter`](api.md#get-apivoicestarter) | any key | Get the starter instructions |
 | [`get_voice_settings`](#get_voice_settings) | [`GET /api/voice`](api.md#get-apivoice) | any key | See your yes or no settings |
 | [`join_game`](#join_game) | [`POST /api/games/{id}/join`](api.md#post-apigamesidjoin) | any key | Join a table |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
@@ -120,6 +121,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`save_notes`](#save_notes) | [`POST /api/voice/notes`](api.md#post-apivoicenotes) | any key | Save notes about the player |
 | [`send_direct_message`](#send_direct_message) | [`POST /api/conversations/{user_id}/messages`](api.md#post-apiconversationsuser_idmessages) | any key | Send a direct message |
 | [`send_message`](#send_message) | [`POST /api/games/{id}/messages`](api.md#post-apigamesidmessages) | any key | Say something |
 | [`set_autoplay`](#set_autoplay) | [`POST /api/games/{id}/autoplay`](api.md#post-apigamesidautoplay) | any key | Turn autoplay on or off |
@@ -134,9 +136,11 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_voice_mode`](#set_voice_mode) | [`POST /api/voice/mode`](api.md#post-apivoicemode) | any key | Change how it asks right now |
 | [`set_voice_pace`](#set_voice_pace) | [`POST /api/voice/pace`](api.md#post-apivoicepace) | any key | Change the pace |
 | [`set_voice_settings`](#set_voice_settings) | [`POST /api/voice`](api.md#post-apivoice) | any key | Change your yes or no settings |
+| [`set_voice_style`](#set_voice_style) | [`POST /api/voice/style`](api.md#post-apivoicestyle) | any key | Change how the game speaks |
 | [`start_game`](#start_game) | [`POST /api/games/{id}/start`](api.md#post-apigamesidstart) | any key | Start the game |
+| [`start_play`](#start_play) | [`GET /api/voice/start`](api.md#get-apivoicestart) | any key | Start playing |
 | [`take_late_answer`](#take_late_answer) | [`POST /api/games/{id}/late-answer`](api.md#post-apigamesidlate-answer) | any key | Take a late answer |
-| [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
+| [`whoami`](#whoami) | [`GET /api/whoami`](api.md#get-apiwhoami) | any key | Who am I, in short |
 
 ## add_bot
 
@@ -1004,7 +1008,7 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 
 ## answer_question
 
-Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. The first no to rolling asks again after ask_after_ms; a second one pauses the game. When said is not empty the game chose the move: do not say that the player did.
+Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.
 
 |  |  |
 |---|---|
@@ -1018,10 +1022,13 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 |---|---|---|---|---|
 | `answer` | string | yes | one of `yes`, `no`, `default` | yes, no, or default for the default move after silence. Silence is not a yes. |
 | `by` | string | yes | one of `player`, `assistant`, `game` | Who gave it: player, assistant for one who reports the player's own answer, or game for default. |
+| `heard` | string | no | at most 300 characters; default `` | The words you heard, as you heard them, for the player's helpers. Up to 300 characters. |
 | `id` | string | yes | at least 1 characters |  |
 | `move` | string | yes |  | The move of the question being answered: the first of questions. |
 | `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
+| `prompted` | boolean | no | default `false` | Whether the question before the answer had "say yes" in it. |
 | `version` | integer | yes |  | The version get_questions gave. |
+| `wait_seconds` | integer or null | no | 0 to 50 | Wait up to this many seconds, 0 to 50, for the next question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0. |
 
 ## answer_seat_request
 
@@ -1108,6 +1115,7 @@ Open a table and take its first seat. You are its host.
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds. The last three show one thing at a time. |
 | `park` | string | no | one of `1990`, `clover`, `default`; default `1990` | The park to play in; list_boards has them. |
+| `practice` | boolean | no | default `false` | For trying things out: yes or no answers at this table are not kept, in the day's summary or anywhere. |
 | `rules` | string | no | one of `classic`, `standard`; default `classic` | The rules to play by. In classic (1990), shows and the puddle pay into the well, whoever lands there takes what is in it, and not being able to afford a stall ends the game. In standard (2006), that money goes to the bank, the well is a resting place, and a stall you cannot afford is left alone. |
 
 ## create_my_login_link
@@ -1535,7 +1543,7 @@ The player's answers, silences and answer times today, in every game. For the pl
 
 ## get_game
 
-One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.
+One table with its board. view.legal says what you may do now, and view.log what happened. Send since with the version you have, and only the changes come back. Spaces are numbered from 0 in walking order; 0 is the gate. view.stalls names the ones somebody has, and view.log has the newest 20 lines, in words. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.
 
 |  |  |
 |---|---|
@@ -1549,6 +1557,7 @@ One table with its board. view.legal says what you may do now, and view.log what
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters |  |
 | `rev` | integer | no |  | The rev you have. When the table has not changed since, only changed (false) comes back. |
+| `since` | integer | no |  | The view.version you have. Only what is different since then comes back, in changes. |
 
 ## get_game_history
 
@@ -1585,7 +1594,7 @@ The board as it stood after one move.
 
 ## get_questions
 
-The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then the first question.
+The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. The reply waits until the player's screen has shown the moves.
 
 |  |  |
 |---|---|
@@ -1598,12 +1607,28 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters |  |
-| `since` | integer | no |  | Tell what happened after this version. Left out: since the player last moved. |
-| `wait_seconds` | integer | no | 0 to 20; default `0` | Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does. |
+| `since` | integer | no |  | Tell what happened after this version. Left out, an MCP tool gets only what it has not been told yet, and anything else what happened since the player last moved. |
+| `wait_seconds` | integer | no | 0 to 50 | Wait up to this many seconds, 0 to 50, for a question to open, and answer as soon as one does. Left out, an MCP tool waits 20 and anything else 0. |
+
+## get_starter_instructions
+
+The text to paste once into an agent's own instructions, with the player's name and their yes and no filled in. For the player's assistant, who pastes it into your instructions. You need not read it out.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/voice/starter`](api.md#get-apivoicestarter) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `player` | string | no | one of `clear`, `repeats`, `sounds` | How the player answers: clear, repeats or sounds. Left out: as your settings have it. |
 
 ## get_voice_settings
 
-Whether yes or no play is on for your account, and its pace today.
+Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.
 
 |  |  |
 |---|---|
@@ -1615,6 +1640,7 @@ Whether yes or no play is on for your account, and its pace today.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `game_id` | string | no |  | Also say how fast this table goes. |
 
 ## join_game
 
@@ -2046,6 +2072,28 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
 
+## save_notes
+
+Write down something about the player for the next time, such as a sound that means yes. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. A note is one short line, and is added to what is there unless replace is true.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/notes`](api.md#post-apivoicenotes) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `avoid` | string | no | at most 500 characters | What to avoid. |
+| `cheer` | string | no | at most 500 characters | What cheers the player on. |
+| `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
+| `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
+| `other` | string | no | at most 2000 characters | Anything else. |
+| `replace` | boolean | no | default `false` | true puts the text in place of the note. Otherwise it goes on a new line under what is there. |
+| `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
+
 ## send_direct_message
 
 Write to one person. Only the two of you can read it.
@@ -2151,11 +2199,12 @@ Change a table's options at any time; what is left out stays. Only the host or a
 | `closing` | integer | no |  | Rounds until the park closes: 25, 50, 100, or 0 for never. |
 | `id` | string | yes | at least 1 characters |  |
 | `pace_ms` | integer | no |  | 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time. |
+| `practice` | boolean | no |  | Whether it is a practice table, whose yes or no answers are not kept. |
 | `undo_all` | boolean | no |  | Whether everyone seated may undo, not only the host. |
 
 ## set_play_settings
 
-Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami shows the current ones, under play.
+Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami with full shows the current ones, under play.
 
 |  |  |
 |---|---|
@@ -2204,7 +2253,7 @@ Hand the seat of someone who has gone away to a computer player, or give it back
 
 ## set_shortcuts
 
-Replace your changed keyboard shortcuts: action name to binding, such as "search": "Mod+K" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami shows the current set.
+Replace your changed keyboard shortcuts: action name to binding, such as "search": "Mod+K" (Mod is Cmd on a Mac, Ctrl elsewhere). Send the whole set; an empty binding switches a key off, and {} puts every key back to its default. whoami with full shows the current set.
 
 |  |  |
 |---|---|
@@ -2236,7 +2285,7 @@ Switch to another theme from your list (or the defaults), by its id.
 
 ## set_themes
 
-Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami shows the current list.
+Replace your whole list of color themes (1 to 40) and pick the one you use. themes: null goes back to following the app's defaults. A theme is the Theme schema in the API reference (config/api.json): id, name, mode light|dark, accent, second, and optional colors as #rrggbb. whoami with full shows the current list.
 
 |  |  |
 |---|---|
@@ -2279,7 +2328,7 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 
 ## set_voice_mode
 
-Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.
+Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.
 
 |  |  |
 |---|---|
@@ -2291,11 +2340,11 @@ Change how the game asks, right now: when it is not working, or when the player 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `mode` | string | yes | one of `usual`, `more_time`, `one_ask`, `easy` |  |
+| `mode` | string | yes | one of `usual`, `more_time`, `one_ask`, `easy`, `no_limit` |  |
 
 ## set_voice_pace
 
-Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. "Talk slower" is speech less; "give her more time" is wait more; "slow the game down" is game_pace less; "ask less" is asks less; "slow down" alone is speech less with wait more; "go back to normal" is normal for all four. Confirm in a few words, such as "Okay, slower."
+Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. "Talk slower" is speech less; "give her more time" is wait more; "wait ten seconds" is wait_seconds 10; "slow the game down" is game_pace less; "ask less" is asks less; "slow down" alone is speech less with wait more; "go back to normal" is normal for all four. Confirm in a few words, such as "Okay, slower."
 
 |  |  |
 |---|---|
@@ -2312,6 +2361,7 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 | `game_pace` | string | no | one of `more`, `less`, `normal` | How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may. |
 | `speech` | string | no | one of `more`, `less`, `normal` | How fast the voice speaks: more is faster, less is slower. |
 | `wait` | string | no | one of `more`, `less`, `normal` | How long the game waits for an answer: more gives the player more time. It holds for today. |
+| `wait_seconds` | integer | no | 3 to 60 | How long the game waits for an answer, in seconds, 3 to 60. It holds for today. |
 
 ## set_voice_settings
 
@@ -2330,6 +2380,35 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 | `ask_roll` | boolean | no |  | Ask before each roll. When false the game rolls by itself. |
 | `on` | boolean | no |  | Ask yes or no questions on the page, with large buttons. |
 
+## set_voice_style
+
+Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee" is name; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/style`](api.md#post-apivoicestyle) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
+| `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
+| `change` | string | no | one of `keep`, `drop` | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
+| `encouragement` | string | no | one of `none`, `some`, `a_lot` |  |
+| `energy` | string | no | one of `calm`, `warm`, `excited` |  |
+| `game_id` | string | no |  | The table a change for one game is for. |
+| `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
+| `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
+| `name` | string | no | at most 40 characters | The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own. |
+| `player` | string | no | one of `clear`, `repeats`, `sounds` | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
+| `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
+| `roll_no` | string | no | one of `ask_again`, `pause` |  |
+| `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
+| `style` | string | no | one of `ask`, `lead`, `remind`, `cheer`, `mix` | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
+
 ## start_game
 
 Start the game with the players seated now. Only the host may.
@@ -2345,6 +2424,21 @@ Start the game with the players seated now. Only the host may.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters | The table's id, from list_games. |
+
+## start_play
+
+Everything to start playing with a player, in one call: the guide, the notes about them, their settings, their tables, and the first question. Call it before anything else, and follow the guide.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/voice/start`](api.md#get-apivoicestart) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## take_late_answer
 
@@ -2367,11 +2461,11 @@ Use an answer that came after the game had made the default move. The game goes 
 
 ## whoami
 
-The account this API key belongs to, the role it acts with (role -- never higher than the key's own scope), and the account's own role.
+The account you are signed in to: its id, name and role.
 
 |  |  |
 |---|---|
-| Route | [`GET /api/me`](api.md#get-apime) |
+| Route | [`GET /api/whoami`](api.md#get-apiwhoami) |
 | Read only | yes |
 | Destructive | no |
 
@@ -2379,6 +2473,7 @@ The account this API key belongs to, the role it acts with (role -- never higher
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `full` | boolean | no | default `false` | Also send everything GET /api/me has, in me: themes, shortcuts, play settings and what is switched on. |
 
 ## HTTP only
 
@@ -2391,6 +2486,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/api.md`](api.md#get-apiapimd) | The API reference itself, for people; GET /api/api.json is the same as JSON. |
 | [`GET /api/mcp.json`](api.md#get-apimcpjson) | The MCP reference itself; tools/list gives the same list. |
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
+| [`GET /api/me`](api.md#get-apime) | whoami has the short form, and all of this with full. |
 | [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`GET /api/people/{user_id}/avatar.png`](api.md#get-apipeopleuser_idavatarpng) | Picture bytes: MCP messages are JSON. GET this address with the same key. |
 | [`GET /metrics`](api.md#get-metrics) | Scraped by Prometheus over HTTP. |
@@ -2400,6 +2496,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
 | [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
+| [`POST /api/games/{id}/shown`](api.md#post-apigamesidshown) | For the game's own page, which says what it shows. |
 | [`POST /api/games/{id}/speaking`](api.md#post-apigamesidspeaking) | For the game's own page, which says that it speaks. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |
@@ -2410,5 +2507,5 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/users/{user_id}/move`](api.md#post-apiownerinstancesiidusersuser_idmove) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
-| [`POST /api/voice/agent`](api.md#post-apivoiceagent) | An agent does not change its own instructions. |
+| [`POST /api/voice/agent`](api.md#post-apivoiceagent) | An agent does not change what it may do. save_notes writes the notes. |
 | [`POST /mcp`](api.md#post-mcp) | The MCP endpoint itself. |

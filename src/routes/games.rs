@@ -1,14 +1,15 @@
 use macros::{ route , schema };
-use serde_json::{ Value , json };
+use serde_json::{ Map , Value , json };
 
 use super::paging::Page;
 use crate::db::Tx;
 use crate::engine::board::{ self , Kind as SpaceKind , Scenery };
-use crate::engine::{ Action , Park , Rules , View , view_for };
+use crate::engine::{ Action , Park , Rules , StallView , State , View , view_for };
 use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
 use crate::models::games::{ self , Game , NewGame , Options , Seat , SeatRequest , Status , Step };
+use crate::models::voice::words;
 use crate::tables;
 use crate::time::Time;
 
@@ -34,6 +35,8 @@ pub struct GameRow {
 	pub undo_all: bool,
 	/// Whether people are asked before a stall is bought.
 	pub ask_buy: bool,
+	/// A practice table: its yes or no answers are not kept.
+	pub practice: bool,
 	/// Whether the game is paused: nobody can move until someone resumes.
 	pub paused: bool,
 	/// Whether you may undo and redo here.
@@ -66,6 +69,7 @@ fn row( game: &Game , user_id: u64 ) -> GameRow {
 		pace_ms: game.pace_ms,
 		undo_all: game.undo_all,
 		ask_buy: game.ask_buy,
+		practice: game.practice,
 		paused: game.paused,
 		may_undo: game.may_undo( user_id ),
 		can_undo: game.undo.can_undo(),
@@ -79,27 +83,93 @@ fn row( game: &Game , user_id: u64 ) -> GameRow {
 	}
 }
 
+/// Somebody at a table that has not started.
+#[schema( name = "GameSitting" )]
+pub struct Sitting {
+	pub user_id: u64,
+	pub name: String,
+	pub character: String,
+	pub bot: bool,
+}
+
+/// A table after a change: game and view, or over MCP only id to happened. get_game has all of it.
 #[schema]
 pub struct GameOut {
 	pub ok: bool,
-	pub game: GameRow,
-	/// The board as you see it, or null in a lobby.
+	#[field( omit )]
+	pub game: Option<GameRow>,
+	/// The board as you see it. Not there in a lobby.
+	#[field( omit )]
 	pub view: Option<View>,
+	/// The table's id.
+	#[field( omit )]
+	pub id: Option<String>,
+	/// Goes up with every change to the table.
+	#[field( omit )]
+	pub rev: Option<u64>,
+	/// The board's version, to send with a move.
+	#[field( omit )]
+	pub version: Option<u64>,
+	#[field( omit )]
+	pub status: Option<Status>,
+	#[field( omit )]
+	pub paused: Option<bool>,
+	/// The options that were sent, as they are now.
+	#[field( omit )]
+	pub set: Option<Value>,
+	/// Who sits at a table that has not started.
+	#[field( omit )]
+	pub seats: Option<Vec<Sitting>>,
+	/// What a move did, in words.
+	#[field( omit )]
+	pub happened: Option<String>,
 }
 
-fn reply( game: &Game , user_id: u64 ) -> GameOut {
-	let view = game.state.as_ref().map( |state| view_for( state , state.seat_of( user_id ) ) );
-	GameOut { ok: true , game: row( game , user_id ) , view }
+/// The whole table for a page or a script, and only what matters for a tool.
+pub( super ) fn reply( c: &Ctx , game: &Game ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	let mut out = GameOut {
+		ok: true,
+		game: None,
+		view: None,
+		id: None,
+		rev: None,
+		version: None,
+		status: None,
+		paused: None,
+		set: None,
+		seats: None,
+		happened: None,
+	};
+	if !c.is_tool.get() {
+		out.view = game.state.as_ref().map( |state| view_for( state , state.seat_of( user_id ) ) );
+		out.game = Some( row( game , user_id ) );
+		return Ok( out );
+	}
+	out.id = Some( game.id.clone() );
+	out.rev = Some( game.rev );
+	out.version = game.state.as_ref().map( |state| state.version );
+	out.status = Some( game.status );
+	out.paused = Some( game.paused );
+	if game.status == Status::Lobby {
+		let sitting = |seat: &Seat| Sitting { user_id: seat.user_id , name: seat.name.clone() , character: seat.character.clone() , bot: seat.bot };
+		out.seats = Some( game.seats.iter().map( sitting ).collect() );
+	}
+	Ok( out )
 }
 
 /// Runs a change, tells the pages, and wakes the computer players.
-pub( super ) fn change( c: &Ctx , work: impl FnOnce( &Tx ) -> Result<Game> ) -> Result<GameOut> {
-	let user_id = c.user_id()?;
+pub( super ) fn changed( c: &Ctx , work: impl FnOnce( &Tx ) -> Result<Game> ) -> Result<Game> {
 	let scope = c.scope()?;
 	let game = scope.store.write( work )?;
 	c.app.changes.publish( &scope.id , tables::TOPIC );
 	tables::kick( &c.app , &scope.id , &game );
-	Ok( reply( &game , user_id ) )
+	Ok( game )
+}
+
+/// The same, with the table as the answer.
+pub( super ) fn change( c: &Ctx , work: impl FnOnce( &Tx ) -> Result<Game> ) -> Result<GameOut> {
+	reply( c , &changed( c , work )? )
 }
 
 fn note( c: &Ctx , message: &str , id: &str , detail: Value ) {
@@ -163,6 +233,9 @@ pub struct CreateGameIn {
 	/// Ask people before a stall is bought. The printed rules buy it at once.
 	#[field( default = false )]
 	pub ask_buy: bool,
+	/// For trying things out: yes or no answers at this table are not kept, in the day's summary or anywhere.
+	#[field( default = false )]
+	pub practice: bool,
 	/// Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first one when left out.
 	#[field( omit )]
 	pub character: Option<String>,
@@ -172,7 +245,7 @@ pub struct CreateGameIn {
 #[route( "POST /api/games" , summary = "Open a table" , tag = "Games" , mcp = "create_game" )]
 fn create_game( c: &Ctx , input: CreateGameIn ) -> Result<GameOut> {
 	let user_id = c.user_id()?;
-	let out = change( c , |tx| {
+	let game = changed( c , |tx| {
 		games::create(
 			tx,
 			user_id,
@@ -184,12 +257,13 @@ fn create_game( c: &Ctx , input: CreateGameIn ) -> Result<GameOut> {
 				rules: input.rules,
 				pace_ms: input.pace_ms,
 				ask_buy: input.ask_buy,
+				practice: input.practice,
 				character: input.character.as_deref(),
 			},
 		)
 	} )?;
-	note( c , "opened a table" , &out.game.id , Value::Null );
-	Ok( out )
+	note( c , "opened a table" , &game.id , Value::Null );
+	reply( c , &game )
 }
 
 #[schema]
@@ -199,6 +273,9 @@ pub struct GetGameIn {
 	/// The rev you have. When the table has not changed since, only changed (false) comes back.
 	#[field( query )]
 	pub rev: Option<u64>,
+	/// The view.version you have. Only what is different since then comes back, in changes.
+	#[field( query )]
+	pub since: Option<u64>,
 }
 
 #[schema]
@@ -208,6 +285,78 @@ pub struct GetGameOut {
 	pub game: Option<GameRow>,
 	/// The board as you see it, or null in a lobby.
 	pub view: Option<View>,
+	/// With since, in place of game and view: the fields of view that are different now. players has only
+	/// the players that changed, by seat, with their changed fields; stalls has the stalls that changed
+	/// hands; log has the lines since then. Not there when since is no longer in the game's history.
+	#[field( omit )]
+	pub changes: Option<Value>,
+}
+
+/// Every stall with an owner, by name.
+fn stalls( state: &State , view: &View ) -> Vec<StallView> {
+	let named = |( space , owner ): ( usize , &Option<usize> )| {
+		owner.map( |owner| StallView {
+			space,
+			name: state.park.spaces()[ space ].name.clone(),
+			owner: Some( owner ),
+			owner_name: view.players.get( owner ).map( |player| player.name.clone() ),
+		} )
+	};
+	view.owners.iter().enumerate().filter_map( named ).collect()
+}
+
+/// The view with names and sentences in it, for an agent.
+fn named( c: &Ctx , state: &State , you: Option<usize> , log_after: Option<u64> ) -> View {
+	/// The newest lines of a whole view. get_game_history has them all.
+	const LINES: usize = 20;
+	let mut view = view_for( state , you );
+	view.stalls = Some( stalls( state , &view ) );
+	for player in &mut view.players {
+		player.space = state.park.spaces().get( player.at ).map( |space| space.name.clone() );
+	}
+	let first = view.log.len().saturating_sub( LINES );
+	view.log = match log_after {
+		Some( version ) => view.log.into_iter().filter( |line| line.v > version ).collect(),
+		None => view.log.split_off( first ),
+	};
+	for entry in &mut view.log {
+		entry.text = Some( words::line( &c.app.language , entry , state ) );
+	}
+	view
+}
+
+/// What is different between two views, in the shape `changes` documents.
+fn difference( old: &View , new: &View ) -> Result<Value> {
+	let ( old , new ) = ( serde_json::to_value( old )? , serde_json::to_value( new )? );
+	let unlike = |old: &Value , new: &Value| -> Map<String , Value> {
+		let fields = new.as_object().into_iter().flatten();
+		fields.filter( |( key , value )| old.get( key.as_str() ) != Some( value ) ).map( |( key , value )| ( key.clone() , value.clone() ) ).collect()
+	};
+	let mut out = unlike( &old , &new );
+	// The stalls say the same with names.
+	out.remove( "owners" );
+	if let Some( players ) = out.get_mut( "players" ).and_then( Value::as_array_mut ) {
+		let changed = players.iter().enumerate().filter_map( |( seat , player )| {
+			let mut fields = unlike( &old[ "players" ][ seat ] , player );
+			( !fields.is_empty() ).then( || {
+				fields.insert( "seat".into() , seat.into() );
+				Value::Object( fields )
+			} )
+		} );
+		*players = changed.collect();
+	}
+	if out.contains_key( "stalls" ) {
+		let list = |view: &Value| view[ "stalls" ].as_array().cloned().unwrap_or_default();
+		let ( had , has ) = ( list( &old ) , list( &new ) );
+		let mut changed: Vec<Value> = has.iter().filter( |stall| !had.contains( stall ) ).cloned().collect();
+		for stall in had.iter().filter( |stall| has.iter().all( |now| now[ "space" ] != stall[ "space" ] ) ) {
+			changed.push( json!( { "space": stall[ "space" ] , "name": stall[ "name" ] , "owner": null , "owner_name": null } ) );
+		}
+		out.insert( "stalls".into() , changed.into() );
+	}
+	out.insert( "version".into() , new[ "version" ].clone() );
+	out.insert( "log".into() , new[ "log" ].clone() );
+	Ok( Value::Object( out ) )
 }
 
 /// One table with its board. view.legal says what you may do now, and view.log what happened.
@@ -217,7 +366,8 @@ pub struct GetGameOut {
 	tag = "Games",
 	errors = [ 404 ],
 	mcp = "get_game",
-	mcp_note = "Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.",
+	mcp_play,
+	mcp_note = "Send since with the version you have, and only the changes come back. Spaces are numbered from 0 in walking order; 0 is the gate. view.stalls names the ones somebody has, and view.log has the newest 20 lines, in words. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.",
 )]
 fn get_game( c: &Ctx , input: GetGameIn ) -> Result<GetGameOut> {
 	let user_id = c.user_id()?;
@@ -226,10 +376,19 @@ fn get_game( c: &Ctx , input: GetGameIn ) -> Result<GetGameOut> {
 	// A look wakes a table the server was restarted under.
 	tables::kick( &c.app , &scope.id , &game );
 	if input.rev == Some( game.rev ) {
-		return Ok( GetGameOut { changed: false , game: None , view: None } );
+		return Ok( GetGameOut { changed: false , game: None , view: None , changes: None } );
 	}
-	let out = reply( &game , user_id );
-	Ok( GetGameOut { changed: true , game: Some( out.game ) , view: out.view } )
+	let you = game.seat_of( user_id );
+	if let ( Some( since ) , Some( state ) ) = ( input.since , &game.state )
+		&& let Some( then ) = scope.store.read( |tx| Ok( games::state_at( tx , &game.id , since ).ok() ) )?
+	{
+		let mut changes = difference( &named( c , &then , you , None ) , &named( c , state , you , Some( since ) ) )?;
+		changes[ "status" ] = json!( game.status );
+		changes[ "paused" ] = game.paused.into();
+		return Ok( GetGameOut { changed: since != state.version , game: None , view: None , changes: Some( changes ) } );
+	}
+	let view = game.state.as_ref().map( |state| if c.is_tool.get() { named( c , state , you , None ) } else { view_for( state , you ) } );
+	Ok( GetGameOut { changed: true , game: Some( row( &game , user_id ) ) , view , changes: None } )
 }
 
 #[schema]
@@ -317,7 +476,13 @@ fn game_move( c: &Ctx , input: MoveIn ) -> Result<GameOut> {
 		( "pass" , _ ) => Action::Buy( false ),
 		_ => Action::Roll,
 	};
-	change( c , |tx| games::play( tx , &input.id , user_id , input.version , action ) )
+	let game = changed( c , |tx| games::play( tx , &input.id , user_id , input.version , action ) )?;
+	let mut out = reply( c , &game )?;
+	if let Some( state ) = game.state.as_ref().filter( |_| c.is_tool.get() ) {
+		let lines = state.log.iter().filter( |line| line.v > input.version ).map( |line| words::line( &c.app.language , line , state ) );
+		out.happened = Some( lines.collect::<Vec<_>>().join( " " ) );
+	}
+	Ok( out )
 }
 
 /// Start a game over at the same table: same players and settings, everyone's money and stalls back to
@@ -353,7 +518,10 @@ pub struct RenameGameIn {
 #[route( "POST /api/games/{id}/rename" , summary = "Rename a table" , tag = "Games" , errors = [ 403 , 404 ] , mcp = "rename_game" )]
 fn rename_game( c: &Ctx , input: RenameGameIn ) -> Result<GameOut> {
 	let by = c.actor()?.by();
-	change( c , |tx| games::rename( tx , &input.id , &by , &input.name ) )
+	let game = changed( c , |tx| games::rename( tx , &input.id , &by , &input.name ) )?;
+	let mut out = reply( c , &game )?;
+	out.set = c.is_tool.get().then( || json!( { "name": game.name } ) );
+	Ok( out )
 }
 
 #[schema]
@@ -536,14 +704,29 @@ pub struct GameOptionsIn {
 	/// Whether people are asked before a stall is bought.
 	#[field( omit )]
 	pub ask_buy: Option<bool>,
+	/// Whether it is a practice table, whose yes or no answers are not kept.
+	#[field( omit )]
+	pub practice: Option<bool>,
 }
 
 /// Change a table's options at any time; what is left out stays. Only the host or an admin may.
 #[route( "POST /api/games/{id}/options" , summary = "Change a table's options" , tag = "Games" , errors = [ 403 , 404 ] , mcp = "set_game_options" )]
 fn set_game_options( c: &Ctx , input: GameOptionsIn ) -> Result<GameOut> {
 	let by = c.actor()?.by();
-	let options = Options { pace_ms: input.pace_ms , closing: input.closing , undo_all: input.undo_all , ask_buy: input.ask_buy };
-	change( c , |tx| games::set_options( tx , &input.id , &by , options ) )
+	let options = Options { pace_ms: input.pace_ms , closing: input.closing , undo_all: input.undo_all , ask_buy: input.ask_buy , practice: input.practice };
+	let game = changed( c , |tx| games::set_options( tx , &input.id , &by , options ) )?;
+	let mut out = reply( c , &game )?;
+	if c.is_tool.get() {
+		let mut set = Map::new();
+		let mut say = |key: &str , was_sent: bool , now: Value| if was_sent { set.insert( key.into() , now ); };
+		say( "pace_ms" , input.pace_ms.is_some() , game.pace_ms.into() );
+		say( "closing" , input.closing.is_some() , game.closing.into() );
+		say( "undo_all" , input.undo_all.is_some() , game.undo_all.into() );
+		say( "ask_buy" , input.ask_buy.is_some() , game.ask_buy.into() );
+		say( "practice" , input.practice.is_some() , game.practice.into() );
+		out.set = Some( set.into() );
+	}
+	Ok( out )
 }
 
 /// Take back the latest move, whoever made it. The computer players wait until someone moves or
@@ -708,4 +891,33 @@ fn get_board( _c: &Ctx , input: GetBoardIn ) -> Result<BoardOut> {
 		pocket_money: board::POCKET_MONEY,
 		start_money: board::START_MONEY,
 	} )
+}
+
+#[cfg( test )]
+mod tests {
+	use super::*;
+	use crate::engine::{ SeatInfo , SystemDice };
+
+	#[test]
+	fn the_changes_and_the_old_view_make_the_new_one() {
+		let seat = |name: &str| SeatInfo { user_id: 0 , name: name.into() , character: "snail".into() , bot: false , level: String::new() };
+		let old = State::new( &mut SystemDice , &[ seat( "Ann" ) , seat( "Bob" ) ] , 100 , Park::standard() , Rules::Classic );
+		let stall = ( 0..old.owners.len() ).find( |at| old.park.price( *at ) > 0 ).unwrap();
+		let mut new = old.clone();
+		new.version += 1;
+		new.players[ 1 ].cash -= 3;
+		new.owners[ stall ] = Some( 1 );
+		let see = |state: &State| {
+			let mut view = view_for( state , Some( 0 ) );
+			view.stalls = Some( stalls( state , &view ) );
+			view
+		};
+		let there = difference( &see( &old ) , &see( &new ) ).unwrap();
+		assert_eq!( there[ "players" ] , json!( [ { "seat": 1 , "cash": new.players[ 1 ].cash } ] ) );
+		assert_eq!( ( &there[ "stalls" ][ 0 ][ "owner_name" ] , &there[ "version" ] ) , ( &json!( "Bob" ) , &json!( new.version ) ) );
+		assert!( there.get( "owners" ).is_none() && there.get( "phase" ).is_none() && there.get( "park" ).is_none() );
+		// Taken back, the stall is nobody's.
+		let back = difference( &see( &new ) , &see( &old ) ).unwrap();
+		assert_eq!( ( &back[ "stalls" ][ 0 ][ "space" ] , &back[ "stalls" ][ 0 ][ "owner" ] ) , ( &json!( stall ) , &Value::Null ) );
+	}
 }
