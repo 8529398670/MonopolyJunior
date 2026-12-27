@@ -247,6 +247,7 @@ g.tile-well .tile-price { text-anchor: start; }
 .voice-button:focus-visible { outline: 4px solid #1d4fd7; outline-offset: 3px; }
 .voice-panel.is-late { opacity: 0.85; }
 .is-asking .table-round, .is-asking .table-status, .is-asking .die { display: none; }
+.voice-agent-text { max-height: 20rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .voice-pace { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .surprise-card { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: min(15rem, 94%); padding: 1rem; border: 6px solid #f29ac0; border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); animation: card-in calc(0.35s * var(--pace, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.3); }
 .card-kind { font-size: 1.2rem; font-weight: 800; color: #a32462; }

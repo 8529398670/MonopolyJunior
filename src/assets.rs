@@ -357,7 +357,7 @@ pub fn check_static_dir( static_dir: &Path , protected: &[ &Path ] ) -> Result<(
 
 // ---- Types, tags, compression ----
 
-const TEXT_EXTENSIONS: [ &str; 13 ] = [
+const TEXT_EXTENSIONS: [ &str; 14 ] = [
 	"html",
 	"htm",
 	"css",
@@ -366,6 +366,7 @@ const TEXT_EXTENSIONS: [ &str; 13 ] = [
 	"json",
 	"svg",
 	"txt",
+	"md",
 	"map",
 	"xml",
 	"webmanifest",
@@ -394,6 +395,7 @@ pub fn content_type( name: &str ) -> &'static str {
 		"json" | "map" => "application/json",
 		"svg" => "image/svg+xml",
 		"txt" => "text/plain; charset=utf-8",
+		"md" => "text/markdown; charset=utf-8",
 		"xml" => "text/xml; charset=utf-8",
 		"webmanifest" => "application/manifest+json",
 		"yaml" | "yml" => "application/yaml",

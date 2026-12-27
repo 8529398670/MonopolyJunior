@@ -1537,6 +1537,11 @@ voice:
   pick_online: "{name} ({lang}, online)"
   try: "Hear the voice"
   try_text: "Your turn. Roll the die?"
+  agent_heading: "Voice agent"
+  agent_help: "An agent such as Claude can listen for the player's yes or no and send it. Paste these instructions into its CLAUDE.md or custom instructions. Connect it with the player's own account, and use only one agent for each player."
+  agent_copy: "Copy agent instructions"
+  agent_show: "Read the instructions"
+  agent_failed: "The instructions could not be loaded. Open this screen again."
   day_heading: "Today"
   day:
     questions: "Questions"

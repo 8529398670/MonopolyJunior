@@ -90,7 +90,7 @@ The switches:
 - The page that asks out loud also keeps the time. With none open, the game waits.
 - The time to answer starts at 6 seconds and follows the player's own answers, between 4 and 10. After four silences in a row the game asks once per question instead of twice, until the next answer.
 - The game never uses the microphone. To answer by voice, connect Claude to the game's MCP server and use its voice mode: Claude listens and sends yes or no with `answer_question`. It can also change the pace (`set_voice_pace`), pause the game (`pause_game`) and sum up the day (`get_day_summary`).
-- [VOICE_AGENT.md](VOICE_AGENT.md) has the instructions for a voice agent. Paste all of it into the agent's `CLAUDE.md`, or whatever it has for custom instructions. The agent must be connected with the player's own account, and each player has only one agent. It is easiest with "Ask out loud on this device" on: the game then talks and keeps the time, and the agent only listens.
+- [static/voice-agent.md](static/voice-agent.md) has the instructions for a voice agent, and the Yes or no play screen has a button that copies them. Paste all of it into the agent's `CLAUDE.md`, or whatever it has for custom instructions. The agent must be connected with the player's own account, and each player has only one agent. It is easiest with "Ask out loud on this device" on: the game then talks and keeps the time, and the agent only listens.
 - The Yes or no play screen has the pace controls and today's answers. It is meant for assistants, but anybody signed in to the account can use it.
 
 ### Run it

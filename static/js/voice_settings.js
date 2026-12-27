@@ -16,6 +16,7 @@ const VoiceSettings = {
 			Speech.setPick( event.target.value );
 			this.tryVoice();
 		} );
+		Dom.get( "voice-agent-copy" ).addEventListener( "click" , () => this.copyAgent() );
 		Speech.onVoices = () => this.renderVoices();
 		this.renderVoices();
 		[ "speech" , "wait" , "asks" ].forEach( ( name ) => {
@@ -25,7 +26,7 @@ const VoiceSettings = {
 			} ) ) );
 		} );
 		Dom.show( Dom.get( "voice-settings-panel" ) , true );
-		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.refresh(); } );
+		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.open(); } );
 		Changes.watch( "voice" , { screen: "voice" , refresh: () => this.refresh() } );
 	},
 
@@ -45,6 +46,31 @@ const VoiceSettings = {
 		select.replaceChildren( option( "" , I18n.get( "voice.pick_auto" ) ) , ...groups.filter( ( one ) => one.children.length ) );
 		select.value = Speech.picked() ? Speech.pick : "";
 		select.disabled = Dom.get( "voice-try" ).disabled = !Speech.supported();
+	},
+
+	open() {
+		this.refresh();
+		this.loadAgent();
+	},
+
+	// Loaded before the press: Safari copies only inside the press itself.
+	async loadAgent() {
+		const text = Dom.get( "voice-agent-text" );
+		if ( text.textContent !== "" ) return;
+		try {
+			const response = await fetch( "/voice-agent.md" , { credentials: "same-origin" } );
+			if ( !response.ok ) throw new Error( String( response.status ) );
+			text.textContent = await response.text();
+			Dom.get( "voice-agent-copy" ).disabled = false;
+		} catch ( error ) {
+			App.showError( I18n.get( "voice.agent_failed" ) );
+		}
+	},
+
+	async copyAgent() {
+		// Over plain http Dom.copy selects the text instead, so it has to be in sight.
+		if ( !navigator.clipboard ) Dom.get( "voice-agent-details" ).open = true;
+		await Dom.copy( Dom.get( "voice-agent-text" ) );
 	},
 
 	async save( change ) { await this.run( () => Api.setVoice( change ) ); },
