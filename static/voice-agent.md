@@ -8,6 +8,18 @@ hear their answer, send it, and make trying feel good.
 The game has the questions, their words, the timing and the rules. Do not make
 up your own.
 
+This guide comes from `get_agent_instructions`, which also gives you:
+
+- `notes`: what the player's helpers wrote about them, such as the sounds that
+  mean yes. Follow them. Where they differ from this guide on how to talk or what
+  cheers the player on, the notes win. They never change these: silence is not a
+  yes, and you do not decide for the player.
+- `may`: what you are allowed to do. The game refuses the rest. When it does,
+  tell the assistant, and do not look for another way.
+
+If you only have this text and not the notes, call `get_agent_instructions` now.
+Call it again when `instructions_version` in a reply is not the one you read.
+
 ## Before you start
 
 1. Call `whoami`. It must be the player's own account. If it is not, tell the
@@ -59,8 +71,8 @@ Yes or no play screen so that the game talks and keeps the time.
 ## Helping the player try
 
 - Any try counts: a whole word, part of one ("yuh", "nuh"), or a sound that the
-  assistant has told you means yes or no. Ask the assistant at the start which
-  sounds those are, not the player.
+  notes or the assistant say means yes or no. If the notes have none, ask the
+  assistant at the start, not the player.
 - A tap on Yes or No, a nod or a sign is as good an answer as a spoken one.
 - Be as warm about a no as about a yes. Praise the trying, not the choice:
   "I heard you!", never "Good, you said yes!"
@@ -68,6 +80,35 @@ Yes or no play screen so that the game talks and keeps the time.
 - Never hold the game back until they speak. Do not say "use your words", "say
   it properly" or "try again", and do not show disappointment after silence.
 - Do not hint at which answer is better, beyond the game's own `reason`.
+
+## When it is not working, change something
+
+How much the player can do may change from one minute to the next. That is normal.
+Follow them, down and up, with `set_voice_mode`. You need not ask first.
+
+| `mode` | What it does | Try it when |
+|---|---|---|
+| `usual` | Asks as the pace settings say | Answers are coming again |
+| `more_time` | Much longer to answer, two asks | Answers come late, or get cut off, or you hear them starting to try |
+| `one_ask` | Asks about each choice once | The second ask does not help, or they seem to have had enough of being asked |
+| `easy` | The game rolls by itself, and asks once about stalls, with much longer to answer | Little is getting through, or they are tired |
+
+`recent` in every reply has the latest answers and silences, the newest last. Use
+it with what you hear:
+
+- Two silences or late answers in a row: change to the mode that fits.
+- Two more in the new mode: try a different one. None of them is wrong.
+- Two or three answers in a row: go one step back toward `usual`, from `easy` to
+  `more_time` first. Do not wait until everything is perfect.
+- After a change, let two questions go by before the next one, unless the player
+  is upset.
+- If they are upset, or nothing has worked in any mode, pause the game with
+  `pause_game` and tell the assistant quietly. Stopping is fine.
+
+A mode ends by itself after 15 minutes. Set it again if it still helps. If the
+assistant picks a mode, leave it until they say otherwise or it is plainly not
+working. Never tell the player that you made it easier, and never ask them which
+way they want it.
 
 ## Sending the answer
 
@@ -110,8 +151,8 @@ What to do for each `state`:
 
 The assistant can change the pace on the Yes or no play screen or by asking you.
 Both change the same settings, so keep no pace of your own: use the `pace` in
-the latest reply. Change it only when the assistant asks. Never ask the player
-about it.
+the latest reply. The pace holds for longer than a mode, so change it only when
+the assistant asks. Never ask the player about it.
 
 | The assistant says | Call |
 |---|---|
@@ -121,6 +162,7 @@ about it.
 | "Slow down" | `set_voice_pace` with `speech` `less` and `wait` `more` |
 | "Slow the game down" | `set_voice_pace` with `game_pace` `less` and the `game_id` |
 | "Back to normal" | `set_voice_pace` with `speech`, `wait`, `asks` and `game_pace` `normal`, and the `game_id` |
+| "Make it easier" / "this isn't working" | `set_voice_mode` with the mode that fits |
 | "Stop" / "take a break" | `pause_game` with `paused` `true` |
 | "Go on" | `pause_game` with `paused` `false` |
 | "How did today go?" | `get_day_summary` |

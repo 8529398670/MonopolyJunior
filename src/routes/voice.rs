@@ -13,11 +13,11 @@ use crate::http::Ctx;
 use crate::logs::Kind;
 use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , Status };
-use crate::models::voice::{ self , Answer , Answerer , Pace , Settings , Step , Summary , words };
+use crate::models::voice::{ self , Answer , Answerer , Mode , Pace , Settings , Step , Summary , words };
 use crate::tables;
 
 /// The change topic of yes or no play's settings.
-const TOPIC: &str = "voice";
+pub( super ) const TOPIC: &str = "voice";
 /// How often a waiting call looks at the table again.
 const LOOK_EVERY: Duration = Duration::from_millis( 250 );
 /// How much longer than usual the game waits before it asks about a roll again.
@@ -69,12 +69,16 @@ pub struct QuestionsOut {
 	/// them, or you when nothing else does.
 	pub spoken_by: String,
 	pub pace: Pace,
+	/// The player's latest answers and silences, the newest last: how it is going right now.
+	pub recent: Vec<Answer>,
 	/// How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling.
 	pub ask_after_ms: u32,
 	/// The question the game last answered by itself, while take_late_answer can still reach it, or null.
 	pub late_move: Option<String>,
 	/// With answer_question and take_late_answer: whether the board changed.
 	pub changed: bool,
+	/// When it is not the one you read, call get_agent_instructions again.
+	pub instructions_version: u64,
 }
 
 fn place( c: &Ctx , id: &str , user_id: u64 ) -> Result<( String , String , u64 )> {
@@ -108,6 +112,8 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		ask_after_ms: 0,
 		late_move: game.late_question( user_id ).map( str::to_string ),
 		changed: false,
+		recent: day.recent(),
+		instructions_version: c.actor()?.user.agent.version,
 		pace,
 	};
 	let ( Some( state ) , Some( seat ) ) = ( &game.state , game.seat_of( user_id ) ) else { return Ok( out ) };
@@ -116,7 +122,7 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		return Ok( out );
 	}
 	out.state = if game.paused { Waiting::Paused } else { Waiting::Wait };
-	let Some( open ) = game.open_questions( user_id , settings.ask_roll ) else { return Ok( out ) };
+	let Some( open ) = game.open_questions( user_id , settings.asks_roll() ) else { return Ok( out ) };
 	out.state = if open.moves.is_empty() { Waiting::Default } else { Waiting::Ask };
 	out.default = Some( open.default );
 	if open.again {
@@ -164,7 +170,7 @@ fn get_questions( c: &Ctx , input: GetQuestionsIn ) -> Result<QuestionsOut> {
 	let until = Instant::now() + Duration::from_secs( input.wait_seconds );
 	loop {
 		let ( game , ask_roll ) =
-			scope.store.read( |tx| Ok( ( games::get( tx , &input.id )? , voice::settings( tx , user_id )?.ask_roll ) ) )?;
+			scope.store.read( |tx| Ok( ( games::get( tx , &input.id )? , voice::settings( tx , user_id )?.asks_roll() ) ) )?;
 		// A look wakes a table the server was restarted under.
 		tables::kick( &c.app , &scope.id , &game );
 		let is_waiting = game.status == Status::Playing
@@ -463,6 +469,29 @@ fn set_voice_pace( c: &Ctx , input: SetVoicePaceIn ) -> Result<VoiceOut> {
 		} )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
+	voice_out( c , user_id , &settings )
+}
+
+#[schema]
+pub struct SetVoiceModeIn {
+	pub mode: Mode,
+}
+
+/// Change how the game asks, right now: when it is not working, or when the player is ready for more
+/// again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again
+/// to keep it.
+#[route(
+	"POST /api/voice/mode",
+	summary = "Change how it asks right now",
+	tag = "Yes or no play",
+	mcp = "set_voice_mode",
+	mcp_note = "You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.",
+)]
+fn set_voice_mode( c: &Ctx , input: SetVoiceModeIn ) -> Result<VoiceOut> {
+	let user_id = c.user_id()?;
+	let settings = c.store()?.write( |tx| voice::change_settings( tx , user_id , |settings , _| settings.set_mode( input.mode ) ) )?;
+	c.app.changes.publish( &c.scope()?.id , TOPIC );
+	c.audit( Kind::Ui , "changed how yes or no play asks" , json!( { "mode": input.mode } ) );
 	voice_out( c , user_id , &settings )
 }
 

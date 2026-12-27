@@ -564,6 +564,8 @@
 					<section class="card">
 						<div class="card-body d-flex flex-column gap-3">
 							<h3 class="card-title mb-0" data-i18n="voice.pace_heading"></h3>
+							<div class="voice-pace"><span id="voice-mode-label" data-i18n="voice.mode"></span><div id="voice-mode" class="btn-group" role="group" aria-labelledby="voice-mode-label" data-write></div></div>
+							<p id="voice-mode-help" class="form-text mt-0 mb-0"></p>
 							<div class="voice-pace"><span><span id="voice-speech-label" data-i18n="voice.speech"></span> <strong id="voice-speech-now"></strong></span><div id="voice-speech" class="btn-group" role="group" aria-labelledby="voice-speech-label"></div></div>
 							<div class="voice-pace"><span><span id="voice-wait-label" data-i18n="voice.wait"></span> <strong id="voice-wait-now"></strong></span><div id="voice-wait" class="btn-group" role="group" aria-labelledby="voice-wait-label"></div></div>
 							<div class="voice-pace"><span><span id="voice-asks-label" data-i18n="voice.asks"></span> <strong id="voice-asks-now"></strong></span><div id="voice-asks" class="btn-group" role="group" aria-labelledby="voice-asks-label"></div></div>
@@ -580,10 +582,47 @@
 						<div class="card-body d-flex flex-column gap-3">
 							<h3 class="card-title mb-0" data-i18n="voice.agent_heading"></h3>
 							<p class="mb-0" data-i18n="voice.agent_help"></p>
-							<div><button id="voice-agent-copy" type="button" class="btn btn-outline-primary" data-i18n="voice.agent_copy" disabled></button></div>
-							<details id="voice-agent-details">
+							<form id="agent-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
+								<div>
+									<label for="agent-means_yes" class="form-label" data-i18n="voice.notes.means_yes"></label>
+									<textarea id="agent-means_yes" class="form-control" rows="1" maxlength="500" data-i18n-attr="placeholder:voice.notes.means_yes_example"></textarea>
+								</div>
+								<div>
+									<label for="agent-means_no" class="form-label" data-i18n="voice.notes.means_no"></label>
+									<textarea id="agent-means_no" class="form-control" rows="1" maxlength="500" data-i18n-attr="placeholder:voice.notes.means_no_example"></textarea>
+								</div>
+								<div>
+									<label for="agent-talk" class="form-label" data-i18n="voice.notes.talk"></label>
+									<textarea id="agent-talk" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.talk_example"></textarea>
+								</div>
+								<div>
+									<label for="agent-cheer" class="form-label" data-i18n="voice.notes.cheer"></label>
+									<textarea id="agent-cheer" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.cheer_example"></textarea>
+								</div>
+								<div>
+									<label for="agent-avoid" class="form-label" data-i18n="voice.notes.avoid"></label>
+									<textarea id="agent-avoid" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.avoid_example"></textarea>
+								</div>
+								<div>
+									<label for="agent-other" class="form-label" data-i18n="voice.notes.other"></label>
+									<textarea id="agent-other" class="form-control" rows="3" maxlength="2000" data-i18n-attr="placeholder:voice.notes.other_example"></textarea>
+								</div>
+								<div class="form-text mt-0" data-i18n="voice.notes_help"></div>
+								<div><button type="submit" class="btn btn-primary" data-i18n="voice.notes_save"></button></div>
+							</form>
+							<fieldset data-write>
+								<legend class="fs-6 fw-semibold" data-i18n="voice.may_heading"></legend>
+								<div id="agent-may" class="d-flex flex-column gap-2"></div>
+								<div class="form-text" data-i18n="voice.may_help"></div>
+							</fieldset>
+							<div>
+								<h4 class="fs-6 fw-semibold" data-i18n="voice.agent_connect"></h4>
+								<p id="voice-agent-text" class="voice-agent-text border rounded p-2" data-i18n="voice.agent_paste"></p>
+								<button id="voice-agent-copy" type="button" class="btn btn-outline-primary" data-i18n="voice.agent_copy"></button>
+							</div>
+							<details>
 								<summary data-i18n="voice.agent_show"></summary>
-								<pre id="voice-agent-text" class="voice-agent-text mt-2 mb-0"></pre>
+								<pre id="voice-agent-guide" class="voice-agent-guide mt-2 mb-0"></pre>
 							</details>
 						</div>
 					</section>

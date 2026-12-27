@@ -93,6 +93,9 @@ const Api = {
 	voice()                      { return this.request( "/api/voice" ); },
 	setVoice( change )           { return this.post( "/api/voice" , change ); },
 	setVoicePace( change )       { return this.post( "/api/voice/pace" , change ); },
+	setVoiceMode( mode )         { return this.post( "/api/voice/mode" , { mode: mode } ); },
+	agentInstructions()          { return this.request( "/api/voice/agent" ); },
+	setAgentInstructions( change ) { return this.post( "/api/voice/agent" , change ); },
 	voiceDay()                   { return this.request( "/api/voice/day" ); },
 	messages( id )               { return this.request( this.gamePath( id ) + "/messages" ); },
 

@@ -6285,7 +6285,10 @@ Text, as `image/png`.
 | POST | [`/api/games/{id}/speaking`](#post-apigamesidspeaking) | Speak the questions here | browser session or API key, anyone signed in |
 | GET | [`/api/voice`](#get-apivoice) | See your yes or no settings | browser session or API key, anyone signed in |
 | POST | [`/api/voice`](#post-apivoice) | Change your yes or no settings | browser session or API key, anyone signed in |
+| GET | [`/api/voice/agent`](#get-apivoiceagent) | Get the agent instructions | browser session or API key, anyone signed in |
+| POST | [`/api/voice/agent`](#post-apivoiceagent) | Change the agent instructions | browser session only, anyone signed in |
 | GET | [`/api/voice/day`](#get-apivoiceday) | See today's answers | browser session or API key, anyone signed in |
+| POST | [`/api/voice/mode`](#post-apivoicemode) | Change how it asks right now | browser session or API key, anyone signed in |
 | POST | [`/api/voice/pace`](#post-apivoicepace) | Change the pace | browser session or API key, anyone signed in |
 
 ### POST /api/games/{id}/answer
@@ -6325,10 +6328,12 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
 | `happened` | string | yes |  | What happened since the player last moved. Say it before the question. |
+| `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
 | `questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
+| `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
@@ -6369,10 +6374,12 @@ Use an answer that came after the game had made the default move. The game goes 
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
 | `happened` | string | yes |  | What happened since the player last moved. Say it before the question. |
+| `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
 | `questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
+| `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
@@ -6439,10 +6446,12 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
 | `happened` | string | yes |  | What happened since the player last moved. Say it before the question. |
+| `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
 | `questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
+| `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
@@ -6534,6 +6543,69 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
 
+### GET /api/voice/agent
+
+Get the agent instructions
+
+How to play for the player whose account this is: the guide, the notes about them, and what you may do. Read it before anything else, and follow it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_agent_instructions`](mcp.md#get_agent_instructions) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `guide` | string | yes |  | How to play with the player. It is the same for everyone, and the notes never change its rules. |
+| `instructions_version` | integer | yes |  | Goes up with every change. get_questions has it too: when it differs there, read these again. |
+| `may` | [`AgentMay`](#agentmay) | yes |  |  |
+| `notes` | [`AgentNotes`](#agentnotes) | yes |  | What this player's helpers wrote about them. |
+| `ok` | boolean | yes |  |  |
+
+### POST /api/voice/agent
+
+Change the agent instructions
+
+Change the notes and the switches; what is left out stays. Only a person signed in can: an agent cannot change its own instructions.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| MCP tool | None, HTTP only: An agent does not change its own instructions. |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `avoid` | string | no | at most 500 characters | What to avoid. |
+| `cheer` | string | no | at most 500 characters | What cheers the player on. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `may_chat` | boolean | no |  | Whether an agent may send, edit and delete messages. |
+| `may_modes` | boolean | no |  | Whether an agent may switch between the modes as it goes. |
+| `may_moves` | boolean | no |  | Whether an agent may move without a yes or no question. |
+| `may_pace` | boolean | no |  | Whether an agent may change the pace and the yes or no settings. |
+| `may_pause` | boolean | no |  | Whether an agent may pause the game and go on. |
+| `may_tables` | boolean | no |  | Whether an agent may open, start, end and change tables. |
+| `may_undo` | boolean | no |  | Whether an agent may undo and redo moves. |
+| `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
+| `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
+| `other` | string | no | at most 2000 characters | Anything else. |
+| `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `guide` | string | yes |  | How to play with the player. It is the same for everyone, and the notes never change its rules. |
+| `instructions_version` | integer | yes |  | Goes up with every change. get_questions has it too: when it differs there, read these again. |
+| `may` | [`AgentMay`](#agentmay) | yes |  |  |
+| `notes` | [`AgentNotes`](#agentnotes) | yes |  | What this player's helpers wrote about them. |
+| `ok` | boolean | yes |  |  |
+
 ### GET /api/voice/day
 
 See today's answers
@@ -6552,6 +6624,34 @@ The player's answers, silences and answer times today, in every game. For the pl
 |---|---|---|---|---|
 | `day` | [`VoiceDay`](#voiceday) | yes |  |  |
 | `ok` | boolean | yes |  |  |
+
+### POST /api/voice/mode
+
+Change how it asks right now
+
+Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_voice_mode`](mcp.md#set_voice_mode) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `mode` | [`VoiceMode`](#voicemode) | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
+| `ok` | boolean | yes |  |  |
+| `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `pace` | [`VoicePace`](#voicepace) | yes |  |  |
 
 ### POST /api/voice/pace
 
@@ -6639,6 +6739,29 @@ The shapes the routes above refer to by name.
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `usage` | string | yes |  |  |
 | `user_id` | integer | yes |  |  |
+
+### AgentMay
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `chat` | boolean | yes |  | Send, edit and delete messages. |
+| `modes` | boolean | yes |  | Switch between the modes with set_voice_mode, as it goes. |
+| `moves` | boolean | yes |  | Move without a yes or no question: game_move, set_autoplay and set_seat_bot. |
+| `pace` | boolean | yes |  | Change the pace, and the yes or no settings. |
+| `pause` | boolean | yes |  | Pause the game and go on. |
+| `tables` | boolean | yes |  | Open, start, end and change tables, and who sits at them. |
+| `undo` | boolean | yes |  | Undo and redo moves, and go back to an earlier one. |
+
+### AgentNotes
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `avoid` | string | yes |  | What to avoid. |
+| `cheer` | string | yes |  | What cheers the player on. |
+| `means_no` | string | yes |  | The sounds, words or signs that mean no. |
+| `means_yes` | string | yes |  | The sounds, words or signs that mean yes. |
+| `other` | string | yes |  | Anything else. |
+| `talk` | string | yes |  | What to call the player, and how to talk to them. |
 
 ### Avatar
 
@@ -7354,6 +7477,10 @@ One of these:
 | `user_id` | integer | yes |  |  |
 | `uses` | integer | yes |  | Visits so far. |
 
+### VoiceAnswer
+
+String.
+
 ### VoiceDay
 
 | Field | Type | Required | Limits | Description |
@@ -7368,11 +7495,16 @@ One of these:
 | `usual_answer_ms` | integer or null | yes |  | The usual time to answer, in milliseconds, or null when none was measured. |
 | `yes` | integer | yes |  |  |
 
+### VoiceMode
+
+String.
+
 ### VoicePace
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `asks` | integer | yes |  | How many times one choice is asked about before the game makes the default move: 1 or 2. |
+| `mode` | [`VoiceMode`](#voicemode) | yes |  | How the game asks right now. wait_ms and asks already follow it. |
 | `speech_rate` | number | yes |  | How fast the voice speaks; 0.9 is normal. |
 | `wait_ms` | integer | yes |  | How long to wait for an answer after a question, in milliseconds. |
 

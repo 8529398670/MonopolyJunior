@@ -19,6 +19,7 @@ pub fn check( c: &Ctx , route: &Route ) -> Result<()> {
 	}
 	let actor = c.actor.borrow();
 	who( op , actor.as_ref() , c.in_control() )?;
+	agent_may( op , actor.as_ref() )?;
 	drop( actor );
 	route.guards.iter().try_for_each( |guard| guard( c ) )
 }
@@ -55,6 +56,18 @@ fn who( op: &Op , actor: Option<&Actor> , in_control: bool ) -> Result<() , Refu
 		return Err( session_only() );
 	}
 	Ok( () )
+}
+
+/// What the account lets the agents that hold its keys do.
+fn agent_may( op: &Op , actor: Option<&Actor> ) -> Result<() , Refusal> {
+	let Some( actor ) = actor.filter( |actor| actor.key().is_some() ) else { return Ok( () ) };
+	if actor.user.agent.may.allows( op.method , op.path ) {
+		return Ok( () );
+	}
+	Err( forbidden(
+		code::FORBIDDEN,
+		"this is turned off for agents in this account's Agent Instructions: tell the player's assistant, and do not look for another way",
+	) )
 }
 
 pub fn not_authenticated() -> Refusal {
@@ -266,6 +279,17 @@ mod tests {
 		assert_eq!( refusal( admin , Some( &session( Role::User ) ) ) , Some( ( 403 , "not_admin" ) ) );
 		assert_eq!( refusal( admin , Some( &key( Role::Admin ) ) ) , None );
 		assert_eq!( refusal( Op { access: Access::Public , ..Op::NEW } , None ) , None );
+	}
+
+	#[test]
+	fn the_switches_hold_for_keys_and_not_for_people() {
+		let op = Op { method: "POST" , path: "/api/games/{id}/undo" , ..Op::NEW };
+		let mut agent = key( Role::User );
+		assert!( agent_may( &op , Some( &agent ) ).is_ok() );
+		agent.user.agent.may.undo = false;
+		assert_eq!( agent_may( &op , Some( &agent ) ).unwrap_err().status , 403 );
+		let person = Actor { via: Via::Session( Session::default() ) , ..agent };
+		assert!( agent_may( &op , Some( &person ) ).is_ok() );
 	}
 
 	#[test]

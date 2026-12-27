@@ -293,6 +293,85 @@
         ],
         "type": "object"
       },
+      "AgentMay": {
+        "properties": {
+          "chat": {
+            "description": "Send, edit and delete messages.",
+            "type": "boolean"
+          },
+          "modes": {
+            "description": "Switch between the modes with set_voice_mode, as it goes.",
+            "type": "boolean"
+          },
+          "moves": {
+            "description": "Move without a yes or no question: game_move, set_autoplay and set_seat_bot.",
+            "type": "boolean"
+          },
+          "pace": {
+            "description": "Change the pace, and the yes or no settings.",
+            "type": "boolean"
+          },
+          "pause": {
+            "description": "Pause the game and go on.",
+            "type": "boolean"
+          },
+          "tables": {
+            "description": "Open, start, end and change tables, and who sits at them.",
+            "type": "boolean"
+          },
+          "undo": {
+            "description": "Undo and redo moves, and go back to an earlier one.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chat",
+          "modes",
+          "moves",
+          "pace",
+          "pause",
+          "tables",
+          "undo"
+        ],
+        "type": "object"
+      },
+      "AgentNotes": {
+        "properties": {
+          "avoid": {
+            "description": "What to avoid.",
+            "type": "string"
+          },
+          "cheer": {
+            "description": "What cheers the player on.",
+            "type": "string"
+          },
+          "means_no": {
+            "description": "The sounds, words or signs that mean no.",
+            "type": "string"
+          },
+          "means_yes": {
+            "description": "The sounds, words or signs that mean yes.",
+            "type": "string"
+          },
+          "other": {
+            "description": "Anything else.",
+            "type": "string"
+          },
+          "talk": {
+            "description": "What to call the player, and how to talk to them.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "avoid",
+          "cheer",
+          "means_no",
+          "means_yes",
+          "other",
+          "talk"
+        ],
+        "type": "object"
+      },
       "Avatar": {
         "properties": {
           "color": {
@@ -3043,6 +3122,16 @@
         ],
         "type": "object"
       },
+      "VoiceAnswer": {
+        "enum": [
+          "yes",
+          "no",
+          "silence",
+          "late_yes",
+          "late_no"
+        ],
+        "type": "string"
+      },
       "VoiceDay": {
         "properties": {
           "by_assistant": {
@@ -3098,11 +3187,24 @@
         ],
         "type": "object"
       },
+      "VoiceMode": {
+        "enum": [
+          "usual",
+          "more_time",
+          "one_ask",
+          "easy"
+        ],
+        "type": "string"
+      },
       "VoicePace": {
         "properties": {
           "asks": {
             "description": "How many times one choice is asked about before the game makes the default move: 1 or 2.",
             "type": "integer"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/VoiceMode",
+            "description": "How the game asks right now. wait_ms and asks already follow it."
           },
           "speech_rate": {
             "description": "How fast the voice speaks; 0.9 is normal.",
@@ -3115,6 +3217,7 @@
         },
         "required": [
           "asks",
+          "mode",
           "speech_rate",
           "wait_ms"
         ],
@@ -13747,6 +13850,10 @@
                       "description": "What happened since the player last moved. Say it before the question.",
                       "type": "string"
                     },
+                    "instructions_version": {
+                      "description": "When it is not the one you read, call get_agent_instructions again.",
+                      "type": "integer"
+                    },
                     "late_move": {
                       "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
                       "type": [
@@ -13764,6 +13871,13 @@
                       "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
                       "items": {
                         "$ref": "#/components/schemas/VoiceQuestion"
+                      },
+                      "type": "array"
+                    },
+                    "recent": {
+                      "description": "The player's latest answers and silences, the newest last: how it is going right now.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceAnswer"
                       },
                       "type": "array"
                     },
@@ -13788,10 +13902,12 @@
                     "changed",
                     "default",
                     "happened",
+                    "instructions_version",
                     "late_move",
                     "ok",
                     "pace",
                     "questions",
+                    "recent",
                     "said",
                     "spoken_by",
                     "state",
@@ -14912,6 +15028,10 @@
                       "description": "What happened since the player last moved. Say it before the question.",
                       "type": "string"
                     },
+                    "instructions_version": {
+                      "description": "When it is not the one you read, call get_agent_instructions again.",
+                      "type": "integer"
+                    },
                     "late_move": {
                       "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
                       "type": [
@@ -14929,6 +15049,13 @@
                       "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
                       "items": {
                         "$ref": "#/components/schemas/VoiceQuestion"
+                      },
+                      "type": "array"
+                    },
+                    "recent": {
+                      "description": "The player's latest answers and silences, the newest last: how it is going right now.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceAnswer"
                       },
                       "type": "array"
                     },
@@ -14953,10 +15080,12 @@
                     "changed",
                     "default",
                     "happened",
+                    "instructions_version",
                     "late_move",
                     "ok",
                     "pace",
                     "questions",
+                    "recent",
                     "said",
                     "spoken_by",
                     "state",
@@ -15982,6 +16111,10 @@
                       "description": "What happened since the player last moved. Say it before the question.",
                       "type": "string"
                     },
+                    "instructions_version": {
+                      "description": "When it is not the one you read, call get_agent_instructions again.",
+                      "type": "integer"
+                    },
                     "late_move": {
                       "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
                       "type": [
@@ -15999,6 +16132,13 @@
                       "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
                       "items": {
                         "$ref": "#/components/schemas/VoiceQuestion"
+                      },
+                      "type": "array"
+                    },
+                    "recent": {
+                      "description": "The player's latest answers and silences, the newest last: how it is going right now.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceAnswer"
                       },
                       "type": "array"
                     },
@@ -16023,10 +16163,12 @@
                     "changed",
                     "default",
                     "happened",
+                    "instructions_version",
                     "late_move",
                     "ok",
                     "pace",
                     "questions",
+                    "recent",
                     "said",
                     "spoken_by",
                     "state",
@@ -23635,6 +23777,215 @@
         ]
       }
     },
+    "/api/voice/agent": {
+      "get": {
+        "description": "How to play for the player whose account this is: the guide, the notes about them, and what you may do. Read it before anything else, and follow it.",
+        "operationId": "get_api_voice_agent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "guide": {
+                      "description": "How to play with the player. It is the same for everyone, and the notes never change its rules.",
+                      "type": "string"
+                    },
+                    "instructions_version": {
+                      "description": "Goes up with every change. get_questions has it too: when it differs there, read these again.",
+                      "type": "integer"
+                    },
+                    "may": {
+                      "$ref": "#/components/schemas/AgentMay"
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "What this player's helpers wrote about them."
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "guide",
+                    "instructions_version",
+                    "may",
+                    "notes",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get the agent instructions",
+        "tags": [
+          "Yes or no play"
+        ]
+      },
+      "post": {
+        "description": "Change the notes and the switches; what is left out stays. Only a person signed in can: an agent cannot change its own instructions.",
+        "operationId": "post_api_voice_agent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "avoid": {
+                    "description": "What to avoid.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "cheer": {
+                    "description": "What cheers the player on.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "may_chat": {
+                    "description": "Whether an agent may send, edit and delete messages.",
+                    "type": "boolean"
+                  },
+                  "may_modes": {
+                    "description": "Whether an agent may switch between the modes as it goes.",
+                    "type": "boolean"
+                  },
+                  "may_moves": {
+                    "description": "Whether an agent may move without a yes or no question.",
+                    "type": "boolean"
+                  },
+                  "may_pace": {
+                    "description": "Whether an agent may change the pace and the yes or no settings.",
+                    "type": "boolean"
+                  },
+                  "may_pause": {
+                    "description": "Whether an agent may pause the game and go on.",
+                    "type": "boolean"
+                  },
+                  "may_tables": {
+                    "description": "Whether an agent may open, start, end and change tables.",
+                    "type": "boolean"
+                  },
+                  "may_undo": {
+                    "description": "Whether an agent may undo and redo moves.",
+                    "type": "boolean"
+                  },
+                  "means_no": {
+                    "description": "The sounds, words or signs that mean no.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "means_yes": {
+                    "description": "The sounds, words or signs that mean yes.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "other": {
+                    "description": "Anything else.",
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "talk": {
+                    "description": "What to call the player, and how to talk to them.",
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "guide": {
+                      "description": "How to play with the player. It is the same for everyone, and the notes never change its rules.",
+                      "type": "string"
+                    },
+                    "instructions_version": {
+                      "description": "Goes up with every change. get_questions has it too: when it differs there, read these again.",
+                      "type": "integer"
+                    },
+                    "may": {
+                      "$ref": "#/components/schemas/AgentMay"
+                    },
+                    "notes": {
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "What this player's helpers wrote about them."
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "guide",
+                    "instructions_version",
+                    "may",
+                    "notes",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change the agent instructions",
+        "tags": [
+          "Yes or no play"
+        ],
+        "x-mcp-http": "An agent does not change its own instructions."
+      }
+    },
     "/api/voice/day": {
       "get": {
         "description": "The player's answers, silences and answer times today, in every game. For the player's assistants.",
@@ -23681,6 +24032,96 @@
           }
         ],
         "summary": "See today's answers",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
+    "/api/voice/mode": {
+      "post": {
+        "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it.",
+        "operationId": "post_api_voice_mode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "mode": {
+                    "$ref": "#/components/schemas/VoiceMode"
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_roll": {
+                      "description": "Whether it asks before each roll. When false it rolls by itself.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether the game asks this account yes or no questions.",
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    }
+                  },
+                  "required": [
+                    "ask_roll",
+                    "ok",
+                    "on",
+                    "pace"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change how it asks right now",
         "tags": [
           "Yes or no play"
         ]

@@ -85,6 +85,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`game_move`](#game_move) | [`POST /api/games/{id}/move`](api.md#post-apigamesidmove) | any key | Make a move |
 | [`game_redo`](#game_redo) | [`POST /api/games/{id}/redo`](api.md#post-apigamesidredo) | any key | Redo a move |
 | [`game_undo`](#game_undo) | [`POST /api/games/{id}/undo`](api.md#post-apigamesidundo) | any key | Undo a move |
+| [`get_agent_instructions`](#get_agent_instructions) | [`GET /api/voice/agent`](api.md#get-apivoiceagent) | any key | Get the agent instructions |
 | [`get_board`](#get_board) | [`GET /api/board`](api.md#get-apiboard) | any key | See a park's spaces |
 | [`get_conversation`](#get_conversation) | [`GET /api/conversations/{user_id}`](api.md#get-apiconversationsuser_id) | any key | Read a conversation |
 | [`get_day_summary`](#get_day_summary) | [`GET /api/voice/day`](api.md#get-apivoiceday) | any key | See today's answers |
@@ -130,6 +131,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`set_voice_mode`](#set_voice_mode) | [`POST /api/voice/mode`](api.md#post-apivoicemode) | any key | Change how it asks right now |
 | [`set_voice_pace`](#set_voice_pace) | [`POST /api/voice/pace`](api.md#post-apivoicepace) | any key | Change the pace |
 | [`set_voice_settings`](#set_voice_settings) | [`POST /api/voice`](api.md#post-apivoice) | any key | Change your yes or no settings |
 | [`start_game`](#start_game) | [`POST /api/games/{id}/start`](api.md#post-apigamesidstart) | any key | Start the game |
@@ -1467,6 +1469,21 @@ Take back the latest move, whoever made it. The computer players wait until some
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters | The table's id, from list_games. |
 
+## get_agent_instructions
+
+How to play for the player whose account this is: the guide, the notes about them, and what you may do. Read it before anything else, and follow it.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/voice/agent`](api.md#get-apivoiceagent) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## get_board
 
 A park: every space in walking order, with what it costs.
@@ -2260,6 +2277,22 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
 
+## set_voice_mode
+
+Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/mode`](api.md#post-apivoicemode) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `mode` | string | yes | one of `usual`, `more_time`, `one_ask`, `easy` |  |
+
 ## set_voice_pace
 
 Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. "Talk slower" is speech less; "give her more time" is wait more; "slow the game down" is game_pace less; "ask less" is asks less; "slow down" alone is speech less with wait more; "go back to normal" is normal for all four. Confirm in a few words, such as "Okay, slower."
@@ -2377,4 +2410,5 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/owner/instances/{iid}/rename`](api.md#post-apiownerinstancesiidrename) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/owner/instances/{iid}/users/{user_id}/move`](api.md#post-apiownerinstancesiidusersuser_idmove) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`POST /api/portal/owner-login-link`](api.md#post-apiportalowner-login-link) | ProjectPortal's own call: a way in as the owner is never an agent's tool. |
+| [`POST /api/voice/agent`](api.md#post-apivoiceagent) | An agent does not change its own instructions. |
 | [`POST /mcp`](api.md#post-mcp) | The MCP endpoint itself. |

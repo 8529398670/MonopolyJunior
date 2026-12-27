@@ -100,6 +100,10 @@
       "route": "POST /api/portal/owner-login-link"
     },
     {
+      "reason": "An agent does not change its own instructions.",
+      "route": "POST /api/voice/agent"
+    },
+    {
       "reason": "The MCP endpoint itself.",
       "route": "POST /mcp"
     }
@@ -3237,6 +3241,24 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "Get the agent instructions"
+      },
+      "description": "How to play for the player whose account this is: the guide, the notes about them, and what you may do. Read it before anything else, and follow it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_agent_instructions",
+      "route": "GET /api/voice/agent",
+      "title": "Get the agent instructions"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "See a park's spaces"
       },
       "description": "A park: every space in walking order, with what it costs.",
@@ -4849,6 +4871,37 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change how it asks right now"
+      },
+      "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "usual",
+              "more_time",
+              "one_ask",
+              "easy"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "name": "set_voice_mode",
+      "route": "POST /api/voice/mode",
+      "title": "Change how it asks right now"
     },
     {
       "adminOnly": false,

@@ -55,8 +55,10 @@ const Voice = {
 		const was = this.settings;
 		this.settings = await Api.voice();
 		VoiceSettings.render();
-		if ( !was || was.on !== this.settings.on || was.ask_roll !== this.settings.ask_roll ) this.again();
+		if ( !was || was.on !== this.settings.on || this.asksRoll( was ) !== this.asksRoll( this.settings ) ) this.again();
 	},
+
+	asksRoll( settings ) { return settings.ask_roll && settings.pace.mode !== "easy"; },
 
 	setAloud( on ) {
 		this.aloud = on;

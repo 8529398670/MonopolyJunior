@@ -201,12 +201,12 @@ pub fn manifest_json( routes: &[ &RouteDoc ] ) -> ( Value , Vec<String> ) {
 pub fn instructions( base_url: &str , api_doc: bool ) -> String {
 	let base = base_url.trim_end_matches( '/' );
 	let mut text = format!(
-		"To play yes or no with a player: call get_questions, listen for their yes or no, send it with \
+		"To play yes or no with a player: call get_agent_instructions first and follow it. Then call get_questions, listen for their yes or no, send it with \
          answer_question, and go on from its reply; with state wait, call get_questions with \
          wait_seconds 20. When spoken_by is game, the game asks out loud and handles silence: do not \
          ask again. When it is you, say what happened and ask the first question only; leave \
          pace.wait_ms for an answer; after silence ask once more with the reason if pace.asks is 2, \
-         then send default. Silence is not a yes. set_voice_pace, \
+         then send default. Silence is not a yes. When it is not working, change set_voice_mode. set_voice_pace, \
          pause_game and set_voice_settings are for the player's assistants. These tools are this app's HTTP API, one route each, run with your key's role. For \
          bulk work (many calls), large data, or a route with no tool, call mint_api_key: it \
          returns a short-lived API key (one hour unless you ask for up to 24) and this server's \

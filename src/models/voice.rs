@@ -19,6 +19,17 @@ pub const WAIT_START_MS: u32 = 6_000;
 /// Added to how long the player takes, so an answer is not cut off.
 const WAIT_EXTRA_MS: u32 = 2_000;
 const WAIT_STEP_MS: u32 = 1_500;
+/// The wait of the modes that give more time, and the least they add.
+const WAIT_LONG_MS: u32 = 12_000;
+const WAIT_LONGEST_MS: u32 = 15_000;
+const WAIT_LONG_EXTRA_MS: u32 = 5_000;
+/// The wait follows this many of the latest questions, so that a hard stretch
+/// does not set it for the rest of the day.
+const WAIT_LOOKS_BACK: usize = 10;
+/// How many of the latest answers an agent is shown.
+const RECENT: usize = 6;
+/// A mode ends by itself after this long, unless it is set again.
+const MODE_MINUTES: i64 = 15;
 /// Silences in a row before each choice is asked about only once.
 const QUIET_AFTER: usize = 4;
 /// In quiet play, every so many choices are asked about twice again.
@@ -35,6 +46,21 @@ pub enum Step {
 	More,
 	Less,
 	Normal,
+}
+
+/// How the game asks right now. It changes at once, in either direction, and goes back to usual by
+/// itself after 15 minutes.
+#[schema( name = "VoiceMode" )]
+pub enum Mode {
+	/// As the pace settings say.
+	Usual,
+	/// Much longer to answer, and two asks.
+	MoreTime,
+	/// Each choice is asked about once.
+	OneAsk,
+	/// The least to answer: the game rolls by itself, and asks about stalls once with much longer to
+	/// answer.
+	Easy,
 }
 
 /// Who gave an answer.
@@ -72,6 +98,8 @@ pub struct Settings {
 	wait_ms: Option<u32>,
 	asks: Option<u32>,
 	set_on: String,
+	mode: Option<Mode>,
+	mode_until: Option<Time>,
 	/// The page's distance from UTC, so a day starts at the player's midnight.
 	utc_offset_min: Option<i64>,
 }
@@ -85,6 +113,8 @@ impl Default for Settings {
 			wait_ms: None,
 			asks: None,
 			set_on: String::new(),
+			mode: None,
+			mode_until: None,
 			utc_offset_min: None,
 		}
 	}
@@ -120,6 +150,8 @@ pub struct Pace {
 	pub asks: u32,
 	/// How fast the voice speaks; 0.9 is normal.
 	pub speech_rate: f64,
+	/// How the game asks right now. wait_ms and asks already follow it.
+	pub mode: Mode,
 }
 
 /// One day in numbers.
@@ -167,6 +199,21 @@ impl Settings {
 		self.utc_offset_min != Some( minutes )
 	}
 
+	pub fn set_mode( &mut self , mode: Mode ) {
+		self.mode_until = Some( Time::now().plus_minutes( MODE_MINUTES ) );
+		self.mode = Some( mode );
+	}
+
+	pub fn mode_now( &self ) -> Mode {
+		let is_on = self.mode_until.is_some_and( |until| !until.is_past() );
+		self.mode.filter( |_| is_on ).unwrap_or( Mode::Usual )
+	}
+
+	/// Whether rolling is asked about right now.
+	pub fn asks_roll( &self ) -> bool {
+		self.ask_roll && self.mode_now() != Mode::Easy
+	}
+
 	pub fn step_speech( &mut self , step: Step ) {
 		self.speech = match step {
 			Step::More => ( self.speech + 1 ).min( SPEECH_RATES.len() - 1 ),
@@ -178,7 +225,7 @@ impl Settings {
 	/// A person's change to the wait or the number of asks holds until the
 	/// day ends; `day` is today's.
 	pub fn step_day( &mut self , day: &Day , wait: Option<Step> , asks: Option<Step> ) {
-		let now = self.pace( day );
+		let now = self.usual_pace( day );
 		if self.set_on != day.date {
 			( self.wait_ms , self.asks ) = ( None , None );
 			self.set_on.clone_from( &day.date );
@@ -200,11 +247,27 @@ impl Settings {
 	}
 
 	pub fn pace( &self , day: &Day ) -> Pace {
+		let mut pace = self.usual_pace( day );
+		pace.mode = self.mode_now();
+		if matches!( pace.mode , Mode::MoreTime | Mode::Easy ) {
+			pace.wait_ms = ( pace.wait_ms + WAIT_LONG_EXTRA_MS ).clamp( WAIT_LONG_MS , WAIT_LONGEST_MS );
+		}
+		match pace.mode {
+			Mode::Usual => {}
+			Mode::MoreTime => pace.asks = 2,
+			Mode::OneAsk | Mode::Easy => pace.asks = 1,
+		}
+		pace
+	}
+
+	/// The pace without the mode.
+	fn usual_pace( &self , day: &Day ) -> Pace {
 		let set_today = self.set_on == day.date;
 		Pace {
 			wait_ms: self.wait_ms.filter( |_| set_today ).unwrap_or_else( || day.wait_ms() ),
 			asks: self.asks.filter( |_| set_today ).unwrap_or_else( || day.asks() ),
 			speech_rate: SPEECH_RATES[ self.speech.min( SPEECH_RATES.len() - 1 ) ],
+			mode: Mode::Usual,
 		}
 	}
 }
@@ -212,14 +275,24 @@ impl Settings {
 impl Day {
 	/// How long the answers took, shortest first. A silence says nothing about
 	/// how long to wait, so it never makes the wait shorter.
-	fn times( &self ) -> Vec<u32> {
-		let mut times: Vec<u32> = self.entries.iter().filter( |entry| !entry.answer.is_late() ).filter_map( |entry| entry.ms ).collect();
+	fn times( entries: &[ Entry ] ) -> Vec<u32> {
+		let mut times: Vec<u32> = entries.iter().filter( |entry| !entry.answer.is_late() ).filter_map( |entry| entry.ms ).collect();
 		times.sort_unstable();
 		times
 	}
 
+	/// The latest answers and silences, the newest last.
+	pub fn recent( &self ) -> Vec<Answer> {
+		self.latest( RECENT ).iter().map( |entry| entry.answer ).collect()
+	}
+
+	fn latest( &self , count: usize ) -> &[ Entry ] {
+		&self.entries[ self.entries.len().saturating_sub( count ) .. ]
+	}
+
 	fn wait_ms( &self ) -> u32 {
-		let times = self.times();
+		let latest = self.latest( WAIT_LOOKS_BACK );
+		let times = Day::times( latest );
 		// A few quick answers do not yet mean that she is always quick.
 		let usual = match times.len() {
 			0 => WAIT_START_MS,
@@ -228,7 +301,7 @@ impl Day {
 				if count < 3 { slow.max( WAIT_START_MS ) } else { slow }
 			}
 		};
-		let late = self.entries.iter().filter( |entry| entry.answer.is_late() );
+		let late = latest.iter().filter( |entry| entry.answer.is_late() );
 		let late = late.map( |entry| entry.ms.unwrap_or( WAIT_START_MS ).saturating_add( WAIT_EXTRA_MS ) ).max().unwrap_or( 0 );
 		usual.max( late ).clamp( WAIT_MIN_MS , WAIT_MAX_MS )
 	}
@@ -254,7 +327,7 @@ impl Day {
 
 	pub fn summary( &self ) -> Summary {
 		let count = |of: &dyn Fn( &Entry ) -> bool| self.entries.iter().filter( |entry| of( entry ) ).count();
-		let times = self.times();
+		let times = Day::times( &self.entries );
 		let late = count( &|entry| entry.answer.is_late() );
 		Summary {
 			date: self.date.clone(),
@@ -315,6 +388,39 @@ mod tests {
 
 	fn silences( count: usize ) -> Day {
 		day( ( 0..count ).map( |_| entry( Answer::Silence , None ) ).collect() )
+	}
+
+	#[test]
+	fn a_hard_stretch_does_not_set_the_wait_for_the_day() {
+		let settings = Settings::default();
+		let mut entries = vec![ entry( Answer::LateYes , Some( 9_000 ) ) ];
+		assert_eq!( settings.pace( &day( entries.clone() ) ).wait_ms , WAIT_MAX_MS );
+		entries.extend( vec![ entry( Answer::Yes , Some( 1_000 ) ); WAIT_LOOKS_BACK ] );
+		assert_eq!( settings.pace( &day( entries ) ).wait_ms , WAIT_MIN_MS );
+	}
+
+	#[test]
+	fn a_mode_holds_at_once_and_lapses() {
+		let today = day( vec![] );
+		let mut settings = Settings::default();
+		let with = |settings: &Settings| {
+			let pace = settings.pace( &today );
+			( pace.wait_ms , pace.asks , settings.asks_roll() )
+		};
+		let usual = with( &settings );
+		assert_eq!( usual , ( WAIT_START_MS , 2 , true ) );
+		settings.set_mode( Mode::MoreTime );
+		assert_eq!( with( &settings ) , ( WAIT_LONG_MS , 2 , true ) );
+		settings.set_mode( Mode::OneAsk );
+		assert_eq!( with( &settings ) , ( WAIT_START_MS , 1 , true ) );
+		settings.set_mode( Mode::Easy );
+		assert_eq!( with( &settings ) , ( WAIT_LONG_MS , 1 , false ) );
+		// A step of the pace starts from the usual one, not from the mode's.
+		settings.step_day( &today , Some( Step::More ) , None );
+		assert_eq!( settings.wait_ms , Some( WAIT_START_MS + WAIT_STEP_MS ) );
+		settings.step_day( &today , Some( Step::Normal ) , None );
+		settings.mode_until = Some( Time::now().plus_minutes( -1 ) );
+		assert_eq!( with( &settings ) , usual );
 	}
 
 	#[test]

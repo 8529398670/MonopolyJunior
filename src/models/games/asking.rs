@@ -127,7 +127,7 @@ impl Game {
 
 /// Takes a yes, a no or a silence for the question that is open.
 pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answered> {
-	let ask_roll = voice::settings( tx , user_id )?.ask_roll;
+	let ask_roll = voice::settings( tx , user_id )?.asks_roll();
 	let mut by_game = None;
 	let mut is_asked = false;
 	let game = change( tx , id , |game| {

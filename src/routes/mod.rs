@@ -4,6 +4,7 @@
 mod account;
 mod account_move;
 mod admin;
+mod agent;
 mod api_keys;
 mod appearance;
 mod avatar;

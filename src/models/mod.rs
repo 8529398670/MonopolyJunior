@@ -26,6 +26,7 @@ pub mod user_data;
 pub mod users;
 pub mod view_links;
 
+pub mod agent;
 pub mod appearance;
 pub mod files;
 pub mod ip_names;

@@ -56,6 +56,7 @@ pub struct User {
 	pub theme_id: String,
 	pub avatar: Option<super::avatar::Avatar>,
 	pub play: super::play_settings::PlaySettings,
+	pub agent: super::agent::AgentSettings,
 }
 
 impl User {
