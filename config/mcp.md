@@ -2165,6 +2165,7 @@ Change how the table looks, moves and sounds for you; what is left out stays. No
 | `sound` | boolean | no |  | Play sound effects. |
 | `symbols` | boolean | no |  | Show each pair's symbol on its color. |
 | `tints` | boolean | no |  | Give the special spaces, such as the corners, a color of their own. |
+| `upright_top` | boolean | no |  | With the color toward the middle, keep what is on the top row upright instead of upside down. |
 
 ## set_seat_bot
 

@@ -177,6 +177,7 @@
 g.tile-well .tile-price { text-anchor: start; }
 /* On a small board, where names are hidden, prices are larger to stay readable. */
 .table-board:not(.is-named) .tile-price { font-size: 21px; }
+.table-board:not(.is-named) .tile-face.is-flipped .tile-price { transform: translateY(5px); }
 .tile-name { display: none; font: 600 12px var(--bs-body-font-family); fill: var(--tile-ink); text-anchor: middle; }
 /* The picture fills its space, and shrinks to make room for the name. It says itself where it goes (js/board.js). */
 .tile-picture { transform: var(--bare); }

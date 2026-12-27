@@ -1267,6 +1267,7 @@ play:
     shape: "Shape of the spaces"
     edges: "Edges of the spaces"
     band: "Color strip"
+    upright_top: "Keep the top row upright"
     ground: "Background"
     middle: "Middle of the board"
     property_pictures: "Pictures on the properties"

@@ -38,6 +38,7 @@ const Play = {
 		const on = Nav.current() === "play";
 		document.documentElement.classList.toggle( "play-mode" , on );
 		Dom.show( Dom.get( "play-bar" ) , on );
+		Dom.show( Dom.get( "play-panel-toggle" ) , on );
 		if ( !on || ( this.game && this.game.id !== this.id() ) ) this.close();
 		if ( on ) this.load();
 	},

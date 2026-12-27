@@ -10,6 +10,7 @@ const PlaySettings = {
 		shape: [ "long" , "square" ],
 		edges: [ "straight" , "rounded" ],
 		band: [ "inner" , "top" ],
+		upright_top: null,
 		ground: [ "quiet" , "colorful" ],
 		middle: [ "sketch" , "drawings" , "picture" , "empty" ],
 		property_pictures: null,
@@ -83,6 +84,8 @@ const PlaySettings = {
 		Play.showPlayers();
 		Table.fit();
 		Object.entries( this.options ).forEach( ( [ name , values ] ) => { Dom.get( "option-" + name )[ values ? "value" : "checked" ] = mine[ name ]; } );
+		// Everything is upright already with the color on top.
+		Dom.show( Dom.get( "option-upright_top" ).parentElement , mine.band === "inner" );
 		const button = Dom.get( "play-sound" );
 		const text = I18n.get( mine.sound ? "play.sound_off" : "play.sound_on" );
 		button.setAttribute( "aria-label" , text );

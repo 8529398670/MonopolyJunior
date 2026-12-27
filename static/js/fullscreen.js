@@ -1,4 +1,4 @@
-// The button at the right end of the top bar that gives the app the whole
+// The button at the right of the top bar that gives the app the whole
 // screen. A browser that cannot do that for a page (an iPhone's) has no button.
 const Fullscreen = {
 	init() {

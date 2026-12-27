@@ -4533,6 +4533,10 @@
           "tints": {
             "description": "Give the special spaces, such as the corners, a color of their own.",
             "type": "boolean"
+          },
+          "upright_top": {
+            "description": "With the color toward the middle, keep what is on the top row upright instead of upside down.",
+            "type": "boolean"
           }
         },
         "type": "object"

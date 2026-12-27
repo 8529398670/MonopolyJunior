@@ -14,6 +14,8 @@ pub struct PlaySettingsRow {
 	pub shape: Shape,
 	pub edges: Edges,
 	pub band: Band,
+	/// With the color toward the middle, keep what is on the top row upright instead of upside down.
+	pub upright_top: bool,
 	pub ground: Ground,
 	pub middle: Middle,
 	/// Show pictures on the spaces somebody can own as part of a pair.
@@ -43,6 +45,7 @@ impl From<PlaySettings> for PlaySettingsRow {
 			shape: play.shape,
 			edges: play.edges,
 			band: play.band,
+			upright_top: play.upright_top,
 			ground: play.ground,
 			middle: play.middle,
 			property_pictures: play.property_pictures,
@@ -67,6 +70,9 @@ pub struct SetPlaySettingsIn {
 	pub edges: Option<Edges>,
 	#[field( omit )]
 	pub band: Option<Band>,
+	/// With the color toward the middle, keep what is on the top row upright instead of upside down.
+	#[field( omit )]
+	pub upright_top: Option<bool>,
 	#[field( omit )]
 	pub ground: Option<Ground>,
 	#[field( omit )]
@@ -124,6 +130,7 @@ fn set_play_settings( c: &Ctx , input: SetPlaySettingsIn ) -> Result<PlaySetting
 			play.shape = input.shape.unwrap_or( play.shape );
 			play.edges = input.edges.unwrap_or( play.edges );
 			play.band = input.band.unwrap_or( play.band );
+			play.upright_top = input.upright_top.unwrap_or( play.upright_top );
 			play.ground = input.ground.unwrap_or( play.ground );
 			play.middle = input.middle.unwrap_or( play.middle );
 			play.property_pictures = input.property_pictures.unwrap_or( play.property_pictures );

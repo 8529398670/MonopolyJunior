@@ -46,7 +46,7 @@
 			<span class="navbar-text small d-none d-md-inline" data-i18n="app.tagline"></span>
 			<!-- At a table (js/play.js): its name in the lobby and the players once it
 			     has started (js/table.js), unless this person hides them, undo and
-			     redo, and the side panel. -->
+			     redo, and the sound. -->
 			<div id="play-bar" class="play-bar" hidden>
 				<h2 id="play-name" class="play-name h6 mb-0 text-truncate"></h2>
 				<div id="table-players" class="table-players" role="list" data-i18n-attr="aria-label:play.tab_players" hidden></div>
@@ -56,7 +56,6 @@
 				</div>
 				<div id="play-manage" class="d-none d-md-block flex-shrink-0" data-write></div>
 				<button id="play-sound" type="button" class="btn app-icon-button flex-shrink-0"><i class="bi bi-volume-up-fill" aria-hidden="true"></i></button>
-				<button id="play-panel-toggle" type="button" class="btn app-icon-button position-relative" aria-controls="play-side" data-i18n-attr="aria-label:play.panel,title:play.panel"><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i><span id="play-panel-dot" class="news-dot" hidden></span></button>
 			</div>
 			<div id="app-nav" class="d-flex align-items-center gap-2" hidden>
 				<!-- The app's own top-level links go here. Your account is in the
@@ -64,6 +63,8 @@
 			</div>
 			<!-- js/fullscreen.js shows it where the browser can. -->
 			<button id="fullscreen-toggle" type="button" class="btn app-icon-button flex-shrink-0" hidden><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+			<!-- The side panel of a table (js/play.js), at the end, over the panel. -->
+			<button id="play-panel-toggle" type="button" class="btn app-icon-button position-relative flex-shrink-0" aria-controls="play-side" hidden data-i18n-attr="aria-label:play.panel,title:play.panel"><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i><span id="play-panel-dot" class="news-dot" hidden></span></button>
 		</div>
 	</nav>
 

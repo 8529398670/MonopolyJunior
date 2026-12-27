@@ -67,6 +67,8 @@ pub struct PlaySettings {
 	pub shape: Shape,
 	pub edges: Edges,
 	pub band: Band,
+	/// With the color toward the middle, keep what is on the top row upright instead of upside down.
+	pub upright_top: bool,
 	pub ground: Ground,
 	pub middle: Middle,
 	/// Show pictures on the spaces somebody can own as part of a pair.
@@ -96,6 +98,7 @@ impl Default for PlaySettings {
 			shape: Shape::Long,
 			edges: Edges::Straight,
 			band: Band::Inner,
+			upright_top: true,
 			ground: Ground::Quiet,
 			middle: Middle::Sketch,
 			property_pictures: true,
@@ -136,15 +139,16 @@ mod tests {
 			play.property_pictures = false;
 			play.sound = false;
 			play.hide_players = true;
+			play.upright_top = false;
 		} ) ).unwrap();
 		let ( ann , bob ) = store.read( |tx| Ok( ( users::require( tx , ann )?.play , users::require( tx , bob )?.play ) ) ).unwrap();
-		assert!( matches!( ann.shape , Shape::Square ) && !ann.property_pictures && !ann.sound && ann.names && ann.hide_players );
-		assert!( matches!( bob.shape , Shape::Long ) && bob.property_pictures && bob.sound && !bob.hide_players );
+		assert!( matches!( ann.shape , Shape::Square ) && !ann.property_pictures && !ann.sound && ann.names && ann.hide_players && !ann.upright_top );
+		assert!( matches!( bob.shape , Shape::Long ) && bob.property_pictures && bob.sound && !bob.hide_players && bob.upright_top );
 	}
 
 	#[test]
 	fn what_was_never_chosen_is_the_default() {
 		let old: User = serde_json::from_str( r#"{ "id": 4 , "play": { "look": "full" , "center": false , "sound": false } }"# ).unwrap();
-		assert!( matches!( old.play.middle , Middle::Sketch ) && !old.play.sound && old.play.names && !old.play.hide_players );
+		assert!( matches!( old.play.middle , Middle::Sketch ) && !old.play.sound && old.play.names && !old.play.hide_players && old.play.upright_top );
 	}
 }

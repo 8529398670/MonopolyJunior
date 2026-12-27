@@ -41,7 +41,7 @@ const Board = {
 
 	// Changes the look; the next draw() starts afresh when that shows on the board.
 	setLook( look ) {
-		const key = [ "shape" , "edges" , "band" , "ground" , "middle" , "property_pictures" , "other_pictures" , "prices" , "coins" , "symbols" , "tints" ].map( ( name ) => look[ name ] ).join( "|" );
+		const key = [ "shape" , "edges" , "band" , "upright_top" , "ground" , "middle" , "property_pictures" , "other_pictures" , "prices" , "coins" , "symbols" , "tints" ].map( ( name ) => look[ name ] ).join( "|" );
 		this.look = Object.assign( {} , look );
 		if ( this.lookKey === key ) return;
 		this.lookKey = key;
@@ -202,7 +202,8 @@ const Board = {
 	// Where the last line of a space stands: its middle and its baseline.
 	footAt( at ) {
 		const [ left , top , across , down ] = this.room( at );
-		return [ left + across / 2 , top + down - ( this.look.shape === "square" ? 5 : 8 ) ];
+		const edge = this.look.shape === "square" ? 5 : 8;
+		return [ left + across / 2 , this.flipped( at ) ? top + edge + 10 : top + down - edge ];
 	},
 
 	// The last line of a space. The well's is drawn by setWell.
@@ -218,11 +219,19 @@ const Board = {
 	// The gap around a round space.
 	gap() { return this.look.edges === "rounded" ? 5 : 0; },
 
+	// Whether a space is in the top row and upright there, with the colors
+	// toward the middle everywhere.
+	uprightTop( at ) { return this.look.band === "inner" && this.look.upright_top && this.place( at , this.tall )[ 1 ] === 0; },
+
+	// Whether a space is laid out from the bottom up, with its color and name at
+	// the bottom and its price at the top: an upright stall in the top row.
+	flipped( at ) { return this.spaces[ at ].group != null && this.uprightTop( at ); },
+
 	// How far a space is turned, in degrees. As on the printed board, its top is
 	// towards the middle and a corner stands on its point; with the color along
-	// the top, every space is upright.
+	// the top, every space is upright, and the top row can be by itself.
 	turn( at ) {
-		if ( this.look.band === "top" ) return 0;
+		if ( this.look.band === "top" || this.uprightTop( at ) ) return 0;
 		const [ column , row ] = this.place( at , this.tall );
 		const [ across , down ] = this.size( this.tall );
 		const [ left , top , right , low ] = [ column === 0 , row === 0 , column === across - 1 , row === down - 1 ];
@@ -260,6 +269,7 @@ const Board = {
 	split( at ) {
 		const [ x , y , wide , high ] = this.body( at );
 		const deep = this.look.shape === "square" ? 24 : 30;
+		if ( this.flipped( at ) ) return { band: [ x , y + high - deep , wide , deep ] , rest: [ x , y , wide , high - deep ] };
 		return { band: [ x , y , wide , deep ] , rest: [ x , y + deep , wide , high - deep ] };
 	},
 
@@ -296,7 +306,7 @@ const Board = {
 		face.push( ...this.footer( space , at , pictured ) );
 		return [
 			n( "rect" , { x: gap , y: gap , width: wide - 2 * gap , height: high - 2 * gap , rx: round , class: "tile-ground" + ( look.tints ? " tile-" + space.kind : "" ) } ),
-			n( "g" , { class: "tile-face" , transform: this.facing( at ) } , face ),
+			n( "g" , { class: "tile-face" + ( this.flipped( at ) ? " is-flipped" : "" ) , transform: this.facing( at ) } , face ),
 			n( "rect" , { x: gap + 3 , y: gap + 3 , width: wide - 2 * gap - 6 , height: high - 2 * gap - 6 , rx: Math.max( 0 , round - 3 ) , class: "tile-ring" } ),
 		];
 	},
@@ -304,7 +314,8 @@ const Board = {
 	// The part of a space that is turned.
 	face( at ) { return this.tiles[ at ].querySelector( ".tile-face" ); },
 
-	// The name right under the color, the last line at the bottom and the picture between them.
+	// The name right under the color, the last line at the bottom and the
+	// picture between them; the other way up on a flipped space.
 	pictureAndName( space , at ) {
 		const [ left , top , across , down ] = this.room( at );
 		const lines = this.lines( this.name( at ) );
@@ -318,9 +329,11 @@ const Board = {
 		const bare = Math.min( across , open , 112 ) - 12;
 		const at100 = ( size , y ) => "translate(" + ( middle - size / 2 ) + "px, " + y + "px) scale(" + size / 100 + ")";
 		const picture = Art.image( space.image , 100 , { class: "tile-picture" } );
-		picture.style.setProperty( "--named" , at100( named , top + above + ( free - named ) / 2 ) );
-		picture.style.setProperty( "--bare" , at100( bare , top + ( open - bare ) / 2 ) );
-		return [ picture , this.label( lines , middle , top + 12 , step ) ];
+		const flipped = this.flipped( at );
+		const before = flipped ? this.foot( space , true ) + edge : above;
+		picture.style.setProperty( "--named" , at100( named , top + before + ( free - named ) / 2 ) );
+		picture.style.setProperty( "--bare" , at100( bare , top + ( flipped ? down - open : 0 ) + ( open - bare ) / 2 ) );
+		return [ picture , this.label( lines , middle , flipped ? top + down - 5 - ( lines.length - 1 ) * step : top + 12 , step ) ];
 	},
 
 	// Without a picture the name is larger, in the same place.
@@ -330,7 +343,8 @@ const Board = {
 		const lines = this.lines( this.name( at ) );
 		const size = Math.min( 18 , down / ( 1.2 * lines.length ) , ( across - 8 ) / ( 0.6 * Math.max( ...lines.map( ( line ) => line.length ) ) ) );
 		const step = size * 1.15;
-		const label = this.label( lines , left + across / 2 , top + 3 + size * 0.85 , step );
+		const first = this.flipped( at ) ? top + all - 3 - size * 0.25 - ( lines.length - 1 ) * step : top + 3 + size * 0.85;
+		const label = this.label( lines , left + across / 2 , first , step );
 		label.classList.add( "is-alone" );
 		label.style.fontSize = size + "px";
 		return label;
