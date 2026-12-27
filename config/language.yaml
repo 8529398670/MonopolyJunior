@@ -1192,6 +1192,9 @@ games:
     p2500: "Normal"
     p4000: "Slow"
     p6000: "Very slow"
+    p10000: "Extra slow, one thing at a time"
+    p15000: "Super slow, one thing at a time"
+    p25000: "Slowest, one thing at a time"
   park_label: "Board"
   rules_label: "Rules"
   rules:
@@ -1300,6 +1303,7 @@ play:
   motion_values:
     full: "Everything"
     gentle: "Gentle"
+    soft: "Extra gentle"
     none: "None"
   mine: "Just for you"
   mine_help: "Saved to your account. Nobody else's table changes."

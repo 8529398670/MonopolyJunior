@@ -29,7 +29,7 @@ A table can be opened with the 2006 rules instead
 - The host can take a player out of the lobby, and take a game back to any move from its replay.
 - Each person has their own settings for the table, in its options and kept on their account (`src/models/play_settings.rs`). Each part is a choice of its own: the shape and edges of the spaces, the color strip, whether the top row stays upright, the background, the middle, pictures on the properties and on the other spaces, names, prices, coins, pair symbols, colors on the special spaces, hiding the players in the top bar, the animations and the sound effects.
 - It starts with long, straight spaces like the printed board's on a quiet background, with light drawings in the middle.
-- The table's speed sets both the computer's pause and the animations. At the two slow speeds the die rocks instead of tumbling, and the computer waits until its last move has been shown.
+- The table's speed sets both the computer's pause and the animations. At the two slow speeds the die rocks instead of tumbling, and the computer waits until its last move has been shown. The three speeds below those (`static/js/steady.js`) show one thing at a time, each with a rest after it.
 - Sound effects are switched on and off from the bar at the top of a table, or in its options.
 - Someone watching can ask to take over a computer player's seat; the host answers.
 - People can write to each other privately on the Messages screen, and set an icon, an emoji or a photo as their picture on the Account screen.
@@ -131,7 +131,7 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 | `src/routes/voice.rs`, `src/speakers.rs` | Its API, and which page speaks |
 | `static/js/speech.js`, `voice.js`, `voice_settings.js` | The voice, the questions at the table, and the settings screen |
 | `static/js/art.js` | The pictures drawn in code |
-| `static/js/board.js`, `table.js`, `play.js` | The board, its animation, and the screen around it |
+| `static/js/board.js`, `table.js`, `steady.js`, `play.js` | The board, its animation, and the screen around it |
 | `config/language.yaml` | Every word on the screen, except the names in `layouts/` |
 
 The server is built from the `rust-webserver` template.

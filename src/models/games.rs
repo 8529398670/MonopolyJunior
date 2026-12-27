@@ -28,7 +28,8 @@ pub use undo::{ Undo , go_back , redo_move , resume , undo_move };
 
 pub const NAME_MAX_CHARS: usize = 60;
 /// How long a move stays up before a computer player's next, in milliseconds.
-pub const PACES: [ u32; 5 ] = [ 800 , 1500 , 2500 , 4000 , 6000 ];
+pub const PACES: [ u32; 8 ] = [ 800 , 1500 , PACE_NORMAL , 4000 , 6000 , 10_000 , 15_000 , 25_000 ];
+pub const PACE_NORMAL: u32 = 2500;
 
 /// Who a player can be. The page draws them (static/js/characters.js).
 pub const CHARACTERS: [ &str; 6 ] = [ "snail" , "toad" , "robin" , "beetle" , "hedgehog" , "newt" ];
@@ -282,7 +283,7 @@ fn check_pace( pace_ms: u32 ) -> Result<()> {
 	if PACES.contains( &pace_ms ) {
 		return Ok( () );
 	}
-	Err( invalid_field( "pace_ms" , "pace_ms must be 800, 1500, 2500, 4000 or 6000" ).into() )
+	Err( invalid_field( "pace_ms" , "pace_ms must be 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000" ).into() )
 }
 
 pub struct NewGame<'a> {

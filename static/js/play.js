@@ -232,6 +232,12 @@ const Play = {
 		return node.classList.contains( "active" ) && node.offsetParent !== null;
 	},
 
+	// What the side panel says now, or nothing while it is away.
+	paneText() {
+		const pane = [ "players" , "log" ].find( ( name ) => this.paneShown( name ) );
+		return pane ? Dom.get( "play-pane-" + pane ).textContent : "";
+	},
+
 	paneOpened() {
 		this.renderSide();
 		if ( this.paneShown( "chat" ) ) Chat.toEnd();
@@ -261,8 +267,11 @@ const Play = {
 		if ( !game ) return;
 		const lobby = game.status === "lobby";
 		Dom.show( Dom.get( "play-undo-group" ) , game.may_undo && !lobby );
-		Dom.get( "play-undo" ).disabled = !game.can_undo;
-		Dom.get( "play-redo" ).disabled = !game.can_redo;
+		// At the slowest speeds these wait for the move to be shown.
+		if ( !Table.running || !Steady.beat() ) {
+			Dom.get( "play-undo" ).disabled = !game.can_undo;
+			Dom.get( "play-redo" ).disabled = !game.can_redo;
+		}
 		this.renderManage();
 		this.renderPlayers();
 		this.renderLog();

@@ -157,7 +157,7 @@ pub struct CreateGameIn {
 	/// money goes to the bank, the well is a resting place, and a stall you cannot afford is left alone.
 	#[field( default = Rules::Classic )]
 	pub rules: Rules,
-	/// How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.
+	/// How long each move stays up before a computer player's next: 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds. The last three show one thing at a time.
 	#[field( default = 2500 )]
 	pub pace_ms: u32,
 	/// Ask people before a stall is bought. The printed rules buy it at once.
@@ -524,7 +524,7 @@ fn set_autoplay( c: &Ctx , input: AutoplayIn ) -> Result<GameOut> {
 pub struct GameOptionsIn {
 	#[field( path , min_length = 1 , error = "invalid game id" )]
 	pub id: String,
-	/// 800, 1500, 2500, 4000 or 6000 milliseconds before each computer move.
+	/// 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time.
 	#[field( omit )]
 	pub pace_ms: Option<u32>,
 	/// Rounds until the park closes: 25, 50, 100, or 0 for never.

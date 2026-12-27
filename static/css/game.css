@@ -219,6 +219,7 @@ g.tile-well .tile-price { text-anchor: start; }
 .die.is-tumbling { animation: die-tumble 0.32s linear infinite; }
 /* At the slow speeds. */
 .die.is-rocking { animation: die-rock calc(0.255s * var(--pace, 1)) ease-in-out infinite alternate; }
+@keyframes die-sway { 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 @keyframes die-rock { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 @keyframes die-tumble { 25% { transform: translateY(-14px) rotate(80deg); } 50% { transform: rotate(180deg); } 75% { transform: translateY(-8px) rotate(270deg); } 100% { transform: rotate(360deg); } }
 .btn-roll { min-width: 9rem; min-height: 3.5rem; padding: 0.4rem 2rem; border: 0; border-radius: var(--app-radius-pill); background: #c8372d; color: #fff; font-size: 1.6rem; font-weight: 800; box-shadow: 0 5px 0 #8c211a; }
@@ -254,6 +255,7 @@ g.tile-well .tile-price { text-anchor: start; }
 .card-kind { font-size: 1.2rem; font-weight: 800; color: #a32462; }
 .card-art { width: 6rem; height: 6rem; }
 .card-words { font-weight: 600; }
+@keyframes card-fade { from { opacity: 0; } }
 @keyframes card-in { from { transform: rotateY(90deg) scale(0.6); } }
 .table-info, .table-result { position: absolute; z-index: 4; max-height: 100%; overflow-y: auto; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); }
 .table-info { width: min(19rem, 100%); padding: 1rem; align-items: center; }
@@ -355,6 +357,17 @@ g.tile-well .tile-price { text-anchor: start; }
 .rule-art { flex: none; display: flex; align-items: center; justify-content: center; width: 5rem; height: 5rem; border-radius: var(--app-radius); background: #e3f4d7; }
 .rule-art svg { width: 3.8rem; height: 3.8rem; }
 .rule-roll .rule-art svg { border-radius: 22%; background: #fffdf7; color: #c8372d; }
+
+/* The slowest speeds: every movement ends well before its beat does. */
+.is-steady .token { transition-duration: calc(var(--beat) * 0.5); }
+.is-steady .die.is-rocking { animation: die-sway calc(var(--beat) * 0.8) ease-in-out; }
+.is-steady .surprise-card { animation: card-fade calc(var(--beat) * 0.7) ease-in-out; }
+.is-steady .tile.is-hit .tile-ground { animation-duration: calc(var(--beat) * 0.8); }
+.is-steady .btn-roll, .is-steady .table-choices .btn { transition-duration: calc(var(--beat) * 0.5); }
+.is-steady .table-status { transition: background-color calc(var(--beat) * 0.5) ease-in-out; }
+/* Extra gentle, at any speed. */
+.is-soft .surprise-card { animation: card-fade 0.8s ease-in-out; }
+.is-soft .tile.is-choice .tile-ring, .is-soft .tile.is-hit .tile-ground { animation: none; }
 
 /* The person's own setting for the same. */
 .is-still .token { transition: none; }

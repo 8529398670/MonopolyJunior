@@ -89,7 +89,11 @@ const Table = {
 		const other = !this.game || this.game.id !== game.id;
 		this.game = game;
 		// The animations that style.css runs keep the same pace.
-		Dom.get( "table-play" ).style.setProperty( "--pace" , this.pace() );
+		const play = Dom.get( "table-play" );
+		play.style.setProperty( "--pace" , this.pace() );
+		play.classList.toggle( "is-steady" , Steady.beat() > 0 );
+		if ( Steady.beat() ) play.style.setProperty( "--beat" , Steady.beat() + "ms" );
+		else play.style.removeProperty( "--beat" );
 		if ( !view ) return;
 		this.live = view;
 		if ( this.replaying ) return;
@@ -148,11 +152,15 @@ const Table = {
 				return;
 			}
 			for ( const entry of lines ) {
-				await this.step( entry , view );
+				await ( Steady.beat() ? Steady : this ).step( entry , view );
 				if ( run !== this.run ) return;
 			}
 			this.shown.version = version;
-			this.shown.round = view.round;
+			if ( !Steady.beat() ) this.shown.round = view.round;
+			else if ( this.target.version === version ) {
+				await Steady.arrive();
+				if ( run !== this.run ) return;
+			}
 		}
 		const line = this.shown.line;
 		this.shown = this.copy( this.target );
@@ -171,13 +179,16 @@ const Table = {
 	// How long a move takes to show at the table's speed, against the usual.
 	// src/tables.rs has the same numbers, to leave each move its time.
 	pace() {
-		const pace = { 800: 0.35 , 1500: 0.6 , 4000: 1.7 , 6000: 2.6 }[ this.game.pace_ms ] || 1;
+		const pace = { 800: 0.35 , 1500: 0.6 , 4000: 1.7 , 6000: 2.6 , 10000: 4 , 15000: 6.5 , 25000: 10 }[ this.game.pace_ms ] || 1;
 		return this.replaying ? Math.max( 1 , pace ) : pace;
 	},
 
 	// At the slow speeds, or for who wants it, nothing flickers: the die rocks,
 	// and one coin flies.
-	calm() { return this.pace() > 1 || PlaySettings.mine.motion === "gentle"; },
+	calm() { return this.pace() > 1 || PlaySettings.mine.motion === "gentle" || this.soft(); },
+
+	// Nothing rocks, hops, flies or flashes: things fade, and players glide.
+	soft() { return PlaySettings.mine.motion === "soft"; },
 
 	// Nothing moves, by the device's setting or the person's own.
 	still() { return this.reduced.matches || PlaySettings.mine.motion === "none"; },
@@ -297,10 +308,18 @@ const Table = {
 			await this.wait( 500 );
 			return;
 		}
-		const around = Board.spaces.length;
-		const steps = ( args.to - args.from + around ) % around;
-		for ( let count = 1; count <= steps; count += 1 ) {
-			player.at = ( args.from + count ) % around;
+		const path = this.path( args );
+		const steps = path.length;
+		if ( this.soft() ) {
+			const time = steps * ( steps > 8 ? 110 : 210 );
+			player.at = args.to;
+			Board.glide( this.shown.players , seat , path , time * this.speed() );
+			Sound.play( "hop" );
+			await this.wait( time );
+			if ( run !== this.run ) return;
+			this.paintTokens();
+		} else for ( const at of path ) {
+			player.at = at;
 			this.paintTokens();
 			Board.hop( seat , 190 * this.speed() );
 			Sound.play( "hop" );
@@ -310,6 +329,18 @@ const Table = {
 		}
 		this.hideCard();
 		await this.wait( 150 );
+	},
+
+	// The spaces a move goes over, the last one included.
+	path( args ) {
+		const around = Board.spaces.length;
+		return Array.from( { length: ( args.to - args.from + around ) % around } , ( each , count ) => ( args.from + count + 1 ) % around );
+	},
+
+	// What has just changed fades in, at the slowest speeds or for who wants it.
+	soften( node ) {
+		if ( !node || !node.animate || this.still() || !( Steady.beat() || this.soft() ) ) return;
+		node.animate( [ { opacity: 0.1 } , {} ] , { duration: Steady.beat() ? 0.5 * Steady.beat() : 400 * this.speed() , easing: "ease-in-out" } );
 	},
 
 	face( value ) {
@@ -323,7 +354,7 @@ const Table = {
 		Sound.play( "roll" );
 		if ( !this.still() ) {
 			const calm = this.calm();
-			die.classList.add( calm ? "is-rocking" : "is-tumbling" );
+			if ( !this.soft() ) die.classList.add( calm ? "is-rocking" : "is-tumbling" );
 			if ( calm ) await this.wait( 510 );
 			else {
 				for ( let turn = 0; turn < 6; turn += 1 ) {
@@ -334,6 +365,7 @@ const Table = {
 			die.classList.remove( "is-tumbling" , "is-rocking" );
 		}
 		this.face( value );
+		this.soften( die );
 		await this.wait( 420 );
 	},
 
@@ -346,17 +378,19 @@ const Table = {
 		return ( purse || Board.tokens[ seat ] ).getBoundingClientRect();
 	},
 
-	// Up to five coins, or one when calm, from one place on the screen to another.
+	// Up to five coins, or one when calm, from one place on the screen to
+	// another. Whether any flew.
 	fly( from , to , amount ) {
-		if ( this.still() || !document.body.animate ) return;
+		if ( this.still() || this.soft() || !document.body.animate ) return false;
 		for ( let count = 0; count < Math.min( this.calm() ? 1 : 5 , amount ); count += 1 ) {
 			const coin = Art.picture( "coin" , "flyer" );
 			document.body.appendChild( coin );
 			const point = ( box ) => "translate(" + ( box.left + box.width / 2 - 12 ) + "px, " + ( box.top + box.height / 2 - 12 ) + "px)";
 			const move = coin.animate( [ { transform: point( from ) } , { transform: point( to ) } ],
-				{ duration: 620 * this.speed() , delay: count * 70 * this.speed() , easing: "cubic-bezier(0.4, 0, 0.3, 1)" , fill: "both" } );
+				{ duration: Steady.beat() ? 0.8 * Steady.beat() : 620 * this.speed() , delay: count * 70 * this.speed() , easing: "cubic-bezier(0.4, 0, 0.3, 1)" , fill: "both" } );
 			move.onfinish = move.oncancel = () => coin.remove();
 		}
+		return true;
 	},
 
 	// ---- drawing ---------------------------------------------------------------
@@ -439,15 +473,19 @@ const Table = {
 		else if ( now.phase === "buy" ) status = Words.fill( mine ? "table.buy_yours" : "table.buy_theirs" , { name: turn.name , space: Board.name( turn.at ) , price: Board.spaces[ turn.at ].price } );
 		else status = mine ? I18n.get( "table.your_turn" ) : Words.fill( "table.their_turn" , { name: turn.name } );
 		const line = Dom.get( "table-line" );
-		if ( line.textContent !== now.line ) Dom.text( line , now.line );
 		const said = Dom.get( "table-status" );
-		if ( said.textContent !== status ) Dom.text( said , status );
+		[ [ line , now.line ] , [ said , status ] ].filter( ( [ node , text ] ) => node.textContent !== text ).forEach( ( [ node , text ] ) => {
+			Dom.text( node , text );
+			this.soften( node );
+		} );
 
 		const roll = Dom.get( "table-roll" );
 		const paused = Boolean( this.game && this.game.paused );
 		const may = legal.roll && !this.rolling && !paused;
 		if ( may && roll.disabled ) Sound.play( "turn" );
-		Dom.show( roll , now.you != null && !over && !this.replaying && !asking && now.phase === "roll" );
+		// At the slowest speeds it comes back by itself, once all else is shown.
+		const waits = Steady.beat() > 0 && !settled && roll.hidden;
+		Dom.show( roll , now.you != null && !over && !this.replaying && !asking && !waits && now.phase === "roll" );
 		roll.disabled = !may;
 		const choices = this.rolling || asking || paused ? [] : legal.place;
 		Board.setChoices( choices );
@@ -467,7 +505,7 @@ const Table = {
 		if ( !over || this.replaying ) Dom.show( Dom.get( "table-result" ) , false );
 		const closing = now.closing > 0 ? Words.fill( "table.round_of" , { round: now.round , closing: now.closing } ) : Words.fill( "table.round" , { round: now.round } );
 		Dom.text( Dom.get( "table-round" ) , closing );
-		Dom.get( "felt" ).classList.toggle( "is-mine" , mine && !over && settled );
+		Dom.get( "felt" ).classList.toggle( "is-mine" , mine && !over && ( settled || ( Steady.beat() > 0 && !this.replaying ) ) );
 	},
 
 	showCard( args , line ) {

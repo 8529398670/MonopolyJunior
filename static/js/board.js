@@ -466,7 +466,17 @@ const Board = {
 	},
 
 	// Everyone's place, spread out where several share a space.
-	setTokens( players , turn ) {
+	// Where a player's piece stands, beside whoever shares the space.
+	spot( players , seat , at ) {
+		const here = players.map( ( other , index ) => index ).filter( ( index ) => index === seat || players[ index ].at === at );
+		const spread = here.length === 1 ? [ 0 , 12 ] : [ [ -22 , 0 ] , [ 22 , 14 ] , [ -20 , 30 ] , [ 22 , -14 ] ][ here.indexOf( seat ) ];
+		const [ x , y ] = this.center( at );
+		return "translate(" + ( x + spread[ 0 ] ) + "px, " + ( y + spread[ 1 ] ) + "px)" + ( here.length > 1 ? " scale(0.8)" : " scale(1)" );
+	},
+
+	// With only, a seat, every other piece stays as it is. Whether one moved.
+	setTokens( players , turn , only ) {
+		let moved = false;
 		while ( this.tokens.length > players.length ) this.tokens.pop().remove();
 		players.forEach( ( player , seat ) => {
 			let token = this.tokens[ seat ];
@@ -485,13 +495,25 @@ const Board = {
 				this.tokens[ seat ] = token;
 				this.layer.appendChild( token );
 			}
-			const here = players.map( ( other , index ) => index ).filter( ( index ) => players[ index ].at === player.at );
-			const spread = here.length === 1 ? [ 0 , 12 ] : [ [ -22 , 0 ] , [ 22 , 14 ] , [ -20 , 30 ] , [ 22 , -14 ] ][ here.indexOf( seat ) ];
-			const [ x , y ] = this.center( player.at );
-			token.style.transform = "translate(" + ( x + spread[ 0 ] ) + "px, " + ( y + spread[ 1 ] ) + "px)" + ( here.length > 1 ? " scale(0.8)" : "" );
+			if ( only == null || only === seat ) {
+				const was = token.style.transform;
+				token.style.transform = this.spot( players , seat , player.at );
+				moved = moved || token.style.transform !== was;
+			}
 			token.classList.toggle( "is-turn" , seat === turn );
 		} );
 		if ( turn != null && this.tokens[ turn ] && this.layer.lastChild !== this.tokens[ turn ] ) this.layer.appendChild( this.tokens[ turn ] );
+		return moved;
+	},
+
+	// A piece goes along a path in one even movement; the others stay.
+	glide( players , seat , path , duration ) {
+		const token = this.tokens[ seat ];
+		if ( !token || path.length === 0 ) return;
+		const from = token.style.transform;
+		const stops = path.map( ( at ) => this.spot( players , seat , at ) );
+		token.style.transform = stops[ stops.length - 1 ];
+		if ( token.animate ) token.animate( [ from , ...stops ].map( ( transform ) => ( { transform: transform } ) ) , { duration: duration , easing: "ease-in-out" } );
 	},
 
 	hop( seat , duration ) {

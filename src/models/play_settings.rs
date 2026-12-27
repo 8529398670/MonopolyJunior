@@ -57,6 +57,8 @@ pub enum Motion {
 	Full,
 	/// The die rocks instead of tumbling, and one coin flies instead of five.
 	Gentle,
+	/// Nothing rocks, hops, flies or flashes: things fade, and players glide to their new space.
+	Soft,
 	/// Players appear on their new space, and nothing else moves.
 	None,
 }

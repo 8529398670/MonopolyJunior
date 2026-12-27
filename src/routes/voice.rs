@@ -12,7 +12,7 @@ use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
 use crate::models::games::asking::{ self , Reply , parts };
-use crate::models::games::{ self , Game , Options , PACES , Status };
+use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
 use crate::models::voice::{ self , Answer , Answerer , Mode , Pace , Settings , Step , Summary , words };
 use crate::tables;
 
@@ -495,14 +495,14 @@ fn set_voice_mode( c: &Ctx , input: SetVoiceModeIn ) -> Result<VoiceOut> {
 	voice_out( c , user_id , &settings )
 }
 
-/// The table's next pace: PACES goes from fast to slow, and its middle one is normal.
+/// The table's next pace: PACES goes from fast to slow.
 fn next_pace( now: u32 , step: Step ) -> u32 {
-	let at = PACES.iter().position( |pace| *pace == now ).unwrap_or( PACES.len() / 2 );
-	PACES[ match step {
-		Step::More => at.saturating_sub( 1 ),
-		Step::Less => ( at + 1 ).min( PACES.len() - 1 ),
-		Step::Normal => PACES.len() / 2,
-	} ]
+	let Some( at ) = PACES.iter().position( |pace| *pace == now ) else { return PACE_NORMAL };
+	match step {
+		Step::More => PACES[ at.saturating_sub( 1 ) ],
+		Step::Less => PACES[ ( at + 1 ).min( PACES.len() - 1 ) ],
+		Step::Normal => PACE_NORMAL,
+	}
 }
 
 #[schema]
@@ -526,7 +526,9 @@ mod tests {
 	#[test]
 	fn the_table_pace_steps_and_stops_at_its_ends() {
 		assert_eq!( next_pace( 2500 , Step::Less ) , 4000 );
-		assert_eq!( next_pace( 6000 , Step::Less ) , 6000 );
+		assert_eq!( next_pace( 6000 , Step::Less ) , 10_000 );
+		assert_eq!( next_pace( 25_000 , Step::Less ) , 25_000 );
+		assert_eq!( next_pace( 25_000 , Step::Normal ) , 2500 );
 		assert_eq!( next_pace( 800 , Step::More ) , 800 );
 		assert_eq!( next_pace( 800 , Step::Normal ) , 2500 );
 	}

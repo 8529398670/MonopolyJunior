@@ -439,6 +439,7 @@
         "enum": [
           "full",
           "gentle",
+          "soft",
           "none"
         ],
         "type": "string"
@@ -13466,7 +13467,7 @@
                   },
                   "pace_ms": {
                     "default": 2500,
-                    "description": "How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.",
+                    "description": "How long each move stays up before a computer player's next: 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds. The last three show one thing at a time.",
                     "type": "integer"
                   },
                   "park": {
@@ -15750,7 +15751,7 @@
                     "type": "string"
                   },
                   "pace_ms": {
-                    "description": "800, 1500, 2500, 4000 or 6000 milliseconds before each computer move.",
+                    "description": "800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time.",
                     "type": "integer"
                   },
                   "undo_all": {

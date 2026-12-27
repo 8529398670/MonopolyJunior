@@ -5,7 +5,7 @@ const Games = {
 	rows: [],
 	next: null,
 	character: "snail",
-	paces: [ 800 , 1500 , 2500 , 4000 , 6000 ],
+	paces: [ 800 , 1500 , 2500 , 4000 , 6000 , 10000 , 15000 , 25000 ],
 	closings: [ 25 , 50 , 100 , 0 ],
 	parks: [],
 	rules: [ "classic" , "standard" ],

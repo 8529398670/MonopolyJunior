@@ -4727,7 +4727,7 @@ Open a table and take its first seat. You are its host.
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
-| `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
+| `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds. The last three show one thing at a time. |
 | `park` | [`GamePark`](#gamepark) | no | default `1990` | The park to play in; list_boards has them. |
 | `rules` | [`GameRules`](#gamerules) | no | default `classic` | The rules to play by. In classic (1990), shows and the puddle pay into the well, whoever lands there takes what is in it, and not being able to afford a stall ends the game. In standard (2006), that money goes to the bank, the well is a resting place, and a stall you cannot afford is left alone. |
 
@@ -5198,7 +5198,7 @@ Change a table's options at any time; what is left out stays. Only the host or a
 | `ask_buy` | boolean | no |  | Whether people are asked before a stall is bought. |
 | `closing` | integer | no |  | Rounds until the park closes: 25, 50, 100, or 0 for never. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `pace_ms` | integer | no |  | 800, 1500, 2500, 4000 or 6000 milliseconds before each computer move. |
+| `pace_ms` | integer | no |  | 800, 1500, 2500, 4000, 6000, 10000, 15000 or 25000 milliseconds before each computer move. The last three show one thing at a time. |
 | `undo_all` | boolean | no |  | Whether everyone seated may undo, not only the host. |
 
 **Reply 200**: Success
