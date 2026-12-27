@@ -3563,6 +3563,23 @@
         ],
         "type": "string"
       },
+      "VoiceShowing": {
+        "properties": {
+          "in_ms": {
+            "description": "How long from now until the player can see it, in milliseconds. An estimate.",
+            "type": "integer"
+          },
+          "text": {
+            "description": "What to say about it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "in_ms",
+          "text"
+        ],
+        "type": "object"
+      },
       "VoiceState": {
         "enum": [
           "ask",
@@ -14314,7 +14331,7 @@
     },
     "/api/games/{id}/answer": {
       "post": {
-        "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one.",
+        "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what the move did, and the next question when one is open already.",
         "operationId": "post_api_games_id_answer",
         "parameters": [
           {
@@ -14425,7 +14442,7 @@
                       ]
                     },
                     "happened": {
-                      "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
+                      "description": "What is new since your last call and already on the player's screen. Say it before the question.",
                       "type": "string"
                     },
                     "instructions_version": {
@@ -14471,6 +14488,13 @@
                       "$ref": "#/components/schemas/VoiceScreen",
                       "description": "What the player's own screen shows."
                     },
+                    "showing": {
+                      "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceShowing"
+                      },
+                      "type": "array"
+                    },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                       "type": "string"
@@ -14511,6 +14535,7 @@
                     "recent",
                     "said",
                     "screen",
+                    "showing",
                     "spoken_by",
                     "state",
                     "tone",
@@ -15790,7 +15815,7 @@
                       ]
                     },
                     "happened": {
-                      "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
+                      "description": "What is new since your last call and already on the player's screen. Say it before the question.",
                       "type": "string"
                     },
                     "instructions_version": {
@@ -15836,6 +15861,13 @@
                       "$ref": "#/components/schemas/VoiceScreen",
                       "description": "What the player's own screen shows."
                     },
+                    "showing": {
+                      "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceShowing"
+                      },
+                      "type": "array"
+                    },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                       "type": "string"
@@ -15876,6 +15908,7 @@
                     "recent",
                     "said",
                     "screen",
+                    "showing",
                     "spoken_by",
                     "state",
                     "tone",
@@ -16994,7 +17027,7 @@
                       ]
                     },
                     "happened": {
-                      "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
+                      "description": "What is new since your last call and already on the player's screen. Say it before the question.",
                       "type": "string"
                     },
                     "instructions_version": {
@@ -17040,6 +17073,13 @@
                       "$ref": "#/components/schemas/VoiceScreen",
                       "description": "What the player's own screen shows."
                     },
+                    "showing": {
+                      "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceShowing"
+                      },
+                      "type": "array"
+                    },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                       "type": "string"
@@ -17080,6 +17120,7 @@
                     "recent",
                     "said",
                     "screen",
+                    "showing",
                     "spoken_by",
                     "state",
                     "tone",
@@ -25778,7 +25819,7 @@
                               ]
                             },
                             "happened": {
-                              "description": "What is new since your last call, as far as the screen has shown it. Say it before the question.",
+                              "description": "What is new since your last call and already on the player's screen. Say it before the question.",
                               "type": "string"
                             },
                             "instructions_version": {
@@ -25824,6 +25865,13 @@
                               "$ref": "#/components/schemas/VoiceScreen",
                               "description": "What the player's own screen shows."
                             },
+                            "showing": {
+                              "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
+                              "items": {
+                                "$ref": "#/components/schemas/VoiceShowing"
+                              },
+                              "type": "array"
+                            },
                             "spoken_by": {
                               "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
                               "type": "string"
@@ -25864,6 +25912,7 @@
                             "recent",
                             "said",
                             "screen",
+                            "showing",
                             "spoken_by",
                             "state",
                             "tone",

@@ -228,12 +228,21 @@ pub fn line( language: &Language , entry: &LogEntry , state: &State ) -> String 
 	)
 }
 
+/// A sentence or two of what happened, and the number of the log's line it is
+/// about. One that sums up several lines has the last of them.
+pub struct Said {
+	pub line: u64,
+	pub text: String,
+}
+
 /// What happened after version `since` and up to `until` that is worth
 /// hearing, for the player in `seat`.
-pub fn happened( language: &Language , state: &State , seat: usize , style: &Style , since: u64 , until: u64 ) -> String {
+pub fn happened( language: &Language , state: &State , seat: usize , style: &Style , since: u64 , until: u64 ) -> Vec<Said> {
 	let news: Vec<&LogEntry> = state.log.iter().filter( |entry| entry.v > since && entry.v <= until ).collect();
 	if style.simple {
-		return toned( &simply( language , state , seat , style , &news ) , style );
+		let mut said = simply( language , state , seat , style , &news );
+		said.iter_mut().for_each( |said| said.text = toned( &said.text , style ) );
+		return said;
 	}
 	let is_heard = |entry: &&&LogEntry| match entry.kind.as_str() {
 		"moved" => entry.args[ "carried" ] == true,
@@ -241,7 +250,11 @@ pub fn happened( language: &Language , state: &State , seat: usize , style: &Sty
 		"started" | "auto_on" | "auto_off" | "no_signs" => false,
 		_ => true,
 	};
-	news.iter().filter( is_heard ).map( |entry| line( language , entry , state ) ).collect::<Vec<_>>().join( " " )
+	news.iter().filter( is_heard ).map( |entry| Said { line: entry.n , text: line( language , entry , state ) } ).collect()
+}
+
+pub fn joined( said: &[ Said ] ) -> String {
+	said.iter().map( |said| said.text.as_str() ).collect::<Vec<_>>().join( " " )
 }
 
 /// How much a line of the player's own move matters: only the first of one
@@ -258,18 +271,18 @@ fn weight( entry: &LogEntry ) -> Option<usize> {
 
 /// The same in very short sentences: the player's roll and the one thing that
 /// came of it, who else played, and what somebody else's move did to them.
-fn simply( language: &Language , state: &State , seat: usize , style: &Style , news: &[ &LogEntry ] ) -> String {
+fn simply( language: &Language , state: &State , seat: usize , style: &Style , news: &[ &LogEntry ] ) -> Vec<Said> {
 	let say = |key: &str , params: &[ ( &str , &str ) ]| fill( language.get( &format!( "voice.simple.{key}" ) ) , params );
 	let number = |entry: &LogEntry , key: &str| entry.args.get( key ).and_then( Value::as_u64 ).map( |number| number as usize );
 	let place = |entry: &LogEntry , key: &str| number( entry , key ).map_or( "" , |at| space( state , at ) );
 	let me = name( state , seat );
-	let mut said: Vec<String> = Vec::new();
+	let mut said: Vec<Said> = Vec::new();
 	let mut versions: Vec<u64> = news.iter().filter( |entry| entry.seat == Some( seat ) ).map( |entry| entry.v ).collect();
 	versions.dedup();
 	for version in versions {
 		let own = || news.iter().filter( |entry| entry.v == version && entry.seat == Some( seat ) );
-		if let Some( die ) = own().find( |entry| entry.kind == "rolled" ).and_then( |entry| number( entry , "die" ) ) {
-			said.push( say( "rolled" , &[ ( "die" , language.get( &format!( "voice.numbers.n{die}" ) ) ) ] ) );
+		if let Some( ( line , die ) ) = own().find( |entry| entry.kind == "rolled" ).and_then( |entry| Some( ( entry.n , number( entry , "die" )? ) ) ) {
+			said.push( Said { line , text: say( "rolled" , &[ ( "die" , language.get( &format!( "voice.numbers.n{die}" ) ) ) ] ) } );
 		}
 		let Some( ( _ , entry ) ) = own().filter_map( |entry| weight( entry ).map( |weight| ( weight , entry ) ) ).min_by_key( |( weight , _ )| *weight ) else { continue };
 		let ( key , at ) = match entry.kind.as_str() {
@@ -286,47 +299,51 @@ fn simply( language: &Language , state: &State , seat: usize , style: &Style , n
 			kind => ( kind , place( entry , "space" ) ),
 		};
 		let to = number( entry , "to" ).filter( |_| entry.kind == "paid_rent" ).map_or( "" , |to| name( state , to ) );
-		said.push( say( key , &[ ( "name" , me ) , ( "space" , at ) , ( "to" , to ) ] ) );
+		said.push( Said { line: entry.n , text: say( key , &[ ( "name" , me ) , ( "space" , at ) , ( "to" , to ) ] ) } );
 	}
-	if !said.is_empty() && style.energy == Energy::Excited && style.encouragement != Encouragement::None {
-		said.insert( 0 , language.get( "voice.simple.cheer" ).to_string() );
+	if let Some( first ) = said.first_mut().filter( |_| style.energy == Energy::Excited && style.encouragement != Encouragement::None ) {
+		first.text = format!( "{} {}" , language.get( "voice.simple.cheer" ) , first.text );
 	}
-	// Each of the others once, in the order they played.
+	// Each of the others once, in the order they played, with the last line of it.
 	let once = |of: &dyn Fn( &LogEntry ) -> bool| {
 		let mut seats: Vec<usize> = Vec::new();
-		for other in news.iter().filter( |entry| of( entry ) ).filter_map( |entry| entry.seat ).filter( |other| *other != seat ) {
+		let mut last = 0;
+		for entry in news.iter().filter( |entry| of( entry ) ) {
+			let Some( other ) = entry.seat.filter( |other| *other != seat ) else { continue };
+			last = entry.n;
 			if !seats.contains( &other ) {
 				seats.push( other );
 			}
 		}
 		let names: Vec<&str> = seats.into_iter().map( |other| name( state , other ) ).collect();
-		list( language , &names )
+		( last , list( language , &names ) )
 	};
-	let played = once( &|entry| entry.kind == "rolled" );
+	let ( line_of_it , played ) = once( &|entry| entry.kind == "rolled" );
 	if !played.is_empty() {
-		said.push( say( "played" , &[ ( "names" , &played ) ] ) );
+		said.push( Said { line: line_of_it , text: say( "played" , &[ ( "names" , &played ) ] ) } );
 	}
-	let payers = once( &|entry| entry.kind == "paid_rent" && number( entry , "to" ) == Some( seat ) );
+	let ( line_of_it , payers ) = once( &|entry| entry.kind == "paid_rent" && number( entry , "to" ) == Some( seat ) );
 	if !payers.is_empty() {
-		said.push( say( "paid_you" , &[ ( "names" , &payers ) ] ) );
+		said.push( Said { line: line_of_it , text: say( "paid_you" , &[ ( "names" , &payers ) ] ) } );
 	}
 	for entry in news {
-		match entry.kind.as_str() {
+		let text = match entry.kind.as_str() {
 			"free_stall" if number( entry , "replaced" ) == Some( seat ) => {
 				let by = entry.seat.map_or( "" , |by| name( state , by ) );
-				said.push( say( "took" , &[ ( "names" , by ) , ( "space" , place( entry , "space" ) ) ] ) );
+				say( "took" , &[ ( "names" , by ) , ( "space" , place( entry , "space" ) ) ] )
 			}
 			"finished" => {
 				let winners: Vec<usize> = entry.args[ "winners" ].as_array().map( |all| all.iter().filter_map( Value::as_u64 ).map( |seat| seat as usize ).collect() ).unwrap_or_default();
 				let names: Vec<&str> = winners.iter().map( |seat| name( state , *seat ) ).collect();
 				let key = if winners == [ seat ] { "you_won" } else { "won" };
-				said.push( say( key , &[ ( "names" , &list( language , &names ) ) ] ) );
+				say( key , &[ ( "names" , &list( language , &names ) ) ] )
 			}
-			"undo" | "redo" | "back" | "late" | "restarted" | "ended" => said.push( line( language , entry , state ) ),
-			_ => {}
-		}
+			"undo" | "redo" | "back" | "late" | "restarted" | "ended" => line( language , entry , state ),
+			_ => continue,
+		};
+		said.push( Said { line: entry.n , text } );
 	}
-	said.join( " " )
+	said
 }
 
 #[cfg( test )]
@@ -423,13 +440,13 @@ mod tests {
 		version( &[ ( 2 , "rolled" , json!( { "die": 5 } ) ) , ( 2 , "paid_rent" , json!( { "space": at , "to": 0 , "amount": 2 } ) ) ] );
 		version( &[ ( 0 , "rolled" , json!( { "die": 1 } ) ) , ( 0 , "bought" , json!( { "space": at , "amount": 1 } ) ) ] );
 		let simple = style( Change::default() );
-		let say = |since , until| happened( &language() , &state , 0 , &simple , since , until );
+		let say = |since , until| joined( &happened( &language() , &state , 0 , &simple , since , until ) );
 		let from = state.version - 4;
 		assert_eq!( say( from , from + 1 ) , "You rolled a six! You got money!" );
 		assert_eq!( say( from + 1 , from + 3 ) , "Biscuit and Clover played. Clover paid you!" );
 		assert_eq!( say( from + 3 , from + 4 ) , format!( "You rolled a one! Bee, you got the {}!" , space( &state , at ) ) );
 		assert_eq!( say( from + 4 , from + 4 ) , "" );
 		let full = style( Change { simple: Some( false ) , ..Change::default() } );
-		assert!( happened( &language() , &state , 0 , &full , from + 1 , from + 2 ).starts_with( "Biscuit rolled 2. Biscuit paid 2" ) );
+		assert!( joined( &happened( &language() , &state , 0 , &full , from + 1 , from + 2 ) ).starts_with( "Biscuit rolled 2. Biscuit paid 2" ) );
 	}
 }

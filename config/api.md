@@ -6517,7 +6517,7 @@ Text, as `image/png`.
 
 Answer the question
 
-Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one.
+Send the player's yes or no, or default after silence. The game makes the move. The reply has what the move did, and the next question when one is open already.
 
 |  |  |
 |---|---|
@@ -6552,7 +6552,7 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
-| `happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
+| `happened` | string | yes |  | What is new since your last call and already on the player's screen. Say it before the question. |
 | `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
@@ -6562,6 +6562,7 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -6602,7 +6603,7 @@ Use an answer that came after the game had made the default move. The game goes 
 | `ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
-| `happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
+| `happened` | string | yes |  | What is new since your last call and already on the player's screen. Say it before the question. |
 | `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
@@ -6612,6 +6613,7 @@ Use an answer that came after the game had made the default move. The game goes 
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -6686,7 +6688,7 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | `ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `default` | string or null | yes |  | The move made after silence, or null. |
-| `happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
+| `happened` | string | yes |  | What is new since your last call and already on the player's screen. Say it before the question. |
 | `instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `ok` | boolean | yes |  |  |
@@ -6696,6 +6698,7 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -7050,7 +7053,7 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `questions.ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
 | `questions.changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
 | `questions.default` | string or null | yes |  | The move made after silence, or null. |
-| `questions.happened` | string | yes |  | What is new since your last call, as far as the screen has shown it. Say it before the question. |
+| `questions.happened` | string | yes |  | What is new since your last call and already on the player's screen. Say it before the question. |
 | `questions.instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
 | `questions.late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
 | `questions.ok` | boolean | yes |  |  |
@@ -7060,6 +7063,7 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `questions.recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `questions.said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `questions.screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `questions.showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
 | `questions.spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `questions.state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `questions.tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -8082,6 +8086,13 @@ String.
 ### VoiceSettle
 
 String.
+
+### VoiceShowing
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `in_ms` | integer | yes |  | How long from now until the player can see it, in milliseconds. An estimate. |
+| `text` | string | yes |  | What to say about it. |
 
 ### VoiceState
 

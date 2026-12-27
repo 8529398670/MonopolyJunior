@@ -28,6 +28,8 @@ const Table = {
 		Dom.get( "table-info-close" ).addEventListener( "click" , () => this.closeInfo() );
 		// The stage, not the felt: it also shrinks when the replay bar shows.
 		new ResizeObserver( () => this.fit() ).observe( Dom.get( "table-stage" ) );
+		// Buttons beside the players come and go. Its own padding is not a new size.
+		new ResizeObserver( () => this.center() ).observe( Dom.get( "table-players" ) , { box: "border-box" } );
 		this.reduced = window.matchMedia( "(prefers-reduced-motion: reduce)" );
 	},
 
@@ -55,6 +57,26 @@ const Table = {
 		const turned = Board.tall !== tall || !Board.svg;
 		Board.draw( Dom.get( "table-map" ) , tall );
 		if ( turned ) this.paint();
+		this.center();
+	},
+
+	// The players on the bar stand over the middle of the board, whatever is
+	// beside them. Where the bar has no room for that they come as near as they can.
+	center() {
+		const bar = Dom.get( "table-players" );
+		const box = bar.getBoundingClientRect();
+		const board = Dom.get( "table-board" ).getBoundingClientRect();
+		const count = bar.children.length;
+		if ( !count || !box.width || !board.width ) return;
+		const style = window.getComputedStyle( bar );
+		const rem = parseFloat( window.getComputedStyle( document.documentElement ).fontSize );
+		const wide = ( name ) => count * parseFloat( style.getPropertyValue( name ) ) * rem + ( count - 1 ) * parseFloat( style.columnGap );
+		const middle = board.left + board.width / 2;
+		const even = 2 * Math.min( middle - box.left , box.right - middle );
+		const width = Math.min( box.width , wide( "--most" ) , Math.max( even , wide( "--least" ) ) );
+		const left = Math.max( box.left , Math.min( middle - width / 2 , box.right - width ) );
+		bar.style.paddingLeft = left - box.left + "px";
+		bar.style.paddingRight = Math.max( 0 , box.right - left - width ) + "px";
 	},
 
 	close() {
@@ -457,6 +479,7 @@ const Table = {
 			card.style.setProperty( "--player" , Art.characters[ player.character ].color );
 			return card;
 		} ) );
+		this.center();
 	},
 
 	// What the middle of the board says and asks.

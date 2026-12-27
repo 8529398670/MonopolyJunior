@@ -73,7 +73,7 @@ impl Speakers {
 pub enum Shows {
 	/// The page has shown every move.
 	Shown,
-	/// The page is still showing a move. Say nothing about it yet, and ask again.
+	/// The page is still showing a move: showing said when each part of it can be seen.
 	Moving,
 	/// A page is open and has stopped following. Go on without it.
 	Behind,
@@ -135,6 +135,14 @@ impl Screens {
 		let same = pages.get( page ).filter( |page| ( page.version , page.moving ) == ( version , moving ) );
 		let came = same.map_or( now , |page| page.came );
 		pages.insert( page.to_string() , Page { version , moving , came , until: now + HOLDS } );
+	}
+
+	/// How long the page that has come least far has been showing the move
+	/// after its version, or zero when it has not started.
+	pub fn since_started( &self , place: &Place ) -> Duration {
+		let all = self.all();
+		let slowest = all.get( place ).and_then( |watched| watched.pages.values().min_by_key( |page| page.version ) );
+		slowest.filter( |page| page.moving ).map_or( Duration::ZERO , |page| page.came.elapsed() )
 	}
 
 	/// What is shown of a table that is at `version`. A page that has not come

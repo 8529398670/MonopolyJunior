@@ -75,6 +75,15 @@ pub struct Tone {
 	pub roll_no: RollNo,
 }
 
+/// Something that has happened and is not on the player's screen yet.
+#[schema( name = "VoiceShowing" )]
+pub struct Showing {
+	/// What to say about it.
+	pub text: String,
+	/// How long from now until the player can see it, in milliseconds. An estimate.
+	pub in_ms: u64,
+}
+
 /// What the table waits for.
 #[schema( name = "VoiceState" )]
 pub enum Waiting {
@@ -82,8 +91,8 @@ pub enum Waiting {
 	Ask,
 	/// Nothing to ask, but the default move is still to be sent: rolling is not asked about.
 	Default,
-	/// Somebody else is on turn, or the screen is still showing the last move. Ask nothing, and call
-	/// get_questions again.
+	/// Somebody else is on turn, or the screen is still showing the last move. Ask nothing, say what is
+	/// in happened and showing, and call get_questions again.
 	Wait,
 	/// The game is paused. pause_game goes on.
 	Paused,
@@ -99,8 +108,11 @@ pub struct QuestionsOut {
 	pub version: u64,
 	/// What to say to a yes or no just sent, or empty.
 	pub praise: String,
-	/// What is new since your last call, as far as the screen has shown it. Say it before the question.
+	/// What is new since your last call and already on the player's screen. Say it before the question.
 	pub happened: String,
+	/// What is new and still on its way to the screen, the first to appear first. Say each one when its
+	/// in_ms has passed, not before. It is told once.
+	pub showing: Vec<Showing>,
 	/// What to say about a move the game has just made by itself, or empty. The player did not choose it.
 	pub said: String,
 	/// The choices, the most obvious move first. Ask only the first; a no brings the next.
@@ -192,6 +204,7 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		version: game.version(),
 		praise: String::new(),
 		happened: String::new(),
+		showing: Vec::new(),
 		said: String::new(),
 		questions: Vec::new(),
 		default: None,
@@ -220,10 +233,16 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		( None , Some( told ) ) => told,
 		( None , None ) => last_own( state , seat ),
 	};
-	let until = if is_moving { out.screen.version.unwrap_or( 0 ).min( state.version ) } else { state.version };
-	out.happened = words::happened( language , state , seat , style , since , until );
+	let shown = if is_moving { out.screen.version.unwrap_or( 0 ).min( state.version ) } else { state.version };
+	out.happened = words::joined( &words::happened( language , state , seat , style , since , shown ) );
+	if is_moving {
+		let times = tables::appears( state , game.pace_ms , shown , c.app.screens.since_started( &place ) );
+		let news = words::happened( language , state , seat , style , since.max( shown ) , state.version );
+		out.showing = news.into_iter().map( |said| Showing { in_ms: times.get( &said.line ).copied().unwrap_or( 0 ) , text: said.text } ).collect();
+		out.showing.sort_by_key( |showing| showing.in_ms );
+	}
 	if let Some( key ) = &agent {
-		c.app.told.tell( &place , key , until.max( told.unwrap_or( 0 ) ).max( since.min( state.version ) ) );
+		c.app.told.tell( &place , key , state.version );
 	}
 	out.you = Some( you_of( state , seat ) );
 	if is_moving {
@@ -271,11 +290,15 @@ fn you_of( state: &State , seat: usize ) -> You {
 }
 
 /// Waits up to `seconds` for something to ask, and for the screen to have
-/// shown what came before it.
+/// shown what came before it. An agent hears of a move as soon as it is made,
+/// with the time until the screen shows it, so that it is not left silent.
 fn watch( c: &Ctx , id: &str , user_id: u64 , seconds: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
 	let scope = c.scope()?;
 	let place = place( c , id , user_id )?;
 	let until = Instant::now() + Duration::from_secs( seconds );
+	// Without a key nothing says what an agent has heard, and the same news would come for ever.
+	let is_told = c.is_tool.get() && c.actor()?.key().is_some();
+	let mut looked = None;
 	loop {
 		let ( game , ask_roll ) = scope.store.read( |tx| Ok( ( games::get( tx , id )? , voice::settings( tx , user_id )?.asks_roll() ) ) )?;
 		// A look wakes a table the server was restarted under.
@@ -285,6 +308,13 @@ fn watch( c: &Ctx , id: &str , user_id: u64 , seconds: u64 , since: Option<u64> 
 		let is_moving = c.is_tool.get() && screen_of( c , &game , &place ).state == Shows::Moving;
 		if !( is_waiting || is_moving ) || Instant::now() >= until {
 			return questions_of( c , &game , user_id , since );
+		}
+		if is_told && looked != Some( game.version() ) {
+			looked = Some( game.version() );
+			let out = questions_of( c , &game , user_id , since )?;
+			if !out.happened.is_empty() || !out.showing.is_empty() {
+				return Ok( out );
+			}
 		}
 		std::thread::sleep( LOOK_EVERY );
 	}
@@ -314,7 +344,7 @@ pub struct GetQuestionsIn {
 	errors = [ 404 ],
 	mcp = "get_questions",
 	mcp_play,
-	mcp_note = "When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. The reply waits until the player's screen has shown the moves.",
+	mcp_note = "When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. A move is told as soon as it is made: say each part of showing when its in_ms has passed. The question comes once the screen has shown the moves.",
 )]
 fn get_questions( c: &Ctx , input: GetQuestionsIn ) -> Result<QuestionsOut> {
 	watch( c , &input.id , c.user_id()? , waits( c , input.wait_seconds ) , input.since )
@@ -363,7 +393,7 @@ fn answerer( by: &str ) -> Answerer {
 }
 
 /// Send the player's yes or no, or default after silence. The game makes the move. The reply has what
-/// happened and the next question, when there is one.
+/// the move did, and the next question when one is open already.
 #[route(
 	"POST /api/games/{id}/answer",
 	summary = "Answer the question",
@@ -371,7 +401,7 @@ fn answerer( by: &str ) -> Answerer {
 	errors = [ 404 , 409 ],
 	mcp = "answer_question",
 	mcp_play,
-	mcp_note = "An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.",
+	mcp_note = "The reply comes at once: showing has what the move did, with the time until the player sees each part. Tell it in that order, then call get_questions for the next question. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.",
 )]
 fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> {
 	let user_id = c.user_id()?;

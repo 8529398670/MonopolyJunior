@@ -290,8 +290,9 @@ const Board = {
 	// Whether a space has its name where the others have their color.
 	titled( at ) { return [ "surprise" , "show" , "tram" ].includes( this.spaces[ at ].kind ) && this.turn( at ) % 90 === 0; },
 
-	// The baseline of the first of some lines centered in that strip.
-	titleLine( at , count , size , step ) { return this.body( at )[ 1 ] + this.bandDepth() / 2 - ( count - 1 ) * step / 2 + size * 0.36; },
+	// The baseline of the first of some lines centered in that strip. Two lines
+	// nearly fill it, and look centered a little further from the space's edge.
+	titleLine( at , count , size , step ) { return this.body( at )[ 1 ] + this.bandDepth() / 2 - ( count - 1 ) * step / 2 + size * 0.36 + ( count > 1 ? 1 : 0 ); },
 
 	// The name of such a space, as large as the strip has room for.
 	title( at , lines ) {

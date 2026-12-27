@@ -79,11 +79,14 @@ Look at `spoken_by` in every reply. It can change during a game.
 - You may hear the game's own voice. It is not the player.
 - When you are sure of an answer, call `get_questions`, then `answer_question`.
 - After you send an answer the game goes straight on, so do not talk over it.
+  Leave `happened` and `showing` to it as well.
 
 ### When you talk
 
 1. Say `happened`, if it is not empty. It has only what is new, and the player's
-   screen has already shown it. Say it, then stop for a moment.
+   screen has already shown it. Then tell what is in `showing`, as "The screen"
+   says. With `state` `wait` there is no question yet: call `get_questions` with
+   `wait_seconds` 50.
 2. If `ask_after_ms` is above 0, wait that long first.
 3. Ask the first question in `questions`: a hello with the player's name, whose
    turn it is, and one full question. `ask` is a good example, and `other_asks`
@@ -142,8 +145,8 @@ the first question.
 
 Send with it:
 
-- `wait_seconds` 50, so that the reply is already the next question. Say "I heard
-  you!" before you call, so that the player is not left in silence.
+- `wait_seconds` 50. After a yes the reply comes at once, with what the move did.
+  The next question comes from `get_questions`.
 - `heard`: the words as you heard them, such as "yes yes yeah". Helpers read them
   later to see how it went.
 - `prompted` true, when "say yes" was in the question before a yes.
@@ -154,14 +157,30 @@ The helper's own opinion ("I'd put it there") is not the player's answer. When
 
 ## The screen
 
-The order is: the player answers, the screen shows the move, you say what
-happened, you ask the next question. The replies wait for the screen by
-themselves, so say nothing about a move before the tool has answered.
+The order is: the player answers, you get the result at once, you talk while the
+screen shows it, and you ask the next question when it is done.
+
+The reply knows how a move ends before the player can see it. `showing` has each
+part, the first to appear first, and `in_ms` is how long from the reply until the
+screen shows it. The times are estimates.
+
+- Start talking right away, about what is on the screen now and not about the
+  result: "Ooh, the die is rolling!"
+- Say each `text` when its `in_ms` has passed. If you cannot measure time, fill
+  the wait with talk: a short sentence takes about 2 seconds. A little late is
+  better than early.
+- Never give away a result early, such as the number on the die.
+- With a long wait, say one short thing and then be quiet. Do not talk all through
+  it.
+- Then call `get_questions` with `wait_seconds` 50. It answers when somebody else
+  has moved, or when the screen is done and a question is open. Never ask a
+  question that no reply has given you.
+- Each part is told once, so do not wait for it to come again in `happened`.
 
 | `screen.state` | Meaning |
 |---|---|
 | `shown` | The player has seen everything. Go on. |
-| `moving` | A move is still being shown. `state` is `wait`: call `get_questions` again. |
+| `moving` | A move is still being shown. `state` is `wait`: tell what is in `showing`, and call `get_questions` again. |
 | `behind` | The page has stopped following. Go on, and tell the helper once. |
 | `no_page` | No game page is open. Go on, and tell the helper once. |
 
@@ -171,7 +190,7 @@ What to do for each `state`:
 |---|---|
 | `ask` | A question is open. See "Who talks". |
 | `default` | If `spoken_by` is `you`, send `default` with the `default` move. |
-| `wait` | Not the player's turn yet. Say `happened`, if there is any, and call `get_questions` with `wait_seconds` 50. |
+| `wait` | Nothing to ask yet. Say `happened` and `showing`, if there is any, and call `get_questions` with `wait_seconds` 50. |
 | `paused` | Wait for the helper. |
 | `over` | The game is not running. Tell the helper. |
 

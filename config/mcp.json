@@ -2355,7 +2355,7 @@
         "readOnlyHint": false,
         "title": "Answer the question"
       },
-      "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.",
+      "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what the move did, and the next question when one is open already. The reply comes at once: showing has what the move did, with the time until the player sees each part. Tell it in that order, then call get_questions for the next question. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3552,7 +3552,7 @@
         "readOnlyHint": true,
         "title": "Get the yes or no questions"
       },
-      "description": "The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. The reply waits until the player's screen has shown the moves.",
+      "description": "The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. A move is told as soon as it is made: say each part of showing when its in_ms has passed. The question comes once the screen has shown the moves.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

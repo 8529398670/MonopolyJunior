@@ -1,7 +1,7 @@
 //! Runs the computer players: one thread at most for each table where the
 //! computer has a move to make, a pause before every move so people can watch.
 
-use std::collections::HashSet;
+use std::collections::{ HashMap , HashSet };
 use std::sync::{ Arc , Mutex , Weak };
 use std::time::Duration;
 
@@ -121,16 +121,7 @@ fn beat_ms( pace: u64 ) -> Option<u64> {
 /// most that step() and arrive() in static/js/steady.js can need.
 fn show_quarter_beats( state: &State ) -> u64 {
 	let around = state.park.spaces().len() as u64;
-	let of = |entry: &LogEntry| match entry.kind.as_str() {
-		"started" | "undo" | "redo" | "back" | "late" | "restarted" => 0,
-		"rolled" | "pocket_money" => 12,
-		"moved" if entry.args[ "carried" ].as_bool() == Some( true ) => 12,
-		"moved" => steps( entry , around ).min( 8 ) * 3 + 4,
-		"card" => 20,
-		"paid_rent" | "well" | "bought" | "short" | "show" | "puddle" | "free_stall" => 16,
-		_ => 4,
-	};
-	let lines: u64 = state.log.iter().filter( |entry| entry.v == state.version ).map( of ).sum();
+	let lines: u64 = state.log.iter().filter( |entry| entry.v == state.version ).map( |entry| quarter_beats( entry , around ) ).sum();
 	// Then the round, the side panel, whose turn it is, and their two marks. A
 	// turn that waits for a choice goes on: the side panel, Roll and the status.
 	match ( lines , state.phase ) {
@@ -138,6 +129,29 @@ fn show_quarter_beats( state: &State ) -> u64 {
 		( _ , Phase::Choose | Phase::Buy ) => lines + 12,
 		_ => lines + 20,
 	}
+}
+
+/// One line at those speeds, in quarters of a beat.
+fn quarter_beats( entry: &LogEntry , around: u64 ) -> u64 {
+	match entry.kind.as_str() {
+		"started" => 0,
+		_ if is_whole_board( entry ) => 0,
+		"rolled" | "pocket_money" => 12,
+		"moved" if is_carried( entry ) => 12,
+		"moved" => steps( entry , around ).min( 8 ) * 3 + 4,
+		"card" => 20,
+		"paid_rent" | "well" | "bought" | "short" | "show" | "puddle" | "free_stall" => 16,
+		_ => 4,
+	}
+}
+
+/// Whether the page puts a whole board back at once for this line.
+fn is_whole_board( entry: &LogEntry ) -> bool {
+	[ "undo" , "redo" , "back" , "late" , "restarted" ].contains( &entry.kind.as_str() )
+}
+
+fn is_carried( entry: &LogEntry ) -> bool {
+	entry.args[ "carried" ].as_bool() == Some( true )
 }
 
 /// How many spaces a move goes over.
@@ -150,11 +164,16 @@ fn steps( entry: &LogEntry , around: u64 ) -> u64 {
 /// waits of step() in static/js/table.js.
 fn show_ms( state: &State ) -> u64 {
 	let around = state.park.spaces().len() as u64;
-	let of = |entry: &LogEntry| match entry.kind.as_str() {
-		// These put a whole board back at once.
-		"started" | "undo" | "redo" | "back" | "late" | "restarted" => 0,
+	state.log.iter().filter( |entry| entry.v == state.version ).map( |entry| usual_ms( entry , around ) ).sum()
+}
+
+/// One line at the usual speed, in milliseconds.
+fn usual_ms( entry: &LogEntry , around: u64 ) -> u64 {
+	match entry.kind.as_str() {
+		"started" => 0,
+		_ if is_whole_board( entry ) => 0,
 		"rolled" => 930,
-		"moved" if entry.args[ "carried" ].as_bool() == Some( true ) => 500,
+		"moved" if is_carried( entry ) => 500,
 		"moved" => {
 			let steps = steps( entry , around );
 			steps * if steps > 8 { 110 } else { 210 } + 150
@@ -164,8 +183,74 @@ fn show_ms( state: &State ) -> u64 {
 		"paid_rent" | "well" | "finished" => 900,
 		"bought" | "short" | "show" | "puddle" | "free_stall" => 800,
 		_ => 650,
+	}
+}
+
+/// More moves than this at once are not walked through: the page jumps to the
+/// last one, as play() in static/js/table.js does.
+const WALKS_MOST: u64 = 6;
+
+/// When the page shows each line after version `shown`, by the line's number,
+/// in milliseconds from now. `gone` is how long it has been showing the first
+/// of those moves. It is an estimate, from the same numbers the computer's
+/// pause has.
+pub fn appears( state: &State , pace_ms: u32 , shown: u64 , gone: Duration ) -> HashMap<u64 , u64> {
+	let around = state.park.spaces().len() as u64;
+	let beat = beat_ms( u64::from( pace_ms ) );
+	let gone = u64::try_from( gone.as_millis() ).unwrap_or( u64::MAX );
+	let is_jump = state.version.saturating_sub( shown ) > WALKS_MOST;
+	let mut at = 0;
+	let mut is_whole = is_jump;
+	let mut times = HashMap::new();
+	for entry in state.log.iter().filter( |entry| entry.v > shown ) {
+		is_whole = is_whole || is_whole_board( entry );
+		let ( before , takes ) = match beat {
+			_ if is_whole => ( 0 , 0 ),
+			Some( beat ) => {
+				let quarters = quarter_beats( entry , around );
+				( seen_after( entry , quarters , 4 , 4 ) * beat / 4 , quarters * beat / 4 )
+			}
+			None => {
+				let takes = usual_ms( entry , around );
+				let percent = percent( pace_ms , state.version - entry.v + 1 );
+				( seen_after( entry , takes , 510 , 150 ) * percent / 100 , takes * percent / 100 )
+			}
+		};
+		times.insert( entry.n , ( at + before ).saturating_sub( gone ) );
+		at += takes;
+	}
+	times
+}
+
+/// How far into a line its result can be seen: a die has to land after `lands`,
+/// and a walk ends `rests` before its time is over. The rest show at once.
+fn seen_after( entry: &LogEntry , takes: u64 , lands: u64 , rests: u64 ) -> u64 {
+	match entry.kind.as_str() {
+		"rolled" => lands,
+		"moved" if !is_carried( entry ) => takes.saturating_sub( rests ),
+		_ => 0,
+	}
+}
+
+/// How long the page takes against the usual, in percent, as pace() and
+/// speed() in static/js/table.js have it. `behind` is how many moves it has
+/// left to show.
+fn percent( pace_ms: u32 , behind: u64 ) -> u64 {
+	let pace = match pace_ms {
+		800 => 35,
+		1500 => 60,
+		4000 => 170,
+		6000 => 260,
+		_ => 100,
 	};
-	state.log.iter().filter( |entry| entry.v == state.version ).map( of ).sum()
+	let hurry = match behind {
+		4.. if pace > 100 => 50,
+		_ if pace > 100 => 100,
+		3.. => 40,
+		2 => 70,
+		_ => 100,
+	};
+	pace * hurry / 100
 }
 
 /// The table as it is now, if it is still there.
@@ -178,7 +263,8 @@ fn look( app: &App , table: &( String , String ) ) -> Result<Option<Game>> {
 mod tests {
 	use serde_json::json;
 
-	use super::{ show_ms , show_quarter_beats };
+	use super::{ appears , show_ms , show_quarter_beats };
+	use std::time::Duration;
 	use crate::engine::{ Park , Rules , SeatInfo , State , SystemDice };
 
 	#[test]
@@ -194,6 +280,16 @@ mod tests {
 		state.version += 1;
 		assert_eq!( show_ms( &state ) , 930 + 3 * 210 + 150 + 800 );
 		assert_eq!( show_quarter_beats( &state ) , 12 + 3 * 3 + 4 + 16 + 20 );
+		let times = |pace , gone| {
+			let times = appears( &state , pace , state.version - 1 , Duration::from_millis( gone ) );
+			let mut times: Vec<u64> = times.into_values().collect();
+			times.sort_unstable();
+			times
+		};
+		assert_eq!( times( 2500 , 0 ) , [ 510 , 930 + 630 , 930 + 780 ] , "the die lands, the walk ends, the stall is bought" );
+		assert_eq!( times( 2500 , 1000 ) , [ 0 , 560 , 710 ] );
+		assert_eq!( times( 25_000 , 0 ) , [ 3000 , 9000 + 6750 , 9000 + 9750 ] );
+		assert!( appears( &state , 2500 , state.version , Duration::ZERO ).is_empty() );
 		state.note( Some( 1 ) , "undo" , json!( {} ) );
 		state.version += 1;
 		assert_eq!( show_ms( &state ) , 0 , "only the last move counts, and an undo is shown at once" );
