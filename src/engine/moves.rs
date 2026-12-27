@@ -16,6 +16,8 @@ pub enum Action {
 	Roll,
 	/// Put the free stall on this space.
 	Place( usize ),
+	/// Buy the stall one stands on, or leave it.
+	Buy( bool ),
 }
 
 /// Who gets a payment.
@@ -49,6 +51,7 @@ pub fn apply(
 			state.walk( seat , ( state.players[ seat ].at + steps ) % state.park.spaces().len() );
 			state.land( seat );
 		}
+		( Action::Roll , Phase::Buy ) => return Err( RuleError( "say whether you buy the stall first" ) ),
 		( Action::Roll , _ ) => return Err( RuleError( "choose where your free stall goes first" ) ),
 		( Action::Place( at ) , Phase::Choose ) => {
 			if !state.choices.contains( &at ) {
@@ -58,6 +61,19 @@ pub fn apply(
 			state.next_turn();
 		}
 		( Action::Place( _ ) , _ ) => return Err( RuleError( "you have no free stall to place" ) ),
+		( Action::Buy( yes ) , Phase::Buy ) => {
+			let at = state.players[ seat ].at;
+			state.phase = Phase::Roll;
+			if yes {
+				state.buy( seat , at , state.park.price( at ) );
+			} else {
+				state.note( Some( seat ) , "passed_up" , json!( { "space": at } ) );
+			}
+			if state.phase == Phase::Roll {
+				state.next_turn();
+			}
+		}
+		( Action::Buy( _ ) , _ ) => return Err( RuleError( "there is no stall to buy" ) ),
 	}
 	state.version += 1;
 	Ok( () )
@@ -136,12 +152,15 @@ impl State {
 			None if self.players[ seat ].cash < price => {
 				self.pay( seat , To::Bank , price , "short" , json!( { "space": at } ) );
 			}
-			None => {
-				self.owners[ at ] = Some( seat );
-				self.players[ seat ].signs -= 1;
-				self.pay( seat , To::Bank , price , "bought" , json!( { "space": at } ) );
-			}
+			None if self.ask_buy && !self.is_computer( seat ) => self.phase = Phase::Buy,
+			None => self.buy( seat , at , price ),
 		}
+	}
+
+	fn buy( &mut self , seat: usize , at: usize , price: u32 ) {
+		self.owners[ at ] = Some( seat );
+		self.players[ seat ].signs -= 1;
+		self.pay( seat , To::Bank , price , "bought" , json!( { "space": at } ) );
 	}
 
 	/// Whether `seat` owns both stalls of the pair `at` belongs to.

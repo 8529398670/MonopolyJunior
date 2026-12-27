@@ -3,6 +3,7 @@
 //! Every change goes through [`change`], which writes the table and, when the
 //! rules state moved on, that version's history in one transaction.
 
+pub mod asking;
 mod history;
 mod seats;
 #[cfg( test )]
@@ -20,6 +21,7 @@ use crate::engine::{ self , Action , CLOSING_ROUNDS , MAX_PLAYERS , MIN_PLAYERS 
 use crate::errors::{ Refusal , Result , code , conflict , forbidden , invalid_field , not_found };
 use crate::time::Time;
 
+pub use asking::Asking;
 pub use history::{ Step , steps , view_at };
 pub use seats::{ SeatRequest , answer_seat , ask_seat , cancel_ask , remove_player , set_seat_bot };
 pub use undo::{ Undo , go_back , redo_move , resume , undo_move };
@@ -76,6 +78,15 @@ pub struct Game {
 	pub undo: Undo,
 	/// Everyone seated may undo, not only the host.
 	pub undo_all: bool,
+	/// People are asked before a stall is bought.
+	#[serde( default )]
+	pub ask_buy: bool,
+	/// Nobody moves, the computer neither, until somebody resumes.
+	#[serde( default )]
+	pub paused: bool,
+	/// How far the yes or no questions of this version have come.
+	#[serde( default )]
+	pub asking: Asking,
 	/// People who want a computer player's seat, oldest first.
 	#[serde( default )]
 	pub requests: Vec<SeatRequest>,
@@ -110,7 +121,7 @@ impl Game {
 
 	/// Whether the computer has a move to make now.
 	pub fn bot_due( &self ) -> bool {
-		!self.undo.held && self.bot_has_move()
+		!self.undo.held && !self.paused && self.bot_has_move()
 	}
 
 	pub fn bot_has_move( &self ) -> bool {
@@ -131,6 +142,13 @@ impl Game {
 			_ => "this game is not being played",
 		} )
 		.into() )
+	}
+
+	fn must_run( &self ) -> Result<()> {
+		if self.paused {
+			return Err( conflict( "the game is paused" ).into() );
+		}
+		Ok( () )
 	}
 
 	fn state_mut( &mut self ) -> Result<&mut State> {
@@ -274,6 +292,7 @@ pub struct NewGame<'a> {
 	pub park: Park,
 	pub rules: Rules,
 	pub pace_ms: u32,
+	pub ask_buy: bool,
 	pub character: Option<&'a str>,
 }
 
@@ -300,6 +319,9 @@ pub fn create( tx: &Tx , user_id: u64 , new: NewGame ) -> Result<Game> {
 		state: None,
 		undo: Undo::default(),
 		undo_all: false,
+		ask_buy: new.ask_buy,
+		paused: false,
+		asking: Asking::default(),
 		requests: Vec::new(),
 		next_id: None,
 		rev: 1,
@@ -392,7 +414,9 @@ pub fn start( tx: &Tx , id: &str , by: &By ) -> Result<Game> {
 		if game.seats.len() < MIN_PLAYERS {
 			return Err( conflict( "a game needs at least 2 players" ).into() );
 		}
-		game.state = Some( State::new( &mut SystemDice , &game.seat_infos() , game.closing , game.park , game.rules ) );
+		let mut state = State::new( &mut SystemDice , &game.seat_infos() , game.closing , game.park , game.rules );
+		state.ask_buy = game.ask_buy;
+		game.state = Some( state );
 		game.status = Status::Playing;
 		game.after_move( 0 );
 		Ok( () )
@@ -404,6 +428,7 @@ pub fn start( tx: &Tx , id: &str , by: &By ) -> Result<Game> {
 pub fn play( tx: &Tx , id: &str , user_id: u64 , version: u64 , action: Action ) -> Result<Game> {
 	change( tx , id , |game| {
 		let seat = game.seated( user_id )?;
+		game.must_run()?;
 		let state = game.state_mut()?;
 		let before = state.version;
 		if version != before {
@@ -441,6 +466,7 @@ pub fn restart( tx: &Tx , id: &str , by: &By , by_name: &str ) -> Result<Game> {
 		let before = state.version;
 		state.restart( &mut SystemDice , &seats , by_name );
 		game.status = Status::Playing;
+		game.paused = false;
 		game.next_id = None;
 		game.after_move( before );
 		Ok( () )
@@ -466,12 +492,25 @@ pub fn rename( tx: &Tx , id: &str , by: &By , name: &str ) -> Result<Game> {
 	} )
 }
 
+/// Stops the table for everyone until somebody resumes. Anyone seated may.
+pub fn pause( tx: &Tx , id: &str , user_id: u64 ) -> Result<Game> {
+	change( tx , id , |game| {
+		if game.host_id != user_id {
+			game.seated( user_id )?;
+		}
+		game.state_mut()?;
+		game.paused = true;
+		Ok( () )
+	} )
+}
+
 /// The settings a host may change at any time; `None` leaves one as it is.
 #[derive( Default )]
 pub struct Options {
 	pub pace_ms: Option<u32>,
 	pub closing: Option<u32>,
 	pub undo_all: Option<bool>,
+	pub ask_buy: Option<bool>,
 }
 
 pub fn set_options( tx: &Tx , id: &str , by: &By , options: Options ) -> Result<Game> {
@@ -480,6 +519,12 @@ pub fn set_options( tx: &Tx , id: &str , by: &By , options: Options ) -> Result<
 	host_change( tx , id , by , |game| {
 		game.pace_ms = options.pace_ms.unwrap_or( game.pace_ms );
 		game.undo_all = options.undo_all.unwrap_or( game.undo_all );
+		if let Some( ask_buy ) = options.ask_buy {
+			game.ask_buy = ask_buy;
+			if let Some( state ) = &mut game.state {
+				state.ask_buy = ask_buy;
+			}
+		}
 		if let Some( closing ) = options.closing {
 			game.closing = closing;
 			if let Some( state ) = &mut game.state {
@@ -521,6 +566,7 @@ pub fn play_again( tx: &Tx , id: &str , user_id: u64 ) -> Result<Game> {
 			park: old.park,
 			rules: old.rules,
 			pace_ms: old.pace_ms,
+			ask_buy: old.ask_buy,
 			character: Some( &old.seats[ seat ].character ),
 		},
 	)?;

@@ -32,6 +32,10 @@ pub struct GameRow {
 	pub pace_ms: u32,
 	/// Whether everyone seated may undo, not only the host.
 	pub undo_all: bool,
+	/// Whether people are asked before a stall is bought.
+	pub ask_buy: bool,
+	/// Whether the game is paused: nobody can move until someone resumes.
+	pub paused: bool,
 	/// Whether you may undo and redo here.
 	pub may_undo: bool,
 	pub can_undo: bool,
@@ -61,6 +65,8 @@ fn row( game: &Game , user_id: u64 ) -> GameRow {
 		rules: game.rules,
 		pace_ms: game.pace_ms,
 		undo_all: game.undo_all,
+		ask_buy: game.ask_buy,
+		paused: game.paused,
 		may_undo: game.may_undo( user_id ),
 		can_undo: game.undo.can_undo(),
 		can_redo: game.undo.can_redo(),
@@ -87,7 +93,7 @@ fn reply( game: &Game , user_id: u64 ) -> GameOut {
 }
 
 /// Runs a change, tells the pages, and wakes the computer players.
-fn change( c: &Ctx , work: impl FnOnce( &Tx ) -> Result<Game> ) -> Result<GameOut> {
+pub( super ) fn change( c: &Ctx , work: impl FnOnce( &Tx ) -> Result<Game> ) -> Result<GameOut> {
 	let user_id = c.user_id()?;
 	let scope = c.scope()?;
 	let game = scope.store.write( work )?;
@@ -154,6 +160,9 @@ pub struct CreateGameIn {
 	/// How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds.
 	#[field( default = 2500 )]
 	pub pace_ms: u32,
+	/// Ask people before a stall is bought. The printed rules buy it at once.
+	#[field( default = false )]
+	pub ask_buy: bool,
 	/// Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first one when left out.
 	#[field( omit )]
 	pub character: Option<String>,
@@ -174,6 +183,7 @@ fn create_game( c: &Ctx , input: CreateGameIn ) -> Result<GameOut> {
 				park: input.park,
 				rules: input.rules,
 				pace_ms: input.pace_ms,
+				ask_buy: input.ask_buy,
 				character: input.character.as_deref(),
 			},
 		)
@@ -207,7 +217,7 @@ pub struct GetGameOut {
 	tag = "Games",
 	errors = [ 404 ],
 	mcp = "get_game",
-	mcp_note = "Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices.",
+	mcp_note = "Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.",
 )]
 fn get_game( c: &Ctx , input: GetGameIn ) -> Result<GetGameOut> {
 	let user_id = c.user_id()?;
@@ -286,8 +296,8 @@ fn start_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
 pub struct MoveIn {
 	#[field( path , min_length = 1 , error = "invalid game id" )]
 	pub id: String,
-	/// roll the die, or place a free stall.
-	#[field( one_of = [ "roll" , "place" ] , error = "action must be roll or place" )]
+	/// roll the die, place a free stall, or buy the stall you stand on or pass.
+	#[field( one_of = [ "roll" , "place" , "buy" , "pass" ] , error = "action must be roll, place, buy or pass" )]
 	pub action: String,
 	/// With place: the space the free stall goes on, one of view.legal.place.
 	#[field( omit )]
@@ -296,13 +306,15 @@ pub struct MoveIn {
 	pub version: u64,
 }
 
-/// Make your move: roll the die, or say where a free stall goes.
+/// Make your move: roll the die, say where a free stall goes, or whether you buy a stall.
 #[route( "POST /api/games/{id}/move" , summary = "Make a move" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "game_move" )]
 fn game_move( c: &Ctx , input: MoveIn ) -> Result<GameOut> {
 	let user_id = c.user_id()?;
 	let action = match ( input.action.as_str() , input.space ) {
 		( "place" , Some( space ) ) => Action::Place( space ),
 		( "place" , None ) => return Err( invalid_field( "space" , "space must say where the free stall goes" ).into() ),
+		( "buy" , _ ) => Action::Buy( true ),
+		( "pass" , _ ) => Action::Buy( false ),
 		_ => Action::Roll,
 	};
 	change( c , |tx| games::play( tx , &input.id , user_id , input.version , action ) )
@@ -521,13 +533,16 @@ pub struct GameOptionsIn {
 	/// Whether everyone seated may undo, not only the host.
 	#[field( omit )]
 	pub undo_all: Option<bool>,
+	/// Whether people are asked before a stall is bought.
+	#[field( omit )]
+	pub ask_buy: Option<bool>,
 }
 
 /// Change a table's options at any time; what is left out stays. Only the host or an admin may.
 #[route( "POST /api/games/{id}/options" , summary = "Change a table's options" , tag = "Games" , errors = [ 403 , 404 ] , mcp = "set_game_options" )]
 fn set_game_options( c: &Ctx , input: GameOptionsIn ) -> Result<GameOut> {
 	let by = c.actor()?.by();
-	let options = Options { pace_ms: input.pace_ms , closing: input.closing , undo_all: input.undo_all };
+	let options = Options { pace_ms: input.pace_ms , closing: input.closing , undo_all: input.undo_all , ask_buy: input.ask_buy };
 	change( c , |tx| games::set_options( tx , &input.id , &by , options ) )
 }
 
@@ -562,8 +577,8 @@ fn go_back( c: &Ctx , input: GoBackIn ) -> Result<GameOut> {
 	change( c , |tx| games::go_back( tx , &input.id , &by , &name , input.version ) )
 }
 
-/// Let the computer players go on after an undo. Anyone seated may.
-#[route( "POST /api/games/{id}/resume" , summary = "Resume after an undo" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "resume_game" )]
+/// Let the game go on after an undo or a pause. Anyone seated may.
+#[route( "POST /api/games/{id}/resume" , summary = "Resume the game" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "resume_game" )]
 fn resume_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
 	let user_id = c.user_id()?;
 	change( c , |tx| games::resume( tx , &input.id , user_id ) )

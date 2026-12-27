@@ -51,12 +51,22 @@ impl Game {
 
 	fn go_to( &mut self , tx: &Tx , version: u64 , kind: &str , by_name: &str ) -> Result<()> {
 		let earlier = history::state_at( tx , &self.id , version )?;
-		let closing = self.closing;
+		let ( closing , ask_buy ) = ( self.closing , self.ask_buy );
 		let state = self.state.as_mut().ok_or_else( || conflict( "this game is not being played" ) )?;
 		state.rewind( earlier , kind , by_name );
-		state.closing = closing;
+		( state.closing , state.ask_buy ) = ( closing , ask_buy );
 		self.status = if state.phase == Phase::Finished { Status::Finished } else { Status::Playing };
 		self.undo.held = true;
+		Ok( () )
+	}
+
+	/// Puts the board back as it stood at `version`, for another move to be
+	/// made there at once.
+	pub( super ) fn replay_from( &mut self , tx: &Tx , version: u64 , by_name: &str ) -> Result<()> {
+		let at = self.undo.line.iter().position( |step| *step == version );
+		let at = at.ok_or_else( || conflict( "that move is not in this game any more" ) )?;
+		self.go_to( tx , version , "late" , by_name )?;
+		self.undo.line.truncate( at + 1 );
 		Ok( () )
 	}
 }
@@ -121,14 +131,14 @@ pub fn go_back( tx: &Tx , id: &str , by: &By , by_name: &str , version: u64 ) ->
 	} )
 }
 
-/// Lets the bots go on after an undo. Anyone seated may, so a table never
+/// Lets the game go on after an undo or a pause. Anyone seated may, so a table never
 /// waits for one person.
 pub fn resume( tx: &Tx , id: &str , user_id: u64 ) -> Result<Game> {
 	change( tx , id , |game| {
 		if game.host_id != user_id {
 			game.seated( user_id )?;
 		}
-		game.undo.held = false;
+		( game.undo.held , game.paused ) = ( false , false );
 		Ok( () )
 	} )
 }

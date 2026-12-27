@@ -33,6 +33,7 @@ pub mod invite_links;
 pub mod passwords;
 pub mod shortcuts;
 pub mod two_factor;
+pub mod voice;
 pub mod webhooks;
 
 pub use api_keys::ApiKey;

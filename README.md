@@ -29,6 +29,7 @@ A table can be opened with the 1990 rules instead
 - The host can take a player out of the lobby, and take a game back to any move from its replay.
 - Someone watching can ask to take over a computer player's seat; the host answers.
 - People can write to each other privately on the Messages screen, and set an icon, an emoji or a photo as their picture on the Account screen.
+- Yes or no play lets somebody play with yes, no or silence: see [below](#yes-or-no-play).
 - Every action is also an API route and an MCP tool: see [config/api.md](config/api.md) and [config/mcp.md](config/mcp.md).
 
 What differs between the two:
@@ -43,12 +44,49 @@ A table opened before there was a choice keeps the 1990 rules. The 2006 sheet's
 optional longer game, where play goes on until one player is left, is not in the
 game.
 
+A table can also ask before buying a stall. This is off unless the host turns it
+on, when opening the table or later in its options: the printed rules buy a free
+stall at once.
+
 Two choices the printed rules do not cover:
 
 | Case | What the game does |
 |---|---|
 | Two equal players could go on for ever | The park closes after 25, 50 or 100 rounds (100 unless changed), or never |
 | A player has no signs left | The stall stays free and nothing is paid |
+
+### Yes or no play
+
+For a player who answers with yes, no or nothing at all. On their turn the game
+asks one question at a time, out loud and with large Yes and No buttons. After
+silence it asks once more in other words, with a reason. After more silence it
+makes its default move, says so, and goes on. The buttons stay for a few seconds,
+so that a late answer still counts.
+
+| Question | Yes | No | Silence |
+|---|---|---|---|
+| Roll? | Rolls | Waits and asks again; a second no pauses the game | Rolls |
+| Buy this stall? | Buys it | Leaves it, and the turn passes | Buys it, unless that would take all the player's money |
+| Free stall here? | Puts it there | Offers the other place; no to both takes the better one | Takes the better one |
+
+A late answer to the last two takes the default move back, as long as only
+computer players have moved since. After another person's move, or about rolling,
+it only makes the next wait longer.
+
+The switches:
+
+| Switch | Belongs to | Where | At first |
+|---|---|---|---|
+| Yes or no play | The account | Yes or no play screen | Off |
+| Ask before rolling | The account | Yes or no play screen | On |
+| Ask out loud on this device | The browser | Yes or no play screen | Off |
+| Ask before buying a stall | The table | Games screen, and the table's options | Off |
+
+- The voice is the browser's own. The page has to be tapped once after it opens, because iPads allow no speech before that.
+- The page that asks out loud also keeps the time. With none open, the game waits.
+- The time to answer starts at 6 seconds and follows the player's own answers, between 4 and 10. After four silences in a row the game asks once per question instead of twice, until the next answer.
+- The game never uses the microphone. To answer by voice, connect Claude to the game's MCP server and use its voice mode: Claude listens and sends yes or no with `answer_question`. It can also change the pace (`set_voice_pace`), pause the game (`pause_game`) and sum up the day (`get_day_summary`).
+- The Yes or no play screen has the pace controls and today's answers. It is meant for assistants, but anybody signed in to the account can use it.
 
 ### Run it
 
@@ -82,6 +120,9 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 | `src/models/games.rs`, `src/models/games/` | Tables, history and undo |
 | `src/routes/games.rs`, `src/routes/messages.rs` | The API |
 | `src/tables.rs` | Runs the computer players |
+| `src/models/voice.rs`, `src/models/voice/`, `src/models/games/asking.rs` | Yes or no play: the pace, the words, the questions and answers |
+| `src/routes/voice.rs`, `src/speakers.rs` | Its API, and which page speaks |
+| `static/js/speech.js`, `voice.js`, `voice_settings.js` | The voice, the questions at the table, and the settings screen |
 | `static/js/art.js` | The pictures drawn in code |
 | `static/js/board.js`, `table.js`, `play.js` | The board, its animation, and the screen around it |
 | `config/language.yaml` | Every word on the screen, except the names in `layouts/` |

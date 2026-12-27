@@ -84,6 +84,7 @@
 					<a class="nav-link" href="/games" data-nav="games"><i class="bi bi-dice-5-fill" aria-hidden="true"></i><span data-i18n="nav.games"></span></a>
 					<a class="nav-link" href="/messages" data-nav="messages"><i class="bi bi-chat-dots" aria-hidden="true"></i><span data-i18n="nav.messages"></span><span id="nav-messages-unread" class="unread-badge ms-auto" hidden></span></a>
 					<a class="nav-link" href="/how-to-play" data-nav="rules"><i class="bi bi-question-circle" aria-hidden="true"></i><span data-i18n="nav.rules"></span></a>
+					<a class="nav-link" href="/yes-or-no" data-nav="voice"><i class="bi bi-volume-up" aria-hidden="true"></i><span data-i18n="nav.voice"></span></a>
 					<a class="nav-link" href="/account" data-nav="account"><span id="sidebar-avatar" class="d-inline-flex" aria-hidden="true"><i class="bi bi-person-circle"></i></span><span class="nav-link-text"><span data-i18n="nav.account"></span><span id="sidebar-user" class="nav-link-sub"></span></span></a>
 					<a class="nav-link" href="/appearance" data-nav="appearance" data-write><i class="bi bi-palette" aria-hidden="true"></i><span data-i18n="nav.appearance"></span></a>
 					<a class="nav-link" href="/shortcuts" data-nav="shortcuts" data-write><i class="bi bi-keyboard" aria-hidden="true"></i><span data-i18n="nav.shortcuts"></span></a>
@@ -311,6 +312,11 @@
 											<select id="game-pace" class="form-select"></select>
 										</div>
 									</div>
+									<div class="form-check form-switch">
+										<input id="game-ask-buy" class="form-check-input" type="checkbox" role="switch" aria-describedby="game-ask-buy-help" />
+										<label for="game-ask-buy" class="form-check-label" data-i18n="games.ask_buy"></label>
+										<div id="game-ask-buy-help" class="form-text" data-i18n="games.ask_buy_help"></div>
+									</div>
 									<div>
 										<div id="game-rules-help" class="form-text mt-0" data-i18n="games.rules_help"></div>
 										<div id="game-closing-help" class="form-text" data-i18n="games.closing_help"></div>
@@ -377,6 +383,15 @@
 											<div id="table-line" class="table-line" role="log" aria-live="polite"></div>
 											<button id="table-roll" type="button" class="btn btn-roll" data-write data-i18n="table.roll" hidden></button>
 											<div id="table-choices" class="table-choices"></div>
+											<!-- Yes or no play (js/voice.js). -->
+											<div id="voice-panel" class="voice-panel" role="group" aria-labelledby="voice-ask" data-write hidden>
+												<div id="voice-ask" class="voice-ask"></div>
+												<div class="voice-buttons">
+													<button id="voice-yes" type="button" class="btn voice-button is-yes"><i class="bi bi-check-lg" aria-hidden="true"></i> <span data-i18n="voice.yes"></span></button>
+													<button id="voice-no" type="button" class="btn voice-button is-no"><i class="bi bi-x-lg" aria-hidden="true"></i> <span data-i18n="voice.no"></span></button>
+												</div>
+											</div>
+											<button id="voice-tap" type="button" class="btn btn-light" data-i18n="voice.tap" hidden></button>
 											<button id="table-resume" type="button" class="btn btn-light" data-write data-i18n="table.resume" hidden></button>
 											<div id="table-card" class="surprise-card" hidden></div>
 											<div id="table-info" class="table-info card" role="dialog" aria-labelledby="table-info-name" hidden>
@@ -450,8 +465,15 @@
 													<input id="option-undo-all" class="form-check-input" type="checkbox" role="switch" />
 													<label for="option-undo-all" class="form-check-label" data-i18n="play.undo_all"></label>
 												</div>
+												<div class="form-check form-switch">
+													<input id="option-ask-buy" class="form-check-input" type="checkbox" role="switch" aria-describedby="option-ask-buy-help" />
+													<label for="option-ask-buy" class="form-check-label" data-i18n="games.ask_buy"></label>
+													<div id="option-ask-buy-help" class="form-text" data-i18n="games.ask_buy_help"></div>
+												</div>
 											</div>
 											<div class="d-grid gap-2">
+												<button id="option-pause" type="button" class="btn btn-outline-primary" data-write hidden></button>
+												<a href="/yes-or-no" class="btn btn-outline-secondary" data-i18n="nav.voice"></a>
 												<button id="option-replay" type="button" class="btn btn-outline-primary" data-i18n="replay.watch" hidden></button>
 												<a href="/how-to-play" class="btn btn-outline-secondary" data-i18n="nav.rules"></a>
 												<button id="option-rename" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.rename" hidden></button>
@@ -502,6 +524,47 @@
 				<section class="view" data-view="rules" data-path="/how-to-play" id="rules-panel">
 					<p class="view-description" data-i18n="rules.intro"></p>
 					<div id="rules-list" class="rules-grid"></div>
+				</section>
+
+				<!-- Yes or no play, for the player's assistants (js/voice_settings.js). -->
+				<section class="view" data-view="voice" data-path="/yes-or-no" id="voice-settings-panel" hidden>
+					<p class="view-description" data-i18n="voice.intro"></p>
+					<section class="card">
+						<div class="card-body d-flex flex-column gap-3">
+							<div class="form-check form-switch" data-write>
+								<input id="voice-on" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-on-help" />
+								<label for="voice-on" class="form-check-label" data-i18n="voice.on"></label>
+								<div id="voice-on-help" class="form-text" data-i18n="voice.on_help"></div>
+							</div>
+							<div class="form-check form-switch">
+								<input id="voice-aloud" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-aloud-help" />
+								<label for="voice-aloud" class="form-check-label" data-i18n="voice.aloud"></label>
+								<div id="voice-aloud-help" class="form-text" data-i18n="voice.aloud_help"></div>
+								<div id="voice-unsupported" class="form-text text-danger-emphasis" data-i18n="voice.unsupported" hidden></div>
+							</div>
+							<div class="form-check form-switch" data-write>
+								<input id="voice-ask-roll" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-ask-roll-help" />
+								<label for="voice-ask-roll" class="form-check-label" data-i18n="voice.ask_roll"></label>
+								<div id="voice-ask-roll-help" class="form-text" data-i18n="voice.ask_roll_help"></div>
+							</div>
+						</div>
+					</section>
+					<section class="card">
+						<div class="card-body d-flex flex-column gap-3">
+							<h3 class="card-title mb-0" data-i18n="voice.pace_heading"></h3>
+							<div class="voice-pace"><span><span id="voice-speech-label" data-i18n="voice.speech"></span> <strong id="voice-speech-now"></strong></span><div id="voice-speech" class="btn-group" role="group" aria-labelledby="voice-speech-label"></div></div>
+							<div class="voice-pace"><span><span id="voice-wait-label" data-i18n="voice.wait"></span> <strong id="voice-wait-now"></strong></span><div id="voice-wait" class="btn-group" role="group" aria-labelledby="voice-wait-label"></div></div>
+							<div class="voice-pace"><span><span id="voice-asks-label" data-i18n="voice.asks"></span> <strong id="voice-asks-now"></strong></span><div id="voice-asks" class="btn-group" role="group" aria-labelledby="voice-asks-label"></div></div>
+							<div><button id="voice-try" type="button" class="btn btn-outline-secondary" data-i18n="voice.try"></button></div>
+							<p class="form-text mb-0" data-i18n="voice.pace_help"></p>
+						</div>
+					</section>
+					<section class="card">
+						<div class="card-body">
+							<h3 class="card-title" data-i18n="voice.day_heading"></h3>
+							<dl id="voice-day" class="mb-0"></dl>
+						</div>
+					</section>
 				</section>
 
 				<!-- Everything about you: who you are, how you sign in, and what can
@@ -1761,6 +1824,7 @@
 	<script src="/js/art.js"></script>
 	<script src="/js/words.js"></script>
 	<script src="/js/sound.js"></script>
+	<script src="/js/speech.js"></script>
 	<script src="/js/board.js"></script>
 	<script src="/js/table.js"></script>
 	<script src="/js/replay.js"></script>
@@ -1769,6 +1833,8 @@
 	<script src="/js/chat.js"></script>
 	<script src="/js/direct.js"></script>
 	<script src="/js/play.js"></script>
+	<script src="/js/voice_settings.js"></script>
+	<script src="/js/voice.js"></script>
 	<script src="/js/games.js"></script>
 	<script src="/js/rules.js"></script>
 	<script src="/js/app.js"></script>

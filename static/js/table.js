@@ -136,7 +136,7 @@ const Table = {
 			const version = this.shown.version + 1;
 			const lines = view.log.filter( ( entry ) => entry.v === version );
 			// These put a whole board back: there is nothing to walk.
-			if ( lines.some( ( entry ) => [ "undo" , "redo" , "back" , "restarted" ].includes( entry.kind ) ) ) {
+			if ( lines.some( ( entry ) => [ "undo" , "redo" , "back" , "late" , "restarted" ].includes( entry.kind ) ) ) {
 				this.snap( view );
 				return;
 			}
@@ -395,14 +395,18 @@ const Table = {
 	renderPrompt() {
 		const now = this.shown;
 		const settled = !this.running && !this.replaying;
-		const legal = settled && this.live ? this.live.legal : { roll: false , place: [] };
+		const legal = settled && this.live ? this.live.legal : { roll: false , place: [] , buy: false };
+		// Yes and No stand in for every other button.
+		const asking = Voice.shows();
 		const turn = now.players[ now.turn ];
 		const mine = now.you != null && now.turn === now.you;
 		const over = now.phase === "finished";
 		let status = "";
 		if ( over ) status = now.winners.length ? Words.fill( now.winners.length > 1 ? "table.tie" : "table.won" , { winners: Words.list( now.winners.map( ( seat ) => now.players[ seat ].name ) ) } ) : I18n.get( "table.ended" );
+		else if ( this.game && this.game.paused && settled ) status = I18n.get( "table.paused" );
 		else if ( this.game && this.game.held && settled ) status = I18n.get( "table.held" );
 		else if ( now.phase === "choose" ) status = mine ? I18n.get( "table.choose_yours" ) : Words.fill( "table.choose_theirs" , { name: turn.name } );
+		else if ( now.phase === "buy" ) status = Words.fill( mine ? "table.buy_yours" : "table.buy_theirs" , { name: turn.name , space: Board.name( turn.at ) , price: Board.spaces[ turn.at ].price } );
 		else status = mine ? I18n.get( "table.your_turn" ) : Words.fill( "table.their_turn" , { name: turn.name } );
 		const line = Dom.get( "table-line" );
 		if ( line.textContent !== now.line ) Dom.text( line , now.line );
@@ -410,11 +414,12 @@ const Table = {
 		if ( said.textContent !== status ) Dom.text( said , status );
 
 		const roll = Dom.get( "table-roll" );
-		const may = legal.roll && !this.rolling;
+		const paused = Boolean( this.game && this.game.paused );
+		const may = legal.roll && !this.rolling && !paused;
 		if ( may && roll.disabled ) Sound.play( "turn" );
-		Dom.show( roll , now.you != null && !over && !this.replaying && now.phase === "roll" );
+		Dom.show( roll , now.you != null && !over && !this.replaying && !asking && now.phase === "roll" );
 		roll.disabled = !may;
-		const choices = this.rolling ? [] : legal.place;
+		const choices = this.rolling || asking || paused ? [] : legal.place;
 		Board.setChoices( choices );
 		Dom.get( "table-choices" ).replaceChildren( ...choices.map( ( at ) => {
 			const owner = now.owners[ at ];
@@ -424,7 +429,11 @@ const Table = {
 			] , on: { click: () => this.place( at ) } } );
 			return button;
 		} ) );
-		Dom.show( Dom.get( "table-resume" ) , Boolean( settled && this.game && this.game.held && now.you != null ) );
+		if ( legal.buy && !this.rolling && !asking && !paused ) {
+			const button = ( label , look , run ) => Dom.el( "button" , { class: "btn btn-lg " + look , text: I18n.get( label ) , attrs: { type: "button" , "data-write": "" } , on: { click: run } } );
+			Dom.get( "table-choices" ).replaceChildren( button( "table.buy" , "btn-primary" , () => this.move( "buy" ) ) , button( "table.pass" , "btn-light" , () => this.move( "pass" ) ) );
+		}
+		Dom.show( Dom.get( "table-resume" ) , Boolean( settled && this.game && ( this.game.held || paused ) && !over && now.you != null ) );
 		if ( !over || this.replaying ) Dom.show( Dom.get( "table-result" ) , false );
 		const closing = now.closing > 0 ? Words.fill( "table.round_of" , { round: now.round , closing: now.closing } ) : Words.fill( "table.round" , { round: now.round } );
 		Dom.text( Dom.get( "table-round" ) , closing );
@@ -488,7 +497,7 @@ const Table = {
 
 	// The nth of the stalls being offered.
 	pick( n ) {
-		if ( Nav.current() !== "play" || !this.live || this.replaying || this.running ) return false;
+		if ( Nav.current() !== "play" || !this.live || this.replaying || this.running || Voice.shows() ) return false;
 		const at = this.live.legal.place[ n ];
 		if ( at == null ) return false;
 		this.place( at );
@@ -499,7 +508,8 @@ const Table = {
 	// against an old board, is refused by the server rather than played.
 	async move( action , space ) {
 		if ( this.rolling || this.running || !this.live ) return;
-		if ( action === "roll" ? !this.live.legal.roll : !this.live.legal.place.includes( space ) ) return;
+		const legal = this.live.legal;
+		if ( !( action === "roll" ? legal.roll : action === "place" ? legal.place.includes( space ) : legal.buy ) ) return;
 		this.rolling = true;
 		this.closeInfo();
 		this.renderPrompt();
@@ -521,6 +531,7 @@ const Table = {
 		if ( Nav.current() !== "play" || !this.live || this.replaying ) return false;
 		const on = event.target.closest ? event.target.closest( "button, a, select, input, [role=button], [role=tab]" ) : null;
 		if ( on && on.id !== "table-roll" ) return false;
+		if ( Voice.shows() ) return Voice.press( "yes" );
 		if ( this.live.phase !== "roll" ) return false;
 		this.roll();
 		return true;
@@ -529,7 +540,7 @@ const Table = {
 	// ---- a closer look at a space -----------------------------------------------
 
 	press( at ) {
-		if ( !this.running && !this.replaying && this.live.legal.place.includes( at ) ) {
+		if ( !this.running && !this.replaying && !Voice.shows() && this.live.legal.place.includes( at ) ) {
 			this.place( at );
 			return;
 		}

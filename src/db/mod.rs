@@ -70,6 +70,9 @@ pub const MESSAGES: Bucket = Bucket( "messages" );
 pub const CONVERSATIONS: Bucket = Bucket( "conversations" );
 pub const DIRECT_MESSAGES: Bucket = Bucket( "direct_messages" );
 pub const AVATARS: Bucket = Bucket( "avatars" );
+pub const VOICE_SETTINGS: Bucket = Bucket( "voice_settings" );
+/// Yes or no answers, a record for each account and day.
+pub const VOICE_DAYS: Bucket = Bucket( "voice_days" );
 /// The registry of instances. Only `control.db` uses it.
 pub const INSTANCES: Bucket = Bucket( "instances" );
 
@@ -98,6 +101,8 @@ pub const BUCKETS: &[ Bucket ] = &[
 	CONVERSATIONS,
 	DIRECT_MESSAGES,
 	AVATARS,
+	VOICE_SETTINGS,
+	VOICE_DAYS,
 ];
 
 /// A record's key: an account id, or text (DATA-6).

@@ -29,6 +29,8 @@ pub struct Legal {
 	pub roll: bool,
 	/// The spaces your free stall may go on; send one with the place action.
 	pub place: Vec<usize>,
+	/// Whether you may buy the stall you stand on, or pass.
+	pub buy: bool,
 }
 
 /// The game as one seat sees it.
@@ -94,6 +96,7 @@ pub fn view_for( state: &State , you: Option<usize> ) -> View {
 		legal: Legal {
 			roll: on_turn && state.phase == Phase::Roll,
 			place: if on_turn { state.choices.clone() } else { Vec::new() },
+			buy: on_turn && state.phase == Phase::Buy,
 		},
 	}
 }

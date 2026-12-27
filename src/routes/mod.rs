@@ -34,4 +34,5 @@ mod two_factor;
 mod types;
 mod user_data;
 mod view_links;
+mod voice;
 mod webhooks;

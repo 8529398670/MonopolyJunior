@@ -383,3 +383,59 @@ fn bots_play_whole_games_by_the_rules() {
 		}
 	}
 }
+
+#[test]
+fn a_person_is_asked_before_buying_when_the_table_says_so() {
+	let mut state = game( 2 );
+	state.ask_buy = true;
+	roll( &mut state , 1 );
+	assert_eq!( ( state.phase , state.owners[ 1 ] , state.turn ) , ( Phase::Buy , None , 0 ) );
+	assert!( view_for( &state , Some( 0 ) ).legal.buy && !view_for( &state , Some( 1 ) ).legal.buy );
+	assert!( apply( &mut state , &mut Fixed( vec![ 1 ] ) , 0 , Action::Roll ).is_err() );
+	let mut passed = state.clone();
+	apply( &mut state , &mut Fixed( vec![] ) , 0 , Action::Buy( true ) ).unwrap();
+	assert_eq!( ( state.phase , state.owners[ 1 ] , state.turn ) , ( Phase::Roll , Some( 0 ) , 1 ) );
+	arena::check( &state ).unwrap();
+	apply( &mut passed , &mut Fixed( vec![] ) , 0 , Action::Buy( false ) ).unwrap();
+	assert_eq!( ( passed.phase , passed.owners[ 1 ] , passed.turn ) , ( Phase::Roll , None , 1 ) );
+	assert_eq!( passed.players[ 0 ].cash , START_MONEY );
+	arena::check( &passed ).unwrap();
+	assert!( apply( &mut passed , &mut Fixed( vec![] ) , 1 , Action::Buy( true ) ).is_err() );
+}
+
+#[test]
+fn a_computer_is_never_asked_before_buying() {
+	let mut state = game( 2 );
+	state.ask_buy = true;
+	state.players[ 0 ].auto = true;
+	roll( &mut state , 1 );
+	assert_eq!( ( state.phase , state.owners[ 1 ] ) , ( Phase::Roll , Some( 0 ) ) );
+	// Autoplay turned on while the question is open answers it.
+	let [ at , _ ] = state.park.pair( 1 );
+	roll( &mut state , at );
+	assert_eq!( state.phase , Phase::Buy );
+	state.players[ 1 ].auto = true;
+	assert_eq!( bot_next( &state ) , Some( ( 1 , Action::Buy( true ) ) ) );
+}
+
+#[test]
+fn a_game_stored_before_buying_was_a_choice_buys_at_once() {
+	let mut stored = serde_json::to_value( game( 2 ) ).unwrap();
+	stored.as_object_mut().unwrap().remove( "ask_buy" );
+	let mut state: State = serde_json::from_value( stored ).unwrap();
+	roll( &mut state , 1 );
+	assert_eq!( state.owners[ 1 ] , Some( 0 ) );
+}
+
+#[test]
+fn the_places_for_a_free_stall_are_ranked_with_the_computers_pick_first() {
+	let mut state = game( 3 );
+	let [ a , b ] = state.park.pair( 0 );
+	give( &mut state , 1 , a );
+	give( &mut state , 2 , b );
+	set_cash( &mut state , 2 , 40 );
+	( state.phase , state.choices ) = ( Phase::Choose , vec![ a , b ] );
+	assert_eq!( ranked( &state ) , vec![ b , a ] );
+	state.players[ 0 ].auto = true;
+	assert_eq!( bot_next( &state ) , Some( ( 0 , Action::Place( b ) ) ) );
+}

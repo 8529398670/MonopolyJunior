@@ -414,6 +414,13 @@ fn app_parts() -> Vec<Part> {
 		None,
 	) );
 	parts.push( Part::not_copied(
+		"voice",
+		"the pace and the answers are one person's own",
+		None,
+		None,
+		None,
+	) );
+	parts.push( Part::not_copied(
 		"games",
 		"shared with the other players at the table, with its moves and chat",
 		None,

@@ -17,6 +17,8 @@ pub enum Phase {
 	Roll,
 	/// The player on turn picks where a free stall goes.
 	Choose,
+	/// The player on turn says whether to buy the stall they stand on.
+	Buy,
 	Finished,
 }
 
@@ -56,8 +58,8 @@ pub struct LogEntry {
 	pub n: u64,
 	/// The seat that did it, or null for the table.
 	pub seat: Option<usize>,
-	/// started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle,
-	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back,
+	/// started, rolled, moved, pocket_money, bought, passed_up, too_dear, short, paid_rent, own_stall, no_signs, show, puddle,
+	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, late,
 	/// restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.
 	pub kind: String,
 	/// The details, by kind: amounts, spaces by their place in the park and seats.
@@ -72,6 +74,9 @@ pub struct State {
 	pub park: Park,
 	#[serde( default )]
 	pub rules: Rules,
+	/// People are asked before a stall is bought. The printed rules buy it at once.
+	#[serde( default )]
+	pub ask_buy: bool,
 	pub players: Vec<Player>,
 	/// Who owns each space, by seat.
 	pub owners: Vec<Option<usize>>,
@@ -125,6 +130,7 @@ impl State {
 		let mut state = State {
 			park,
 			rules,
+			ask_buy: false,
 			issued: i64::from( START_MONEY ) * players.len() as i64,
 			turn: first,
 			first,
@@ -215,7 +221,8 @@ impl State {
 	/// Starts over with the same players. The version and the log go on from
 	/// here, so the old game stays in the history and can be undone to.
 	pub fn restart( &mut self , dice: &mut dyn Dice , seats: &[ SeatInfo ] , by: &str ) {
-		let new = State::new( dice , seats , self.closing , self.park , self.rules );
+		let mut new = State::new( dice , seats , self.closing , self.park , self.rules );
+		new.ask_buy = self.ask_buy;
 		let now = std::mem::replace( self , new );
 		( self.version , self.log_seq , self.log ) = ( now.version , now.log_seq , now.log );
 		for ( player , was ) in self.players.iter_mut().zip( now.players ) {

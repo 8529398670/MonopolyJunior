@@ -335,10 +335,12 @@ const App = {
 			AvatarPicker.init();
 			loading.push( Direct.init( me ) );
 			Play.init( me );
+			VoiceSettings.init();
+			loading.push( Voice.init( me ) );
 			loading.push( Games.init( me ) );
 			Rules.init();
 		} else {
-			[ "games-panel" , "play-panel" , "messages-panel" , "avatar-panel" , "rules-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , false ) );
+			[ "games-panel" , "play-panel" , "messages-panel" , "avatar-panel" , "rules-panel" , "voice-settings-panel" ].forEach( ( id ) => Dom.show( Dom.get( id ) , false ) );
 			Nav.fallback = "account";
 		}
 

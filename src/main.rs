@@ -35,6 +35,7 @@ mod rotate;
 mod routes;
 mod security;
 mod server;
+mod speakers;
 mod tables;
 mod time;
 

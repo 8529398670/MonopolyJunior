@@ -9,7 +9,7 @@ fn by( id: u64 ) -> By {
 }
 
 fn new_game( name: &str ) -> NewGame<'_> {
-	NewGame { name , max_players: 3 , closing: 100 , park: Park::standard() , rules: Rules::Standard , pace_ms: 2500 , character: None }
+	NewGame { name , max_players: 3 , closing: 100 , park: Park::standard() , rules: Rules::Standard , pace_ms: 2500 , ask_buy: false , character: None }
 }
 
 fn status_of<T: std::fmt::Debug>( result: Result<T> ) -> u16 {
@@ -258,4 +258,222 @@ fn a_watcher_takes_a_bot_seat_when_the_host_agrees() {
 	store.write( |tx| ask_seat( tx , &id , bob , 1 ) ).unwrap();
 	let game = store.write( |tx| answer_seat( tx , &id , &by( ann ) , bob , false ) ).unwrap();
 	assert!( game.seat_of( bob ).is_none() && game.open_requests().is_empty() );
+}
+
+mod yes_or_no {
+	use super::super::asking::{ Reply , answer , late_answer };
+	use super::*;
+	use crate::engine::board::Kind;
+	use crate::models::voice::{ self , Answer , Answerer , Day };
+
+	/// Ann's turn against a computer, at a table that asks before buying.
+	fn table( store: &Store ) -> ( u64 , Game ) {
+		let ann = account( store , "Ann" , Role::User ).id;
+		let game = store
+			.write( |tx| {
+				let game = create( tx , ann , NewGame { ask_buy: true , ..new_game( "Tea" ) } )?;
+				add_bot( tx , &game.id , &by( ann ) , "easy" )?;
+				start( tx , &game.id , &by( ann ) )?;
+				set( tx , &game.id , |state| state.turn = 0 )
+			} )
+			.unwrap();
+		( ann , game )
+	}
+
+	/// Changes the board behind the rules' back, as one more version.
+	fn set( tx: &Tx , id: &str , work: impl FnOnce( &mut State ) ) -> Result<Game> {
+		change( tx , id , |game| {
+			let state = game.state.as_mut().unwrap();
+			let before = state.version;
+			work( state );
+			state.version += 1;
+			game.after_move( before );
+			Ok( () )
+		} )
+	}
+
+	/// Ann stands on a free stall and is asked about it.
+	fn at_a_stall( store: &Store , id: &str ) -> ( Game , usize ) {
+		let mut stall = 0;
+		let game = store
+			.write( |tx| {
+				set( tx , id , |state| {
+					stall = state.park.spaces().iter().position( |space| matches!( space.kind , Kind::Stall { .. } ) ).unwrap();
+					state.players[ 0 ].at = stall;
+					state.phase = Phase::Buy;
+				} )
+			} )
+			.unwrap();
+		( game , stall )
+	}
+
+	fn say( store: &Store , ann: u64 , game: &Game , answered: Answer ) -> Result<Game> {
+		let open = game.open_questions( ann , true ).unwrap();
+		let by = if answered == Answer::Silence { Answerer::Game } else { Answerer::Player };
+		let reply = Reply { version: game.version() , question: &open.moves[ 0 ] , answer: answered , by , ms: None , wording: 1 };
+		store.write( |tx| answer( tx , &game.id , ann , reply ) ).map( |done| done.game )
+	}
+
+	fn late( store: &Store , ann: u64 , game: &Game , yes: bool ) -> Result<Game> {
+		store.write( |tx| late_answer( tx , &game.id , ann , "Ann" , yes , Answerer::Player , None ) )
+	}
+
+	fn today( store: &Store , ann: u64 ) -> Day {
+		store.read( |tx| voice::today( tx , ann , &voice::settings( tx , ann )? ) ).unwrap()
+	}
+
+	#[test]
+	fn a_no_to_rolling_never_rolls_and_the_second_one_pauses() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let version = game.version();
+		let game = say( &store , ann , &game , Answer::No ).unwrap();
+		assert_eq!( ( game.version() , game.paused , game.open_questions( ann , true ).unwrap().again ) , ( version , false , true ) );
+		let game = say( &store , ann , &game , Answer::No ).unwrap();
+		assert_eq!( ( game.version() , game.paused ) , ( version , true ) );
+		assert!( game.open_questions( ann , true ).is_none() );
+		assert_eq!( status_of( store.write( |tx| play( tx , &game.id , ann , version , Action::Roll ) ) ) , 409 );
+		let game = store.write( |tx| resume( tx , &game.id , ann ) ).unwrap();
+		assert!( !game.open_questions( ann , true ).unwrap().again );
+		assert_eq!( say( &store , ann , &game , Answer::Yes ).unwrap().version() , version + 1 );
+	}
+
+	#[test]
+	fn a_pause_stops_the_computer() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let game = store.write( |tx| set( tx , &game.id , |state| state.turn = 1 ) ).unwrap();
+		assert!( game.bot_due() );
+		assert!( !store.write( |tx| pause( tx , &game.id , ann ) ).unwrap().bot_due() );
+		assert!( store.write( |tx| bot_step( tx , &game.id ) ).unwrap().is_none() );
+		assert!( store.write( |tx| resume( tx , &game.id , ann ) ).unwrap().bot_due() );
+	}
+
+	#[test]
+	fn an_answer_to_an_older_question_is_refused() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		at_a_stall( &store , &game.id );
+		assert_eq!( status_of( say( &store , ann , &game , Answer::Yes ) ) , 409 );
+		let reply = Reply { version: game.version() + 1 , question: "roll" , answer: Answer::Yes , by: Answerer::Player , ms: None , wording: 1 };
+		assert_eq!( status_of( store.write( |tx| answer( tx , &game.id , ann , reply ) ).map( |done| done.game ) ) , 409 );
+		assert!( today( &store , ann ).entries.is_empty() );
+	}
+
+	#[test]
+	fn a_stall_is_bought_on_yes_and_silence_and_left_on_no() {
+		for ( answered , owner ) in [ ( Answer::Yes , Some( 0 ) ) , ( Answer::Silence , Some( 0 ) ) , ( Answer::No , None ) ] {
+			let ( _folder , store ) = store();
+			let ( ann , game ) = table( &store );
+			let ( game , stall ) = at_a_stall( &store , &game.id );
+			let game = say( &store , ann , &game , answered ).unwrap();
+			assert_eq!( game.state.unwrap().owners[ stall ] , owner );
+			assert_eq!( today( &store , ann ).entries.last().unwrap().answer , answered );
+		}
+	}
+
+	#[test]
+	fn silence_does_not_spend_the_last_money() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let ( game , stall ) = at_a_stall( &store , &game.id );
+		let game = store
+			.write( |tx| set( tx , &game.id , |state| state.players[ 0 ].cash = state.park.price( stall ) ) )
+			.unwrap();
+		let game = say( &store , ann , &game , Answer::Silence ).unwrap();
+		assert_eq!( ( game.status , game.state.unwrap().owners[ stall ] ) , ( Status::Playing , None ) );
+	}
+
+	#[test]
+	fn a_no_offers_the_other_place_and_a_no_to_both_takes_the_best() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let choose = |state: &mut State| ( state.phase , state.choices ) = ( Phase::Choose , state.park.pair( 0 ).to_vec() );
+		let game = store.write( |tx| set( tx , &game.id , choose ) ).unwrap();
+		let first = game.open_questions( ann , true ).unwrap();
+		assert_eq!( ( first.moves.len() , &first.default ) , ( 2 , &first.moves[ 0 ] ) );
+		let game = say( &store , ann , &game , Answer::No ).unwrap();
+		let second = game.open_questions( ann , true ).unwrap();
+		assert_eq!( second.moves , first.moves[ 1.. ] );
+		let game = say( &store , ann , &game , Answer::No ).unwrap();
+		let place: usize = first.default.strip_prefix( "place_" ).unwrap().parse().unwrap();
+		assert_eq!( game.state.unwrap().owners[ place ] , Some( 0 ) );
+	}
+
+	#[test]
+	fn a_late_no_goes_back_past_the_computers_moves() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let ( game , stall ) = at_a_stall( &store , &game.id );
+		let asked = game.version();
+		let game = say( &store , ann , &game , Answer::Silence ).unwrap();
+		assert_eq!( game.late_question( ann ) , Some( "buy" ) );
+		store.write( |tx| bot_step( tx , &game.id ) ).unwrap();
+		let game = late( &store , ann , &game , false ).unwrap();
+		let state = game.state.as_ref().unwrap();
+		assert_eq!( ( state.owners[ stall ] , state.turn , game.undo.held ) , ( None , 1 , false ) );
+		assert_eq!( today( &store , ann ).entries.last().unwrap().answer , Answer::LateNo );
+		// One undo takes the changed move back, to the question.
+		let game = store.write( |tx| undo_move( tx , &game.id , &by( ann ) , "Ann" ) ).unwrap();
+		assert_eq!( game.state.as_ref().unwrap().phase , Phase::Buy );
+		assert!( game.version() > asked );
+		assert_eq!( status_of( late( &store , ann , &game , false ) ) , 409 );
+	}
+
+	#[test]
+	fn a_late_answer_that_agrees_or_is_about_a_roll_changes_nothing() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let rolled = say( &store , ann , &game , Answer::Silence ).unwrap();
+		assert_eq!( late( &store , ann , &rolled , false ).unwrap().version() , rolled.version() );
+		let ( game , _ ) = at_a_stall( &store , &game.id );
+		let bought = say( &store , ann , &game , Answer::Silence ).unwrap();
+		assert_eq!( late( &store , ann , &bought , true ).unwrap().version() , bought.version() );
+		assert_eq!( today( &store , ann ).summary().late , 2 );
+	}
+
+	#[test]
+	fn a_late_answer_does_not_undo_another_persons_move() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		let ( game , stall ) = at_a_stall( &store , &game.id );
+		let game = say( &store , ann , &game , Answer::Silence ).unwrap();
+		// Bob takes the computer's seat and rolls.
+		let bob = account( &store , "Bob" , Role::User ).id;
+		store
+			.write( |tx| {
+				ask_seat( tx , &game.id , bob , 1 )?;
+				answer_seat( tx , &game.id , &by( ann ) , bob , true )?;
+				let version = get( tx , &game.id )?.version();
+				play( tx , &game.id , bob , version , Action::Roll )
+			} )
+			.unwrap();
+		let game = late( &store , ann , &game , false ).unwrap();
+		assert_eq!( game.state.unwrap().owners[ stall ] , Some( 0 ) );
+	}
+
+	#[test]
+	fn with_rolling_not_asked_about_only_the_default_is_left_and_is_no_silence() {
+		let ( _folder , store ) = store();
+		let ( ann , game ) = table( &store );
+		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.ask_roll = false ) ).unwrap();
+		let open = game.open_questions( ann , false ).unwrap();
+		assert_eq!( ( open.moves.len() , open.default.as_str() ) , ( 0 , "roll" ) );
+		let reply = Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , wording: 1 };
+		let done = store.write( |tx| answer( tx , &game.id , ann , reply ) ).unwrap();
+		assert_eq!( done.game.version() , game.version() + 1 );
+		assert!( today( &store , ann ).entries.is_empty() );
+	}
+
+	#[test]
+	fn a_table_stored_before_yes_or_no_play_opens() {
+		let ( _folder , store ) = store();
+		let ( _ , game ) = table( &store );
+		let mut stored = serde_json::to_value( &game ).unwrap();
+		for name in [ "ask_buy" , "paused" , "asking" ] {
+			stored.as_object_mut().unwrap().remove( name );
+		}
+		let game: Game = serde_json::from_value( stored ).unwrap();
+		assert!( !game.ask_buy && !game.paused );
+	}
 }

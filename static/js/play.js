@@ -105,6 +105,7 @@ const Play = {
 		Dom.text( Dom.get( "play-name" ) , game.name );
 		Chat.open( game.id );
 		this.renderSide();
+		Voice.update();
 	},
 
 	// Runs a change to this table and shows what came of it.
@@ -334,6 +335,8 @@ const Play = {
 		Dom.get( "option-pace" ).addEventListener( "change" , ( event ) => this.act( "options" , { pace_ms: Number( event.target.value ) } ) );
 		Dom.get( "option-closing" ).addEventListener( "change" , ( event ) => this.act( "options" , { closing: Number( event.target.value ) } ) );
 		Dom.get( "option-undo-all" ).addEventListener( "change" , ( event ) => this.act( "options" , { undo_all: event.target.checked } ) );
+		Dom.get( "option-ask-buy" ).addEventListener( "change" , ( event ) => this.act( "options" , { ask_buy: event.target.checked } ) );
+		Dom.onPress( Dom.get( "option-pause" ) , () => this.act( "pause" , { paused: !this.game.paused } ) );
 		Dom.get( "option-auto" ).addEventListener( "change" , ( event ) => this.act( "autoplay" , { on: event.target.checked } ) );
 		Dom.get( "option-sound" ).addEventListener( "change" , ( event ) => Sound.set( event.target.checked ) );
 		Dom.onPress( Dom.get( "option-replay" ) , () => {
@@ -356,6 +359,9 @@ const Play = {
 		Dom.get( "option-pace" ).value = String( game.pace_ms );
 		Dom.get( "option-closing" ).value = String( game.closing );
 		Dom.get( "option-undo-all" ).checked = game.undo_all;
+		Dom.get( "option-ask-buy" ).checked = game.ask_buy;
+		Dom.show( Dom.get( "option-pause" ) , playing && Boolean( seat || manage ) );
+		Dom.text( Dom.get( "option-pause" ) , I18n.get( game.paused ? "play.unpause" : "play.pause" ) );
 		Dom.show( Dom.get( "option-auto-row" ) , playing && Boolean( seat ) );
 		if ( seat ) Dom.get( "option-auto" ).checked = seat.auto;
 		Dom.get( "option-sound" ).checked = Sound.on;

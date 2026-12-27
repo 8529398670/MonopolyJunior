@@ -88,6 +88,12 @@ const Api = {
 	playAgain( id )              { return this.gameDo( id , "again" ); },
 	gameHistory( id )            { return this.request( this.gamePath( id ) + "/history" ); },
 	gameVersion( id , version )  { return this.request( this.gamePath( id ) + "/history/" + version ); },
+	// Yes or no play.
+	questions( id , since )      { return this.request( this.gamePath( id ) + "/questions" + this.query( { since: since } ) ); },
+	voice()                      { return this.request( "/api/voice" ); },
+	setVoice( change )           { return this.post( "/api/voice" , change ); },
+	setVoicePace( change )       { return this.post( "/api/voice/pace" , change ); },
+	voiceDay()                   { return this.request( "/api/voice/day" ); },
 	messages( id )               { return this.request( this.gamePath( id ) + "/messages" ); },
 
 	// People, their avatars, and direct messages. A picture's body is its own

@@ -39,6 +39,8 @@ pub struct App {
 	pub jobs: Jobs,
 	/// The threads that play for the computer.
 	pub runners: crate::tables::Runners,
+	/// The pages that speak yes or no questions.
+	pub speakers: crate::speakers::Speakers,
 	pub logs: InstanceLogs,
 	pub metrics: Metrics,
 	warned_about_proxy: AtomicBool,
@@ -74,6 +76,7 @@ impl App {
 			reload: parts.reload,
 			jobs: Jobs::new(),
 			runners: Default::default(),
+			speakers: Default::default(),
 			logs: InstanceLogs::new( encrypt ),
 			metrics: Metrics::new(),
 			warned_about_proxy: AtomicBool::new( false ),

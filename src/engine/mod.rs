@@ -12,7 +12,7 @@ mod tests;
 mod view;
 
 pub use board::{ Park , Rules };
-pub use bot::{ LEVELS , bot_next , valid_level };
+pub use bot::{ LEVELS , bot_next , ranked , valid_level };
 pub use dice::SystemDice;
 pub use moves::{ Action , RuleError , apply };
 pub use state::{ CLOSING_ROUNDS , DEFAULT_CLOSING , LogEntry , Phase , SeatInfo , State };

@@ -60,6 +60,10 @@
       "route": "POST /api/files/{file_id}/chunks/{index}"
     },
     {
+      "reason": "For the game's own page, which says that it speaks.",
+      "route": "POST /api/games/{id}/speaking"
+    },
+    {
       "reason": "Revokes the calling key: over MCP it would end the connection's own key.",
       "route": "POST /api/keys/self/revoke"
     },
@@ -2291,6 +2295,69 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Answer the question"
+      },
+      "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. The first no to rolling asks again after ask_after_ms; a second one pauses the game. When said is not empty the game chose the move: do not say that the player did.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "yes, no, or default for the default move after silence. Silence is not a yes.",
+            "enum": [
+              "yes",
+              "no",
+              "default"
+            ],
+            "type": "string"
+          },
+          "by": {
+            "description": "Who gave it: player, assistant for one who reports the player's own answer, or game for default.",
+            "enum": [
+              "player",
+              "assistant",
+              "game"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "move": {
+            "description": "The move of the question being answered: the first of questions.",
+            "type": "string"
+          },
+          "ms": {
+            "description": "How long the player took from the end of the question, in milliseconds, when you know it.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "The version get_questions gave.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "by",
+          "id",
+          "move",
+          "version"
+        ],
+        "type": "object"
+      },
+      "name": "answer_question",
+      "route": "POST /api/games/{id}/answer",
+      "title": "Answer the question"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Answer a seat request"
       },
       "description": "Answer someone who asked for a computer player's seat. Only the host or an admin may.",
@@ -2396,6 +2463,11 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "ask_buy": {
+            "default": false,
+            "description": "Ask people before a stall is bought. The printed rules buy it at once.",
+            "type": "boolean"
+          },
           "character": {
             "description": "Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first one when left out.",
             "type": "string"
@@ -3067,15 +3139,17 @@
         "readOnlyHint": false,
         "title": "Make a move"
       },
-      "description": "Make your move: roll the die, or say where a free stall goes.",
+      "description": "Make your move: roll the die, say where a free stall goes, or whether you buy a stall.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "roll the die, or place a free stall.",
+            "description": "roll the die, place a free stall, or buy the stall you stand on or pass.",
             "enum": [
               "roll",
-              "place"
+              "place",
+              "buy",
+              "pass"
             ],
             "type": "string"
           },
@@ -3231,9 +3305,27 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "See today's answers"
+      },
+      "description": "The player's answers, silences and answer times today, in every game. For the player's assistants.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_day_summary",
+      "route": "GET /api/voice/day",
+      "title": "See today's answers"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "See a table"
       },
-      "description": "One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices.",
+      "description": "One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3312,6 +3404,61 @@
       "name": "get_game_version",
       "route": "GET /api/games/{id}/history/{version}",
       "title": "See an earlier board"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get the yes or no questions"
+      },
+      "description": "The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then the first question.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "since": {
+            "description": "Tell what happened after this version. Left out: since the player last moved.",
+            "type": "integer"
+          },
+          "wait_seconds": {
+            "default": 0,
+            "description": "Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does.",
+            "maximum": 20,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_questions",
+      "route": "GET /api/games/{id}/questions",
+      "title": "Get the yes or no questions"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "See your yes or no settings"
+      },
+      "description": "Whether yes or no play is on for your account, and its pace today.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_voice_settings",
+      "route": "GET /api/voice",
+      "title": "See your yes or no settings"
     },
     {
       "adminOnly": false,
@@ -3694,6 +3841,37 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Pause the game"
+      },
+      "description": "Stop the game for everyone at the table, or go on. For the player's assistants only: never ask the player about it. Anyone seated may.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "paused": {
+            "description": "true stops the game for everyone, false goes on.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "paused"
+        ],
+        "type": "object"
+      },
+      "name": "pause_game",
+      "route": "POST /api/games/{id}/pause",
+      "title": "Pause the game"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Play again"
       },
       "description": "Open a new table like a finished one, with its computer players. Anyone from the old game who asks after that joins the same new table.",
@@ -3933,9 +4111,9 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
-        "title": "Resume after an undo"
+        "title": "Resume the game"
       },
-      "description": "Let the computer players go on after an undo. Anyone seated may.",
+      "description": "Let the game go on after an undo or a pause. Anyone seated may.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3952,7 +4130,7 @@
       },
       "name": "resume_game",
       "route": "POST /api/games/{id}/resume",
-      "title": "Resume after an undo"
+      "title": "Resume the game"
     },
     {
       "adminOnly": false,
@@ -4233,6 +4411,10 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "ask_buy": {
+            "description": "Whether people are asked before a stall is bought.",
+            "type": "boolean"
+          },
           "closing": {
             "description": "Rounds until the park closes: 25, 50, 100, or 0 for never.",
             "type": "integer"
@@ -4570,6 +4752,92 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change the pace"
+      },
+      "description": "Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. \"Talk slower\" is speech less; \"give her more time\" is wait more; \"slow the game down\" is game_pace less; \"ask less\" is asks less; \"slow down\" alone is speech less with wait more; \"go back to normal\" is normal for all four. Confirm in a few words, such as \"Okay, slower.\"",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "asks": {
+            "description": "How often one choice is asked about: more is two times, less is one time. It holds for today.",
+            "enum": [
+              "more",
+              "less",
+              "normal"
+            ],
+            "type": "string"
+          },
+          "game_id": {
+            "description": "The table game_pace is for.",
+            "type": "string"
+          },
+          "game_pace": {
+            "description": "How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may.",
+            "enum": [
+              "more",
+              "less",
+              "normal"
+            ],
+            "type": "string"
+          },
+          "speech": {
+            "description": "How fast the voice speaks: more is faster, less is slower.",
+            "enum": [
+              "more",
+              "less",
+              "normal"
+            ],
+            "type": "string"
+          },
+          "wait": {
+            "description": "How long the game waits for an answer: more gives the player more time. It holds for today.",
+            "enum": [
+              "more",
+              "less",
+              "normal"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_voice_pace",
+      "route": "POST /api/voice/pace",
+      "title": "Change the pace"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change your yes or no settings"
+      },
+      "description": "Turn yes or no play on or off for your account; what is left out stays. For the player's assistants only: never ask the player about it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ask_roll": {
+            "description": "Ask before each roll. When false the game rolls by itself.",
+            "type": "boolean"
+          },
+          "on": {
+            "description": "Ask yes or no questions on the page, with large buttons.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_voice_settings",
+      "route": "POST /api/voice",
+      "title": "Change your yes or no settings"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Start the game"
       },
       "description": "Start the game with the players seated now. Only the host may.",
@@ -4590,6 +4858,56 @@
       "name": "start_game",
       "route": "POST /api/games/{id}/start",
       "title": "Start the game"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Take a late answer"
+      },
+      "description": "Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. From then on it waits longer. For the question in late_move. changed says whether the board changed: a roll is never thrown again.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "type": "string"
+          },
+          "by": {
+            "description": "player, or assistant for one who reports the player's own answer.",
+            "enum": [
+              "player",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "ms": {
+            "description": "How long the player took from the end of the question, in milliseconds, when you know it.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "answer",
+          "by",
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "take_late_answer",
+      "route": "POST /api/games/{id}/late-answer",
+      "title": "Take a late answer"
     },
     {
       "adminOnly": false,

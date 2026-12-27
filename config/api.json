@@ -549,6 +549,10 @@
       },
       "Game": {
         "properties": {
+          "ask_buy": {
+            "description": "Whether people are asked before a stall is bought.",
+            "type": "boolean"
+          },
           "can_redo": {
             "type": "boolean"
           },
@@ -599,6 +603,10 @@
             "$ref": "#/components/schemas/GamePark",
             "description": "The park it is played in; get_board has its spaces."
           },
+          "paused": {
+            "description": "Whether the game is paused: nobody can move until someone resumes.",
+            "type": "boolean"
+          },
           "requests": {
             "description": "People asking to take a computer player's seat; the host answers with answer_seat_request.",
             "items": {
@@ -633,6 +641,7 @@
           }
         },
         "required": [
+          "ask_buy",
           "can_redo",
           "can_undo",
           "closing",
@@ -646,6 +655,7 @@
           "next_id",
           "pace_ms",
           "park",
+          "paused",
           "requests",
           "rev",
           "rules",
@@ -828,7 +838,7 @@
                   "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
-                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.",
+                  "description": "started, rolled, moved, pocket_money, bought, passed_up, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, late, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.",
                   "type": "string"
                 },
                 "n": {
@@ -883,6 +893,10 @@
           },
           "legal": {
             "properties": {
+              "buy": {
+                "description": "Whether you may buy the stall you stand on, or pass.",
+                "type": "boolean"
+              },
               "place": {
                 "description": "The spaces your free stall may go on; send one with the place action.",
                 "items": {
@@ -895,6 +909,7 @@
               }
             },
             "required": [
+              "buy",
               "place",
               "roll"
             ],
@@ -907,7 +922,7 @@
                   "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
-                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.",
+                  "description": "started, rolled, moved, pocket_money, bought, passed_up, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, late, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.",
                   "type": "string"
                 },
                 "n": {
@@ -954,6 +969,7 @@
             "enum": [
               "roll",
               "choose",
+              "buy",
               "finished"
             ],
             "type": "string"
@@ -2895,6 +2911,130 @@
           "uses"
         ],
         "type": "object"
+      },
+      "VoiceDay": {
+        "properties": {
+          "by_assistant": {
+            "description": "Of the answers, how many an assistant reported.",
+            "type": "integer"
+          },
+          "date": {
+            "description": "The day, as YYYY-MM-DD.",
+            "type": "string"
+          },
+          "late": {
+            "description": "Answers that came after the game had moved on. They are not in yes or no.",
+            "type": "integer"
+          },
+          "longest_answer_ms": {
+            "description": "The longest time to answer, in milliseconds.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "no": {
+            "type": "integer"
+          },
+          "questions": {
+            "type": "integer"
+          },
+          "silences": {
+            "description": "Choices nothing was said about, so the game made the default move.",
+            "type": "integer"
+          },
+          "usual_answer_ms": {
+            "description": "The usual time to answer, in milliseconds, or null when none was measured.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "yes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by_assistant",
+          "date",
+          "late",
+          "longest_answer_ms",
+          "no",
+          "questions",
+          "silences",
+          "usual_answer_ms",
+          "yes"
+        ],
+        "type": "object"
+      },
+      "VoicePace": {
+        "properties": {
+          "asks": {
+            "description": "How many times one choice is asked about before the game makes the default move: 1 or 2.",
+            "type": "integer"
+          },
+          "speech_rate": {
+            "description": "How fast the voice speaks; 0.9 is normal.",
+            "type": "number"
+          },
+          "wait_ms": {
+            "description": "How long to wait for an answer after a question, in milliseconds.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asks",
+          "speech_rate",
+          "wait_ms"
+        ],
+        "type": "object"
+      },
+      "VoiceQuestion": {
+        "properties": {
+          "ask": {
+            "type": "string"
+          },
+          "move": {
+            "description": "The move a yes makes: roll, buy, or place_ and a space. Send it back with the answer.",
+            "type": "string"
+          },
+          "other_asks": {
+            "description": "The same question in other words, for the second ask.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "description": "A short reason, for the second ask.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ask",
+          "move",
+          "other_asks",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "VoiceState": {
+        "enum": [
+          "ask",
+          "default",
+          "wait",
+          "paused",
+          "over"
+        ],
+        "type": "string"
+      },
+      "VoiceStep": {
+        "enum": [
+          "more",
+          "less",
+          "normal"
+        ],
+        "type": "string"
       },
       "Webhook": {
         "properties": {
@@ -12928,6 +13068,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "ask_buy": {
+                    "default": false,
+                    "description": "Ask people before a stall is bought. The printed rules buy it at once.",
+                    "type": "boolean"
+                  },
                   "character": {
                     "description": "Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first one when left out.",
                     "type": "string"
@@ -13240,6 +13385,194 @@
         "summary": "Play again",
         "tags": [
           "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/answer": {
+      "post": {
+        "description": "Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one.",
+        "operationId": "post_api_games_id_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "description": "yes, no, or default for the default move after silence. Silence is not a yes.",
+                    "enum": [
+                      "yes",
+                      "no",
+                      "default"
+                    ],
+                    "type": "string"
+                  },
+                  "by": {
+                    "description": "Who gave it: player, assistant for one who reports the player's own answer, or game for default.",
+                    "enum": [
+                      "player",
+                      "assistant",
+                      "game"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "move": {
+                    "description": "The move of the question being answered: the first of questions.",
+                    "type": "string"
+                  },
+                  "ms": {
+                    "description": "How long the player took from the end of the question, in milliseconds, when you know it.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "version": {
+                    "description": "The version get_questions gave.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "by",
+                  "move",
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_after_ms": {
+                      "description": "How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling.",
+                      "type": "integer"
+                    },
+                    "changed": {
+                      "description": "With answer_question and take_late_answer: whether the board changed.",
+                      "type": "boolean"
+                    },
+                    "default": {
+                      "description": "The move made after silence, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "happened": {
+                      "description": "What happened since the player last moved. Say it before the question.",
+                      "type": "string"
+                    },
+                    "late_move": {
+                      "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "questions": {
+                      "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceQuestion"
+                      },
+                      "type": "array"
+                    },
+                    "said": {
+                      "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
+                      "type": "string"
+                    },
+                    "spoken_by": {
+                      "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
+                      "type": "string"
+                    },
+                    "state": {
+                      "$ref": "#/components/schemas/VoiceState"
+                    },
+                    "version": {
+                      "description": "Send it back with the answer.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ask_after_ms",
+                    "changed",
+                    "default",
+                    "happened",
+                    "late_move",
+                    "ok",
+                    "pace",
+                    "questions",
+                    "said",
+                    "spoken_by",
+                    "state",
+                    "version"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Answer the question",
+        "tags": [
+          "Yes or no play"
         ]
       }
     },
@@ -14233,6 +14566,181 @@
         ]
       }
     },
+    "/api/games/{id}/late-answer": {
+      "post": {
+        "description": "Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. From then on it waits longer.",
+        "operationId": "post_api_games_id_late_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "answer": {
+                    "enum": [
+                      "yes",
+                      "no"
+                    ],
+                    "type": "string"
+                  },
+                  "by": {
+                    "description": "player, or assistant for one who reports the player's own answer.",
+                    "enum": [
+                      "player",
+                      "assistant"
+                    ],
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "ms": {
+                    "description": "How long the player took from the end of the question, in milliseconds, when you know it.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "answer",
+                  "by"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_after_ms": {
+                      "description": "How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling.",
+                      "type": "integer"
+                    },
+                    "changed": {
+                      "description": "With answer_question and take_late_answer: whether the board changed.",
+                      "type": "boolean"
+                    },
+                    "default": {
+                      "description": "The move made after silence, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "happened": {
+                      "description": "What happened since the player last moved. Say it before the question.",
+                      "type": "string"
+                    },
+                    "late_move": {
+                      "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "questions": {
+                      "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceQuestion"
+                      },
+                      "type": "array"
+                    },
+                    "said": {
+                      "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
+                      "type": "string"
+                    },
+                    "spoken_by": {
+                      "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
+                      "type": "string"
+                    },
+                    "state": {
+                      "$ref": "#/components/schemas/VoiceState"
+                    },
+                    "version": {
+                      "description": "Send it back with the answer.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ask_after_ms",
+                    "changed",
+                    "default",
+                    "happened",
+                    "late_move",
+                    "ok",
+                    "pace",
+                    "questions",
+                    "said",
+                    "spoken_by",
+                    "state",
+                    "version"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Take a late answer",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
     "/api/games/{id}/leave": {
       "post": {
         "description": "Give up your seat at a table that has not started. The last person to leave closes it.",
@@ -14693,7 +15201,7 @@
     },
     "/api/games/{id}/move": {
       "post": {
-        "description": "Make your move: roll the die, or say where a free stall goes.",
+        "description": "Make your move: roll the die, say where a free stall goes, or whether you buy a stall.",
         "operationId": "post_api_games_id_move",
         "parameters": [
           {
@@ -14713,10 +15221,12 @@
                 "additionalProperties": false,
                 "properties": {
                   "action": {
-                    "description": "roll the die, or place a free stall.",
+                    "description": "roll the die, place a free stall, or buy the stall you stand on or pass.",
                     "enum": [
                       "roll",
-                      "place"
+                      "place",
+                      "buy",
+                      "pass"
                     ],
                     "type": "string"
                   },
@@ -14835,6 +15345,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "ask_buy": {
+                    "description": "Whether people are asked before a stall is bought.",
+                    "type": "boolean"
+                  },
                   "closing": {
                     "description": "Rounds until the park closes: 25, 50, 100, or 0 for never.",
                     "type": "integer"
@@ -14923,6 +15437,116 @@
         "summary": "Change a table's options",
         "tags": [
           "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/pause": {
+      "post": {
+        "description": "Stop the game for everyone at the table, or go on. For the player's assistants only: never ask the player about it. Anyone seated may.",
+        "operationId": "post_api_games_id_pause",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "paused": {
+                    "description": "true stops the game for everyone, false goes on.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "paused"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Pause the game",
+        "tags": [
+          "Yes or no play"
         ]
       }
     },
@@ -15033,6 +15657,151 @@
         "summary": "Remove a player",
         "tags": [
           "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/questions": {
+      "get": {
+        "description": "The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait.",
+        "operationId": "get_api_games_id_questions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does.",
+            "in": "query",
+            "name": "wait_seconds",
+            "schema": {
+              "default": 0,
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Tell what happened after this version. Left out: since the player last moved.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_after_ms": {
+                      "description": "How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling.",
+                      "type": "integer"
+                    },
+                    "changed": {
+                      "description": "With answer_question and take_late_answer: whether the board changed.",
+                      "type": "boolean"
+                    },
+                    "default": {
+                      "description": "The move made after silence, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "happened": {
+                      "description": "What happened since the player last moved. Say it before the question.",
+                      "type": "string"
+                    },
+                    "late_move": {
+                      "description": "The question the game last answered by itself, while take_late_answer can still reach it, or null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    },
+                    "questions": {
+                      "description": "The choices, the most obvious move first. Ask only the first; a no brings the next.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceQuestion"
+                      },
+                      "type": "array"
+                    },
+                    "said": {
+                      "description": "What to say about a move the game has just made by itself, or empty. The player did not choose it.",
+                      "type": "string"
+                    },
+                    "spoken_by": {
+                      "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
+                      "type": "string"
+                    },
+                    "state": {
+                      "$ref": "#/components/schemas/VoiceState"
+                    },
+                    "version": {
+                      "description": "Send it back with the answer.",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ask_after_ms",
+                    "changed",
+                    "default",
+                    "happened",
+                    "late_move",
+                    "ok",
+                    "pace",
+                    "questions",
+                    "said",
+                    "spoken_by",
+                    "state",
+                    "version"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Get the yes or no questions",
+        "tags": [
+          "Yes or no play"
         ]
       }
     },
@@ -15458,7 +16227,7 @@
     },
     "/api/games/{id}/resume": {
       "post": {
-        "description": "Let the computer players go on after an undo. Anyone seated may.",
+        "description": "Let the game go on after an undo or a pause. Anyone seated may.",
         "operationId": "post_api_games_id_resume",
         "parameters": [
           {
@@ -15554,7 +16323,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Resume after an undo",
+        "summary": "Resume the game",
         "tags": [
           "Games"
         ]
@@ -15999,6 +16768,130 @@
         "tags": [
           "Games"
         ]
+      }
+    },
+    "/api/games/{id}/speaking": {
+      "post": {
+        "description": "Say that this page speaks the questions of a table. It holds for 20 seconds.",
+        "operationId": "post_api_games_id_speaking",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "move": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "on": {
+                    "description": "false lets another page speak.",
+                    "type": "boolean"
+                  },
+                  "page": {
+                    "description": "A name the page made up for itself.",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "utc_offset_min": {
+                    "description": "The page's distance from UTC, in minutes, so a day starts at the player's midnight.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "version": {
+                    "description": "With move: the question the page has just finished asking.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "on",
+                  "page"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "speaks": {
+                      "description": "Whether this page is the one that speaks. Another one may be.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "speaks"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Speak the questions here",
+        "tags": [
+          "Yes or no play"
+        ],
+        "x-mcp-http": "For the game's own page, which says that it speaks."
       }
     },
     "/api/games/{id}/start": {
@@ -22328,6 +23221,315 @@
         ]
       }
     },
+    "/api/voice": {
+      "get": {
+        "description": "Whether yes or no play is on for your account, and its pace today.",
+        "operationId": "get_api_voice",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_roll": {
+                      "description": "Whether it asks before each roll. When false it rolls by itself.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether the game asks this account yes or no questions.",
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    }
+                  },
+                  "required": [
+                    "ask_roll",
+                    "ok",
+                    "on",
+                    "pace"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "See your yes or no settings",
+        "tags": [
+          "Yes or no play"
+        ]
+      },
+      "post": {
+        "description": "Turn yes or no play on or off for your account; what is left out stays. For the player's assistants only: never ask the player about it.",
+        "operationId": "post_api_voice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ask_roll": {
+                    "description": "Ask before each roll. When false the game rolls by itself.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "on": {
+                    "description": "Ask yes or no questions on the page, with large buttons.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_roll": {
+                      "description": "Whether it asks before each roll. When false it rolls by itself.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether the game asks this account yes or no questions.",
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    }
+                  },
+                  "required": [
+                    "ask_roll",
+                    "ok",
+                    "on",
+                    "pace"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change your yes or no settings",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
+    "/api/voice/day": {
+      "get": {
+        "description": "The player's answers, silences and answer times today, in every game. For the player's assistants.",
+        "operationId": "get_api_voice_day",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "day": {
+                      "$ref": "#/components/schemas/VoiceDay"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "See today's answers",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
+    "/api/voice/pace": {
+      "post": {
+        "description": "Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it.",
+        "operationId": "post_api_voice_pace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "asks": {
+                    "$ref": "#/components/schemas/VoiceStep",
+                    "description": "How often one choice is asked about: more is two times, less is one time. It holds for today."
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "game_id": {
+                    "description": "The table game_pace is for.",
+                    "type": "string"
+                  },
+                  "game_pace": {
+                    "$ref": "#/components/schemas/VoiceStep",
+                    "description": "How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may."
+                  },
+                  "speech": {
+                    "$ref": "#/components/schemas/VoiceStep",
+                    "description": "How fast the voice speaks: more is faster, less is slower."
+                  },
+                  "wait": {
+                    "$ref": "#/components/schemas/VoiceStep",
+                    "description": "How long the game waits for an answer: more gives the player more time. It holds for today."
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ask_roll": {
+                      "description": "Whether it asks before each roll. When false it rolls by itself.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "on": {
+                      "description": "Whether the game asks this account yes or no questions.",
+                      "type": "boolean"
+                    },
+                    "pace": {
+                      "$ref": "#/components/schemas/VoicePace"
+                    }
+                  },
+                  "required": [
+                    "ask_roll",
+                    "ok",
+                    "on",
+                    "pace"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change the pace",
+        "tags": [
+          "Yes or no play"
+        ]
+      }
+    },
     "/mcp": {
       "delete": {
         "operationId": "delete_mcp",
@@ -22513,6 +23715,9 @@
     },
     {
       "name": "Messages"
+    },
+    {
+      "name": "Yes or no play"
     }
   ]
 }

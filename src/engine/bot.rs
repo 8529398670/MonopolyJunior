@@ -23,6 +23,7 @@ pub fn bot_next( state: &State ) -> Option<( usize , Action )> {
 		Phase::Finished => None,
 		Phase::Roll => Some( ( seat , Action::Roll ) ),
 		Phase::Choose => Some( ( seat , Action::Place( choose( state , seat ) ) ) ),
+		Phase::Buy => Some( ( seat , Action::Buy( true ) ) ),
 	}
 }
 
@@ -33,8 +34,18 @@ fn choose( state: &State , seat: usize ) -> usize {
 		"easy" if player.bot => state.choices[ random ],
 		// Against the better placed rival: the one with more money.
 		"normal" if player.bot => best( state , random , |at| rival_cash( state , at ) ),
-		_ => best( state , random , |at| rival_cash( state , at ) * 4 + reach( state , seat , at ) ),
+		_ => ranked( state )[ 0 ],
 	}
+}
+
+/// Where a free stall may go, the best place first.
+pub fn ranked( state: &State ) -> Vec<usize> {
+	let count = state.choices.len();
+	let random = SeededDice( state.seed ^ state.version ).below( count );
+	let mut places: Vec<usize> = ( 0..count ).map( |step| state.choices[ ( random + step ) % count ] ).collect();
+	let worth = |at: usize| rival_cash( state , at ) * 4 + reach( state , state.turn , at );
+	places.sort_by_key( |at| std::cmp::Reverse( worth( *at ) ) );
+	places
 }
 
 /// The choice worth most; ties go to a random one.

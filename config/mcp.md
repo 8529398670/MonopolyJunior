@@ -58,6 +58,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
+| [`answer_question`](#answer_question) | [`POST /api/games/{id}/answer`](api.md#post-apigamesidanswer) | any key | Answer the question |
 | [`answer_seat_request`](#answer_seat_request) | [`POST /api/games/{id}/seat-request/answer`](api.md#post-apigamesidseat-requestanswer) | any key | Answer a seat request |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
 | [`cancel_seat_request`](#cancel_seat_request) | [`POST /api/games/{id}/seat-request/cancel`](api.md#post-apigamesidseat-requestcancel) | any key | Stop asking for a seat |
@@ -86,9 +87,12 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`game_undo`](#game_undo) | [`POST /api/games/{id}/undo`](api.md#post-apigamesidundo) | any key | Undo a move |
 | [`get_board`](#get_board) | [`GET /api/board`](api.md#get-apiboard) | any key | See a park's spaces |
 | [`get_conversation`](#get_conversation) | [`GET /api/conversations/{user_id}`](api.md#get-apiconversationsuser_id) | any key | Read a conversation |
+| [`get_day_summary`](#get_day_summary) | [`GET /api/voice/day`](api.md#get-apivoiceday) | any key | See today's answers |
 | [`get_game`](#get_game) | [`GET /api/games/{id}`](api.md#get-apigamesid) | any key | See a table |
 | [`get_game_history`](#get_game_history) | [`GET /api/games/{id}/history`](api.md#get-apigamesidhistory) | any key | List a game's moves |
 | [`get_game_version`](#get_game_version) | [`GET /api/games/{id}/history/{version}`](api.md#get-apigamesidhistoryversion) | any key | See an earlier board |
+| [`get_questions`](#get_questions) | [`GET /api/games/{id}/questions`](api.md#get-apigamesidquestions) | any key | Get the yes or no questions |
+| [`get_voice_settings`](#get_voice_settings) | [`GET /api/voice`](api.md#get-apivoice) | any key | See your yes or no settings |
 | [`join_game`](#join_game) | [`POST /api/games/{id}/join`](api.md#post-apigamesidjoin) | any key | Join a table |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`leave_game`](#leave_game) | [`POST /api/games/{id}/leave`](api.md#post-apigamesidleave) | any key | Leave a table |
@@ -102,6 +106,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`mark_conversation_read`](#mark_conversation_read) | [`POST /api/conversations/{user_id}/read`](api.md#post-apiconversationsuser_idread) | any key | Mark a conversation read |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
+| [`pause_game`](#pause_game) | [`POST /api/games/{id}/pause`](api.md#post-apigamesidpause) | any key | Pause the game |
 | [`play_again`](#play_again) | [`POST /api/games/{id}/again`](api.md#post-apigamesidagain) | any key | Play again |
 | [`remove_bot`](#remove_bot) | [`POST /api/games/{id}/bots/remove`](api.md#post-apigamesidbotsremove) | any key | Remove a computer player |
 | [`remove_player`](#remove_player) | [`POST /api/games/{id}/players/remove`](api.md#post-apigamesidplayersremove) | any key | Remove a player |
@@ -110,7 +115,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`request_seat`](#request_seat) | [`POST /api/games/{id}/seat-request`](api.md#post-apigamesidseat-request) | any key | Ask for a computer player's seat |
 | [`restart_game`](#restart_game) | [`POST /api/games/{id}/restart`](api.md#post-apigamesidrestart) | any key | Restart the game |
 | [`restore_game`](#restore_game) | [`POST /api/games/{id}/restore`](api.md#post-apigamesidrestore) | any key | Restore a table |
-| [`resume_game`](#resume_game) | [`POST /api/games/{id}/resume`](api.md#post-apigamesidresume) | any key | Resume after an undo |
+| [`resume_game`](#resume_game) | [`POST /api/games/{id}/resume`](api.md#post-apigamesidresume) | any key | Resume the game |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
@@ -124,7 +129,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`set_voice_pace`](#set_voice_pace) | [`POST /api/voice/pace`](api.md#post-apivoicepace) | any key | Change the pace |
+| [`set_voice_settings`](#set_voice_settings) | [`POST /api/voice`](api.md#post-apivoice) | any key | Change your yes or no settings |
 | [`start_game`](#start_game) | [`POST /api/games/{id}/start`](api.md#post-apigamesidstart) | any key | Start the game |
+| [`take_late_answer`](#take_late_answer) | [`POST /api/games/{id}/late-answer`](api.md#post-apigamesidlate-answer) | any key | Take a late answer |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 
 ## add_bot
@@ -991,6 +999,27 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 |---|---|---|---|---|
 | `mirror_id` | integer | yes | at least 1 | The mirror's id, from GET /api/admin/mirrors (admin_list_mirrors over MCP). |
 
+## answer_question
+
+Send the player's yes or no, or default after silence. The game makes the move. The reply has what happened and the next question, when there is one. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. The first no to rolling asks again after ask_after_ms; a second one pauses the game. When said is not empty the game chose the move: do not say that the player did.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/answer`](api.md#post-apigamesidanswer) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `answer` | string | yes | one of `yes`, `no`, `default` | yes, no, or default for the default move after silence. Silence is not a yes. |
+| `by` | string | yes | one of `player`, `assistant`, `game` | Who gave it: player, assistant for one who reports the player's own answer, or game for default. |
+| `id` | string | yes | at least 1 characters |  |
+| `move` | string | yes |  | The move of the question being answered: the first of questions. |
+| `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
+| `version` | integer | yes |  | The version get_questions gave. |
+
 ## answer_seat_request
 
 Answer someone who asked for a computer player's seat. Only the host or an admin may.
@@ -1069,6 +1098,7 @@ Open a table and take its first seat. You are its host.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `ask_buy` | boolean | no | default `false` | Ask people before a stall is bought. The printed rules buy it at once. |
 | `character` | string | no |  | Who you play as: snail, toad, robin, beetle, hedgehog or newt. The first one when left out. |
 | `closing` | integer | no | default `100` | The park closes after this many rounds and the richest player wins: 25, 50, 100, or 0 for never. |
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
@@ -1387,7 +1417,7 @@ Put the board back as it stood after any move in the game's history, to play on 
 
 ## game_move
 
-Make your move: roll the die, or say where a free stall goes.
+Make your move: roll the die, say where a free stall goes, or whether you buy a stall.
 
 |  |  |
 |---|---|
@@ -1399,7 +1429,7 @@ Make your move: roll the die, or say where a free stall goes.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `action` | string | yes | one of `roll`, `place` | roll the die, or place a free stall. |
+| `action` | string | yes | one of `roll`, `place`, `buy`, `pass` | roll the die, place a free stall, or buy the stall you stand on or pass. |
 | `id` | string | yes | at least 1 characters |  |
 | `space` | integer | no |  | With place: the space the free stall goes on, one of view.legal.place. |
 | `version` | integer | yes |  | view.version as you last saw it. A move made against an older version is refused. |
@@ -1470,9 +1500,24 @@ Your messages with one person. Only the two of you can read them. Reading them h
 | `limit` | integer | no | 1 to 200; default `50` | Messages to return. Default 50. |
 | `user_id` | integer | yes | at least 1 | The other person's id, from list_people. |
 
+## get_day_summary
+
+The player's answers, silences and answer times today, in every game. For the player's assistants.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/voice/day`](api.md#get-apivoiceday) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## get_game
 
-One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices.
+One table with its board. view.legal says what you may do now, and view.log what happened. Spaces are numbered 0 to 29 in walking order; 0 is the gate. The player on turn rolls; buying and paying happen by themselves. With view.phase choose, place the free stall on one of view.choices. With view.phase buy, which only a table with ask_buy has, buy the stall you stand on or pass.
 
 |  |  |
 |---|---|
@@ -1519,6 +1564,39 @@ The board as it stood after one move.
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters |  |
 | `version` | integer | yes |  | A version from the game's history. |
+
+## get_questions
+
+The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then the first question.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/games/{id}/questions`](api.md#get-apigamesidquestions) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters |  |
+| `since` | integer | no |  | Tell what happened after this version. Left out: since the player last moved. |
+| `wait_seconds` | integer | no | 0 to 20; default `0` | Wait up to this many seconds, 0 to 20, for a question to open, and answer as soon as one does. |
+
+## get_voice_settings
+
+Whether yes or no play is on for your account, and its pace today.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/voice`](api.md#get-apivoice) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## join_game
 
@@ -1735,6 +1813,23 @@ How many bytes your files use, and your quota (files.quota_bytes_per_user, alway
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## pause_game
+
+Stop the game for everyone at the table, or go on. For the player's assistants only: never ask the player about it. Anyone seated may.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/pause`](api.md#post-apigamesidpause) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters |  |
+| `paused` | boolean | yes |  | true stops the game for everyone, false goes on. |
+
 ## play_again
 
 Open a new table like a finished one, with its computer players. Anyone from the old game who asks after that joins the same new table.
@@ -1870,7 +1965,7 @@ Put back a table deleted in the last ten minutes.
 
 ## resume_game
 
-Let the computer players go on after an undo. Anyone seated may.
+Let the game go on after an undo or a pause. Anyone seated may.
 
 |  |  |
 |---|---|
@@ -2034,6 +2129,7 @@ Change a table's options at any time; what is left out stays. Only the host or a
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `ask_buy` | boolean | no |  | Whether people are asked before a stall is bought. |
 | `closing` | integer | no |  | Rounds until the park closes: 25, 50, 100, or 0 for never. |
 | `id` | string | yes | at least 1 characters |  |
 | `pace_ms` | integer | no |  | 800, 1500, 2500, 4000 or 6000 milliseconds before each computer move. |
@@ -2132,6 +2228,43 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
 
+## set_voice_pace
+
+Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. "Talk slower" is speech less; "give her more time" is wait more; "slow the game down" is game_pace less; "ask less" is asks less; "slow down" alone is speech less with wait more; "go back to normal" is normal for all four. Confirm in a few words, such as "Okay, slower."
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/pace`](api.md#post-apivoicepace) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `asks` | string | no | one of `more`, `less`, `normal` | How often one choice is asked about: more is two times, less is one time. It holds for today. |
+| `game_id` | string | no |  | The table game_pace is for. |
+| `game_pace` | string | no | one of `more`, `less`, `normal` | How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may. |
+| `speech` | string | no | one of `more`, `less`, `normal` | How fast the voice speaks: more is faster, less is slower. |
+| `wait` | string | no | one of `more`, `less`, `normal` | How long the game waits for an answer: more gives the player more time. It holds for today. |
+
+## set_voice_settings
+
+Turn yes or no play on or off for your account; what is left out stays. For the player's assistants only: never ask the player about it.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice`](api.md#post-apivoice) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ask_roll` | boolean | no |  | Ask before each roll. When false the game rolls by itself. |
+| `on` | boolean | no |  | Ask yes or no questions on the page, with large buttons. |
+
 ## start_game
 
 Start the game with the players seated now. Only the host may.
@@ -2147,6 +2280,25 @@ Start the game with the players seated now. Only the host may.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters | The table's id, from list_games. |
+
+## take_late_answer
+
+Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. From then on it waits longer. For the question in late_move. changed says whether the board changed: a roll is never thrown again.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/late-answer`](api.md#post-apigamesidlate-answer) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `answer` | string | yes | one of `yes`, `no` |  |
+| `by` | string | yes | one of `player`, `assistant` | player, or assistant for one who reports the player's own answer. |
+| `id` | string | yes | at least 1 characters |  |
+| `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
 
 ## whoami
 
@@ -2183,6 +2335,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
 | [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
+| [`POST /api/games/{id}/speaking`](api.md#post-apigamesidspeaking) | For the game's own page, which says that it speaks. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |
 | [`POST /api/keys/self/rotate`](api.md#post-apikeysselfrotate) | Makes an API key's credential, which no MCP tool does. |
 | [`POST /api/logout`](api.md#post-apilogout) | Ends a browser session; a key has none to end. |
