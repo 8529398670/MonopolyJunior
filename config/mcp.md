@@ -125,6 +125,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_avatar`](#set_avatar) | [`POST /api/account/avatar`](api.md#post-apiaccountavatar) | any key | Set your avatar |
 | [`set_character`](#set_character) | [`POST /api/games/{id}/character`](api.md#post-apigamesidcharacter) | any key | Choose your character |
 | [`set_game_options`](#set_game_options) | [`POST /api/games/{id}/options`](api.md#post-apigamesidoptions) | any key | Change a table's options |
+| [`set_play_settings`](#set_play_settings) | [`POST /api/account/play`](api.md#post-apiaccountplay) | any key | Change your board settings |
 | [`set_seat_bot`](#set_seat_bot) | [`POST /api/games/{id}/seat-bot`](api.md#post-apigamesidseat-bot) | any key | Hand a seat to the computer |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
@@ -2134,6 +2135,26 @@ Change a table's options at any time; what is left out stays. Only the host or a
 | `id` | string | yes | at least 1 characters |  |
 | `pace_ms` | integer | no |  | 800, 1500, 2500, 4000 or 6000 milliseconds before each computer move. |
 | `undo_all` | boolean | no |  | Whether everyone seated may undo, not only the host. |
+
+## set_play_settings
+
+Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami shows the current ones, under play.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/account/play`](api.md#post-apiaccountplay) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | boolean | no |  | Show the picture or drawings in the middle of the board. |
+| `look` | string | no | one of `full`, `minimal`, `minimal_long` |  |
+| `motion` | string | no | one of `full`, `gentle`, `none` |  |
+| `names` | boolean | no |  | Show the names on the spaces where there is room. |
+| `sound` | boolean | no |  | Play sound effects. |
 
 ## set_seat_bot
 

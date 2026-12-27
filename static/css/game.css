@@ -354,6 +354,9 @@
 .rule-art svg { width: 3.8rem; height: 3.8rem; }
 .rule-roll .rule-art svg { border-radius: 22%; background: #fffdf7; color: #c8372d; }
 
+/* The person's own setting for the same. */
+.is-still .token { transition: none; }
+.is-still .surprise-card, .is-still .tile.is-choice .tile-ring, .is-still .tile.is-hit .tile-ground { animation: none; }
 @media (prefers-reduced-motion: reduce) {
 	.token, .character .art-face { transition: none; }
 	.die.is-tumbling, .die.is-rocking, .surprise-card, .tile.is-choice .tile-ring, .tile.is-hit .tile-ground { animation: none; }

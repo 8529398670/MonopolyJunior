@@ -338,15 +338,6 @@ const Play = {
 		Dom.get( "option-ask-buy" ).addEventListener( "change" , ( event ) => this.act( "options" , { ask_buy: event.target.checked } ) );
 		Dom.onPress( Dom.get( "option-pause" ) , () => this.act( "pause" , { paused: !this.game.paused } ) );
 		Dom.get( "option-auto" ).addEventListener( "change" , ( event ) => this.act( "autoplay" , { on: event.target.checked } ) );
-		Dom.get( "option-sound" ).addEventListener( "change" , ( event ) => this.setSound( event.target.checked ) );
-		Dom.get( "play-sound" ).addEventListener( "click" , () => this.setSound( !Sound.on ) );
-		this.showSound();
-		const look = Dom.get( "option-look" );
-		Games.fill( look , Board.looks , ( name ) => I18n.get( "play.looks." + name ) );
-		look.addEventListener( "change" , () => {
-			Board.setLook( look.value );
-			Table.fit();
-		} );
 		Dom.onPress( Dom.get( "option-replay" ) , () => {
 			this.closeSide();
 			return Replay.enter();
@@ -356,21 +347,6 @@ const Play = {
 		Dom.onPress( Dom.get( "option-restart" ) , () => Games.restart( this.game , reload ) );
 		Dom.onPress( Dom.get( "option-end" ) , () => Games.end( this.game , reload ) );
 		Dom.onPress( Dom.get( "option-delete" ) , async () => { if ( await Games.remove( this.game ) ) Nav.go( "/games" ); } );
-	},
-
-	setSound( on ) {
-		Sound.set( on );
-		this.showSound();
-	},
-
-	// The switch in the options and the button on the bar are one setting.
-	showSound() {
-		const button = Dom.get( "play-sound" );
-		const text = I18n.get( Sound.on ? "play.sound_off" : "play.sound_on" );
-		button.setAttribute( "aria-label" , text );
-		button.title = text;
-		button.firstElementChild.className = "bi " + ( Sound.on ? "bi-volume-up-fill" : "bi-volume-mute-fill" );
-		Dom.get( "option-sound" ).checked = Sound.on;
 	},
 
 	renderOptions() {
@@ -387,7 +363,6 @@ const Play = {
 		Dom.text( Dom.get( "option-pause" ) , I18n.get( game.paused ? "play.unpause" : "play.pause" ) );
 		Dom.show( Dom.get( "option-auto-row" ) , playing && Boolean( seat ) );
 		if ( seat ) Dom.get( "option-auto" ).checked = seat.auto;
-		Dom.get( "option-look" ).value = Board.look;
 		Dom.show( Dom.get( "option-replay" ) , game.status !== "lobby" );
 		Dom.show( Dom.get( "option-rename" ) , manage );
 		Dom.show( Dom.get( "option-end" ) , manage && playing );

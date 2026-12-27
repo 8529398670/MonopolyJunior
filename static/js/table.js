@@ -27,7 +27,7 @@ const Table = {
 		Dom.get( "table-info-close" ).addEventListener( "click" , () => this.closeInfo() );
 		// The stage, not the felt: it also shrinks when the replay bar shows.
 		new ResizeObserver( () => this.fit() ).observe( Dom.get( "table-stage" ) );
-		this.still = window.matchMedia( "(prefers-reduced-motion: reduce)" );
+		this.reduced = window.matchMedia( "(prefers-reduced-motion: reduce)" );
 	},
 
 	// The board turns to whichever way gives the bigger spaces.
@@ -46,9 +46,9 @@ const Table = {
 		holder.style.setProperty( "--across" , tall ? short : long );
 		holder.style.setProperty( "--down" , tall ? long : short );
 		holder.style.setProperty( "--depth" , Board.depth() / Board.cell );
-		holder.classList.toggle( "has-center" , Boolean( Board.layout.center ) && !Board.minimal() );
+		holder.classList.toggle( "has-center" , Board.pictured() );
 		// The minimal look's names are larger, so they read on smaller spaces.
-		holder.classList.toggle( "is-named" , cell >= ( Board.minimal() ? 64 : 74 ) );
+		holder.classList.toggle( "is-named" , PlaySettings.mine.names && cell >= ( Board.minimal() ? 64 : 74 ) );
 		Dom.get( "felt" ).classList.toggle( "is-minimal" , Board.minimal() );
 		const turned = Board.tall !== tall || !Board.svg;
 		Board.draw( Dom.get( "table-map" ) , tall );
@@ -173,15 +173,19 @@ const Table = {
 		return this.replaying ? Math.max( 1 , pace ) : pace;
 	},
 
-	// At the slow speeds nothing flickers: the die rocks, and one coin flies.
-	calm() { return this.pace() > 1; },
+	// At the slow speeds, or for who wants it, nothing flickers: the die rocks,
+	// and one coin flies.
+	calm() { return this.pace() > 1 || PlaySettings.mine.motion === "gentle"; },
+
+	// Nothing moves, by the device's setting or the person's own.
+	still() { return this.reduced.matches || PlaySettings.mine.motion === "none"; },
 
 	// The same, and less when moves have piled up. A slow table hurries only
 	// when it is far behind.
 	speed() {
 		const behind = this.target.version - this.shown.version;
 		const pace = this.pace();
-		if ( this.calm() ) return behind > 3 ? pace * 0.5 : pace;
+		if ( pace > 1 ) return behind > 3 ? pace * 0.5 : pace;
 		return behind > 2 ? pace * 0.4 : behind > 1 ? pace * 0.7 : pace;
 	},
 
@@ -285,7 +289,7 @@ const Table = {
 
 	async walk( seat , args , run ) {
 		const player = this.shown.players[ seat ];
-		if ( args.carried || this.still.matches ) {
+		if ( args.carried || this.still() ) {
 			player.at = args.to;
 			this.paintTokens();
 			await this.wait( 500 );
@@ -315,7 +319,7 @@ const Table = {
 	async tumble( value ) {
 		const die = Dom.get( "table-die" );
 		Sound.play( "roll" );
-		if ( !this.still.matches ) {
+		if ( !this.still() ) {
 			const calm = this.calm();
 			die.classList.add( calm ? "is-rocking" : "is-tumbling" );
 			if ( calm ) await this.wait( 510 );
@@ -336,9 +340,9 @@ const Table = {
 		return ( purse || Dom.get( "table-players" ) ).getBoundingClientRect();
 	},
 
-	// Up to five coins, or one at a slow table, from one place on the screen to another.
+	// Up to five coins, or one when calm, from one place on the screen to another.
 	fly( from , to , amount ) {
-		if ( this.still.matches || !document.body.animate ) return;
+		if ( this.still() || !document.body.animate ) return;
 		for ( let count = 0; count < Math.min( this.calm() ? 1 : 5 , amount ); count += 1 ) {
 			const coin = Art.picture( "coin" , "flyer" );
 			document.body.appendChild( coin );

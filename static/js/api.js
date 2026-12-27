@@ -164,6 +164,8 @@ const Api = {
 		return this.post( "/api/account/rename" , body );
 	},
 	setPin( pin )                { return this.post( "/api/account/pin" , { pin: pin } ); },
+	// Only what changes. See play_settings.js.
+	setPlaySettings( change )    { return this.post( "/api/account/play" , change ); },
 	// The whole set of changed keys; {} puts them all back. See shortcuts.js.
 	setShortcuts( shortcuts )    { return this.post( "/api/account/shortcuts" , { shortcuts: shortcuts } ); },
 	// Your whole list of themes (null: back to the defaults), the built-in

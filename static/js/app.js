@@ -328,13 +328,13 @@ const App = {
 			// The tables are an instance's own too.
 			Art.init();
 			loading.push( Avatar.init( me ) );
-			Sound.init();
 			Table.init( me );
 			Replay.init();
 			Chat.init();
 			AvatarPicker.init();
 			loading.push( Direct.init( me ) );
 			Play.init( me );
+			PlaySettings.init( me );
 			VoiceSettings.init();
 			loading.push( Voice.init( me ) );
 			loading.push( Games.init( me ) );

@@ -326,6 +326,22 @@
         ],
         "type": "object"
       },
+      "BoardLook": {
+        "enum": [
+          "full",
+          "minimal",
+          "minimal_long"
+        ],
+        "type": "string"
+      },
+      "BoardMotion": {
+        "enum": [
+          "full",
+          "gentle",
+          "none"
+        ],
+        "type": "string"
+      },
       "BulkReply": {
         "properties": {
           "done": {
@@ -1648,6 +1664,10 @@
             "type": "boolean",
             "x-feature": "passwords"
           },
+          "play": {
+            "$ref": "#/components/schemas/PlaySettings",
+            "description": "How the table looks, moves and sounds for you."
+          },
           "repo": {
             "description": "app.repo without a trailing / or .git: where the source lives. Empty when it is not set.",
             "type": "string"
@@ -1795,6 +1815,7 @@
           "owner",
           "password_blocked",
           "passwords_enabled",
+          "play",
           "repo",
           "role",
           "scope",
@@ -2075,6 +2096,36 @@
         "required": [
           "display_name",
           "id"
+        ],
+        "type": "object"
+      },
+      "PlaySettings": {
+        "properties": {
+          "center": {
+            "description": "Whether the middle of the board has its picture or drawings.",
+            "type": "boolean"
+          },
+          "look": {
+            "$ref": "#/components/schemas/BoardLook"
+          },
+          "motion": {
+            "$ref": "#/components/schemas/BoardMotion"
+          },
+          "names": {
+            "description": "Whether the spaces show their names where there is room.",
+            "type": "boolean"
+          },
+          "sound": {
+            "description": "Whether the page plays sound effects.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "center",
+          "look",
+          "motion",
+          "names",
+          "sound"
         ],
         "type": "object"
       },
@@ -3753,6 +3804,98 @@
         ]
       },
       "x-feature": "invite_links"
+    },
+    "/api/account/play": {
+      "post": {
+        "description": "Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload.",
+        "operationId": "post_api_account_play",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "center": {
+                    "description": "Show the picture or drawings in the middle of the board.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "look": {
+                    "$ref": "#/components/schemas/BoardLook"
+                  },
+                  "motion": {
+                    "$ref": "#/components/schemas/BoardMotion"
+                  },
+                  "names": {
+                    "description": "Show the names on the spaces where there is room.",
+                    "type": "boolean"
+                  },
+                  "sound": {
+                    "description": "Play sound effects.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "play": {
+                      "$ref": "#/components/schemas/PlaySettings"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "play"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change your board settings",
+        "tags": [
+          "Account"
+        ]
+      }
     },
     "/api/account/rename": {
       "post": {

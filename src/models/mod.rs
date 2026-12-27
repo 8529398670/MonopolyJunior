@@ -31,6 +31,7 @@ pub mod files;
 pub mod ip_names;
 pub mod invite_links;
 pub mod passwords;
+pub mod play_settings;
 pub mod shortcuts;
 pub mod two_factor;
 pub mod voice;

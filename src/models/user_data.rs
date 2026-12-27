@@ -421,6 +421,13 @@ fn app_parts() -> Vec<Part> {
 		None,
 	) );
 	parts.push( Part::not_copied(
+		"play_settings",
+		"how the table looks and sounds is each account's own choice",
+		None,
+		None,
+		None,
+	) );
+	parts.push( Part::not_copied(
 		"games",
 		"shared with the other players at the table, with its moves and chat",
 		None,

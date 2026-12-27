@@ -55,6 +55,7 @@ pub struct User {
 	pub themes_builtins: i32,
 	pub theme_id: String,
 	pub avatar: Option<super::avatar::Avatar>,
+	pub play: super::play_settings::PlaySettings,
 }
 
 impl User {

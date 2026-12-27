@@ -348,6 +348,8 @@ pub struct Me {
 	pub role: Role,
 	/// c for the owner's control session, else the id of the instance this credential belongs to.
 	pub scope: String,
+	/// How the table looks, moves and sounds for you.
+	pub play: super::play_settings::PlaySettingsRow,
 	/// The keyboard shortcuts you changed, by action. Mod is Cmd on a Mac and Ctrl elsewhere.
 	#[field( feature = "shortcuts" )]
 	pub shortcuts: BTreeMap<String , String>,

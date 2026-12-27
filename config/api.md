@@ -58,6 +58,7 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | POST | [`/api/account/password`](#post-apiaccountpassword) | Set or clear your password | browser session only, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
+| POST | [`/api/account/play`](#post-apiaccountplay) | Change your board settings | browser session or API key, anyone signed in |
 | POST | [`/api/account/rename`](#post-apiaccountrename) | Rename your account | browser session or API key, anyone signed in |
 | GET | [`/api/account/sessions`](#get-apiaccountsessions) | Your signed-in devices | browser session or API key, anyone signed in |
 | POST | [`/api/account/sessions/revoke-others`](#post-apiaccountsessionsrevoke-others) | Sign out every other device | browser session or API key, anyone signed in |
@@ -265,6 +266,36 @@ Set or clear your PIN
 |---|---|---|---|---|
 | `has_pin` | boolean | yes |  |  |
 | `ok` | boolean | yes |  |  |
+
+### POST /api/account/play
+
+Change your board settings
+
+Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_play_settings`](mcp.md#set_play_settings) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | boolean | no |  | Show the picture or drawings in the middle of the board. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `look` | [`BoardLook`](#boardlook) | no |  |  |
+| `motion` | [`BoardMotion`](#boardmotion) | no |  |  |
+| `names` | boolean | no |  | Show the names on the spaces where there is room. |
+| `sound` | boolean | no |  | Play sound effects. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `play` | [`PlaySettings`](#playsettings) | yes |  |  |
 
 ### POST /api/account/rename
 
@@ -6608,6 +6639,14 @@ The shapes the routes above refer to by name.
 | `image` | integer | no |  | For a picture: its version, for the v of its address. It changes with every picture. |
 | `kind` | string | yes | one of `icon`, `emoji`, `image` |  |
 
+### BoardLook
+
+String.
+
+### BoardMotion
+
+String.
+
 ### BulkReply
 
 | Field | Type | Required | Limits | Description |
@@ -6960,6 +6999,7 @@ One of these:
 | `owner` | boolean | yes |  | Whether this is the owner's account: the same as is_owner, under portal contract v3's name. |
 | `password_blocked` | boolean | yes |  |  |
 | `passwords_enabled` | boolean | yes |  |  |
+| `play` | [`PlaySettings`](#playsettings) | yes |  | How the table looks, moves and sounds for you. |
 | `repo` | string | yes |  | app.repo without a trailing / or .git: where the source lives. Empty when it is not set. |
 | `role` | string | yes | one of `instance_admin`, `admin`, `user`, `viewer` | The effective role: never higher than an API key's own. A viewer may read, and change nothing. |
 | `scope` | string | yes |  | c for the owner's control session, else the id of the instance this credential belongs to. |
@@ -7057,6 +7097,16 @@ One of these:
 | `avatar` | [`Avatar`](#avatar) | no |  | Absent when they have not set one: their initials are shown. |
 | `display_name` | string | yes |  |  |
 | `id` | integer | yes |  |  |
+
+### PlaySettings
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `center` | boolean | yes |  | Whether the middle of the board has its picture or drawings. |
+| `look` | [`BoardLook`](#boardlook) | yes |  |  |
+| `motion` | [`BoardMotion`](#boardmotion) | yes |  |  |
+| `names` | boolean | yes |  | Whether the spaces show their names where there is room. |
+| `sound` | boolean | yes |  | Whether the page plays sound effects. |
 
 ### PortalAccount
 

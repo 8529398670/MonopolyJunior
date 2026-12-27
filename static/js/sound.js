@@ -1,19 +1,9 @@
 // The table's few sounds, made here with the browser's own synthesizer, so
-// there is no file to load. Off is remembered in this browser.
+// there is no file to load. Whether they play is the person's own setting
+// (play_settings.js).
 const Sound = {
-	key: "park.sound",
 	on: true,
 	context: null,
-
-	init() {
-		try { this.on = window.localStorage.getItem( this.key ) !== "off"; } catch ( error ) { /* no storage: on */ }
-	},
-
-	set( on ) {
-		this.on = on;
-		try { window.localStorage.setItem( this.key , on ? "on" : "off" ); } catch ( error ) { /* kept for this visit only */ }
-		if ( on ) this.play( "coin" );
-	},
 
 	// Each sound is its notes: frequency, when it starts and how long it lasts.
 	notes: {

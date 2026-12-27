@@ -27,6 +27,7 @@ mod portal;
 mod references;
 mod sessions;
 mod settings;
+mod play_settings;
 mod shortcuts;
 mod sign_in;
 mod transfer;

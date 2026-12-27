@@ -383,6 +383,7 @@ fn get_me( c: &Ctx ) -> Result<Me> {
 		repo: repo_of( &config.app.repo ),
 		role: actor.role,
 		scope: scope.id.clone(),
+		play: user.play.clone().into(),
 		shortcuts: user.shortcuts.clone(),
 		show_about: config.app.show_about,
 		skill: Some( build.skill.clone() ).filter( |text| !text.is_empty() ),

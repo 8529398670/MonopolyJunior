@@ -4447,6 +4447,53 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change your board settings"
+      },
+      "description": "Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami shows the current ones, under play.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "center": {
+            "description": "Show the picture or drawings in the middle of the board.",
+            "type": "boolean"
+          },
+          "look": {
+            "enum": [
+              "full",
+              "minimal",
+              "minimal_long"
+            ],
+            "type": "string"
+          },
+          "motion": {
+            "enum": [
+              "full",
+              "gentle",
+              "none"
+            ],
+            "type": "string"
+          },
+          "names": {
+            "description": "Show the names on the spaces where there is room.",
+            "type": "boolean"
+          },
+          "sound": {
+            "description": "Play sound effects.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_play_settings",
+      "route": "POST /api/account/play",
+      "title": "Change your board settings"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Hand a seat to the computer"
       },
       "description": "Hand the seat of someone who has gone away to a computer player, or give it back. Only the host or an admin may.",

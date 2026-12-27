@@ -13,11 +13,12 @@ const Board = {
 	spaces: null,
 	tall: null,
 	svg: null,
-	// How the board looks, remembered in this browser: full, minimal, or
-	// minimal with long spaces, deeper than they are wide like a printed board's.
+	// How the board looks (play_settings.js): full, minimal, or minimal with
+	// long spaces, deeper than they are wide like a printed board's.
 	looks: [ "full" , "minimal" , "minimal_long" ],
-	look: "full",
-	lookKey: "park.look",
+	look: "minimal_long",
+	// Whether the middle has its picture or drawings.
+	hasCenter: true,
 	// The <g> of each space, owner sign and token.
 	tiles: [],
 	signs: [],
@@ -27,10 +28,6 @@ const Board = {
 
 	async init() {
 		if ( this.parks ) return;
-		try {
-			const saved = window.localStorage.getItem( this.lookKey );
-			if ( this.looks.includes( saved ) ) this.look = saved;
-		} catch ( error ) { /* the full one */ }
 		const ids = ( await Api.boards() ).boards.map( ( board ) => board.id );
 		const boards = await Promise.all( ids.map( ( id ) => Api.board( id ) ) );
 		this.parks = Object.fromEntries( ids.map( ( id , index ) => [ id , boards[ index ] ] ) );
@@ -46,11 +43,15 @@ const Board = {
 	},
 
 	// Changes the look; the next draw() starts afresh.
-	setLook( look ) {
+	setLook( look , hasCenter ) {
+		if ( this.look === look && this.hasCenter === hasCenter ) return;
 		this.look = look;
+		this.hasCenter = hasCenter;
 		this.svg = null;
-		try { window.localStorage.setItem( this.lookKey , look ); } catch ( error ) { /* this visit only */ }
 	},
+
+	// Whether the middle shows the layout's own picture.
+	pictured() { return Boolean( this.layout.center ) && this.hasCenter && !this.minimal(); },
 
 	minimal() { return this.look !== "full"; },
 
@@ -106,13 +107,13 @@ const Board = {
 		const path = "M50 50H" + ( wide - 50 ) + "V" + ( high - 50 ) + "H50Z";
 		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , minimal ? [
 			// The drawings alone, light, where a square board has them.
-			n( "g" , { class: "board-sketch" , transform: "translate(" + inset + " " + inset + ")" } , this.garden( wide - 2 * inset , high - 2 * inset ) ),
+			n( "g" , { class: "board-sketch" , transform: "translate(" + inset + " " + inset + ")" } , this.hasCenter ? this.garden( wide - 2 * inset , high - 2 * inset ) : [] ),
 		] : [
-			...( this.layout.center ? [ this.backdrop( wide , high ) ] : [] ),
+			...( this.pictured() ? [ this.backdrop( wide , high ) ] : [] ),
 			n( "path" , { d: path , class: "board-path-edge" } ),
 			n( "path" , { d: path , class: "board-path" } ),
 			n( "path" , { d: path , class: "board-path-line" } ),
-			...( this.layout.center ? [] : this.garden( wide , high ) ),
+			...( this.layout.center || !this.hasCenter ? [] : this.garden( wide , high ) ),
 		] );
 		this.tiles = this.spaces.map( ( space , at ) => this.tile( at , minimal ? this.plainParts( space , at ) : this.fullParts( space , at ) ) );
 		this.tiles.forEach( ( tile ) => this.svg.appendChild( tile ) );

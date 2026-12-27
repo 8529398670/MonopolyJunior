@@ -27,7 +27,8 @@ A table can be opened with the 2006 rules instead
 - Tables have computer players at three levels, chat, a log, undo and redo, autoplay and a replay.
 - The host, or an admin, can rename, restart, end or delete a table at any time, from the ••• menu in the list or at the table. A deleted table can be put back for ten minutes.
 - The host can take a player out of the lobby, and take a game back to any move from its replay.
-- The board has three styles, picked in the table's options and kept by each browser: full pictures, minimal with square spaces, and minimal with long spaces like the printed board's. Minimal has light drawings in the middle, and only a color, a price, a picture and a name on a space.
+- Each person has their own board settings, in the table's options and kept on their account (`src/models/play_settings.rs`): the style, the pictures in the middle, the names, the animations and the sound effects.
+- The board has three styles: full pictures, minimal with square spaces, and minimal with long spaces like the printed board's, which is the default. Minimal has light drawings in the middle, and only a color, a price, a picture and a name on a space.
 - The table's speed sets both the computer's pause and the animations. At the two slow speeds the die rocks instead of tumbling, and the computer waits until its last move has been shown.
 - Sound effects are switched on and off from the bar at the top of a table, or in its options.
 - Someone watching can ask to take over a computer player's seat; the host answers.
