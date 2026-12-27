@@ -54,6 +54,7 @@
 					<button id="play-redo" type="button" class="btn app-icon-button" data-i18n-attr="aria-label:play.redo,title:play.redo"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
 				</div>
 				<div id="play-manage" class="d-none d-md-block flex-shrink-0" data-write></div>
+				<button id="play-sound" type="button" class="btn app-icon-button flex-shrink-0"><i class="bi bi-volume-up-fill" aria-hidden="true"></i></button>
 				<button id="play-panel-toggle" type="button" class="btn app-icon-button position-relative" aria-controls="play-side" data-i18n-attr="aria-label:play.panel,title:play.panel"><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i><span id="play-panel-dot" class="news-dot" hidden></span></button>
 			</div>
 			<div id="app-nav" class="d-flex align-items-center gap-2" hidden>
@@ -445,6 +446,11 @@
 											<div class="form-check form-switch">
 												<input id="option-sound" class="form-check-input" type="checkbox" role="switch" />
 												<label for="option-sound" class="form-check-label" data-i18n="play.sound"></label>
+											</div>
+											<div>
+												<label for="option-look" class="form-label" data-i18n="play.look_label"></label>
+												<select id="option-look" class="form-select" aria-describedby="option-look-help"></select>
+												<div id="option-look-help" class="form-text" data-i18n="play.look_help"></div>
 											</div>
 											<div id="option-auto-row" class="form-check form-switch" data-write hidden>
 												<input id="option-auto" class="form-check-input" type="checkbox" role="switch" aria-describedby="option-auto-help" />

@@ -40,6 +40,23 @@
 	--tile: #fff4e8;
 	--tile-edge: #d3a58f;
 }
+/* The minimal look is one quiet ground for every board. */
+.felt.is-minimal {
+	--lawn: #eaf3ee;
+	--lawn-deep: #dfebe5;
+	--lawn-panel: rgba(255, 255, 255, 0.9);
+	--lawn-panel-text: #23301f;
+	--tile: #fdfdfa;
+	--tile-edge: #a9b8b0;
+}
+:root[data-bs-theme="dark"] .felt.is-minimal {
+	--lawn: #26312c;
+	--lawn-deep: #1e2723;
+	--lawn-panel: rgba(20, 32, 25, 0.88);
+	--lawn-panel-text: #eef6ea;
+	--tile: #ece9e1;
+	--tile-edge: #8d9a92;
+}
 .board-string { fill: none; stroke: #1d1538; stroke-width: 2.5; }
 
 .min-w-0 { min-width: 0; }
@@ -164,36 +181,51 @@
 .is-named .tile-name { display: block; }
 .is-named .tile-picture { transform: translate(32px, 29px) scale(0.36); }
 .is-named .tile-picture.is-roomy { transform: translate(23px, 13px) scale(0.54); }
+/* The minimal board: its pictures say themselves where they go (js/board.js). */
+.is-minimal .tile-picture { transform: var(--bare); }
+.is-minimal .is-named .tile-picture { transform: var(--named); }
+.is-minimal .tile-ground { fill: var(--tile); stroke: var(--tile-edge); stroke-width: 1.5; }
+.is-minimal .tile-band { stroke: var(--tile-edge); stroke-width: 1.5; }
+.is-minimal .tile-name { font-size: 13.5px; font-weight: 600; }
+.is-minimal .tile-price { font-size: 15.5px; font-weight: 700; text-anchor: middle; }
+.is-minimal .tile-well .tile-price { text-anchor: start; }
+.is-minimal .tile-sign { filter: none; }
+.board-sketch { opacity: 0.45; }
 .tile-ring { fill: none; stroke: transparent; stroke-width: 5; }
 .tile:hover .tile-ring { stroke: rgba(0, 0, 0, 0.18); }
 .tile:focus-visible .tile-ring { stroke: var(--app-accent); }
 .tile.is-pair .tile-ring { stroke: #d99a00; }
 .tile.is-dim { filter: grayscale(0.65) brightness(0.78); }
-.tile.is-choice .tile-ring { stroke: var(--glow); stroke-width: 9; animation: tile-glow 0.7s ease-in-out infinite alternate; }
-.tile.is-hit .tile-ground { animation: tile-hit 0.7s ease-out; }
+.tile.is-choice .tile-ring { stroke: var(--glow); stroke-width: 9; animation: tile-glow calc(0.7s * var(--pace, 1)) ease-in-out infinite alternate; }
+.tile.is-hit .tile-ground { animation: tile-hit calc(0.7s * var(--pace, 1)) ease-out; }
 .tile-sign { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); pointer-events: none; }
 @keyframes tile-glow { to { stroke-opacity: 0.35; } }
 @keyframes tile-hit { 0% { fill: #ffd34d; } 100% { fill: var(--tile); } }
 
 .board-tokens { pointer-events: none; }
-.token { transition: transform 0.19s ease-in-out; }
+.token { transition: transform calc(0.19s * var(--pace, 1)) ease-in-out; }
 .token-shadow { fill: rgba(0, 0, 0, 0.3); }
 .token-ring { fill: none; stroke: transparent; stroke-width: 5; }
 .token.is-turn .token-ring { stroke: var(--glow); }
 
 /* ---- the middle of the board ---- */
 
-.table-middle { position: absolute; inset: calc(var(--cell) * 1.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(0.3rem, calc(var(--cell) * 0.12), 0.9rem); text-align: center; color: var(--lawn-panel-text); }
+.table-middle { position: absolute; inset: calc(var(--cell) * (var(--depth, 1) + 0.08)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(0.3rem, calc(var(--cell) * 0.12), 0.9rem); text-align: center; color: var(--lawn-panel-text); }
 .table-round { font-size: 0.8rem; opacity: 0.9; }
 .table-status { padding: 0.2rem 1rem; border-radius: var(--app-radius-pill); background: var(--lawn-panel); font-size: clamp(1rem, calc(var(--cell) * 0.28), 1.7rem); font-weight: 800; }
 .is-mine .table-status { background: #ffd34d; color: #33260a; }
 .table-line { min-height: 3em; display: flex; align-items: center; max-width: 34rem; padding: 0 0.5rem; font-size: clamp(0.95rem, calc(var(--cell) * 0.2), 1.2rem); font-weight: 600; line-height: 1.35; }
+/* A surprise card says the same words. */
+.table-line:has(~ .surprise-card:not([hidden])) { opacity: 0; }
 /* Over a picture the words need a ground of their own. */
 .has-center .table-round, .has-center .table-line { border-radius: var(--app-radius); background: var(--lawn-panel); }
 .has-center .table-round { padding: 0.1rem 0.6rem; opacity: 1; }
 .die { width: clamp(3.4rem, calc(var(--cell) * 1.05), 6rem); aspect-ratio: 1; flex: none; border-radius: 22%; background: #fffdf7; color: #c8372d; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.12), 0 4px 10px rgba(0, 0, 0, 0.3); }
 .die-face { display: block; width: 100%; height: 100%; }
 .die.is-tumbling { animation: die-tumble 0.32s linear infinite; }
+/* At the slow speeds. */
+.die.is-rocking { animation: die-rock calc(0.255s * var(--pace, 1)) ease-in-out infinite alternate; }
+@keyframes die-rock { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 @keyframes die-tumble { 25% { transform: translateY(-14px) rotate(80deg); } 50% { transform: rotate(180deg); } 75% { transform: translateY(-8px) rotate(270deg); } 100% { transform: rotate(360deg); } }
 .btn-roll { min-width: 9rem; min-height: 3.5rem; padding: 0.4rem 2rem; border: 0; border-radius: var(--app-radius-pill); background: #c8372d; color: #fff; font-size: 1.6rem; font-weight: 800; box-shadow: 0 5px 0 #8c211a; }
 .btn-roll:hover, .btn-roll:focus-visible { background: #b32d24; color: #fff; }
@@ -216,7 +248,7 @@
 .voice-panel.is-late { opacity: 0.85; }
 .is-asking .table-round, .is-asking .table-status, .is-asking .die { display: none; }
 .voice-pace { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
-.surprise-card { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: min(15rem, 94%); padding: 1rem; border: 6px solid #f29ac0; border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); animation: card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+.surprise-card { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; width: min(15rem, 94%); padding: 1rem; border: 6px solid #f29ac0; border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); animation: card-in calc(0.35s * var(--pace, 1)) cubic-bezier(0.2, 0.9, 0.3, 1.3); }
 .card-kind { font-size: 1.2rem; font-weight: 800; color: #a32462; }
 .card-art { width: 6rem; height: 6rem; }
 .card-words { font-weight: 600; }
@@ -324,5 +356,5 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.token, .character .art-face { transition: none; }
-	.die.is-tumbling, .surprise-card, .tile.is-choice .tile-ring, .tile.is-hit .tile-ground { animation: none; }
+	.die.is-tumbling, .die.is-rocking, .surprise-card, .tile.is-choice .tile-ring, .tile.is-hit .tile-ground { animation: none; }
 }

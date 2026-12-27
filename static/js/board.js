@@ -13,6 +13,11 @@ const Board = {
 	spaces: null,
 	tall: null,
 	svg: null,
+	// How the board looks, remembered in this browser: full, minimal, or
+	// minimal with long spaces, deeper than they are wide like a printed board's.
+	looks: [ "full" , "minimal" , "minimal_long" ],
+	look: "full",
+	lookKey: "park.look",
 	// The <g> of each space, owner sign and token.
 	tiles: [],
 	signs: [],
@@ -22,6 +27,10 @@ const Board = {
 
 	async init() {
 		if ( this.parks ) return;
+		try {
+			const saved = window.localStorage.getItem( this.lookKey );
+			if ( this.looks.includes( saved ) ) this.look = saved;
+		} catch ( error ) { /* the full one */ }
 		const ids = ( await Api.boards() ).boards.map( ( board ) => board.id );
 		const boards = await Promise.all( ids.map( ( id ) => Api.board( id ) ) );
 		this.parks = Object.fromEntries( ids.map( ( id , index ) => [ id , boards[ index ] ] ) );
@@ -34,6 +43,29 @@ const Board = {
 		this.layout = this.parks[ park ];
 		this.spaces = this.layout.spaces;
 		this.svg = null;
+	},
+
+	// Changes the look; the next draw() starts afresh.
+	setLook( look ) {
+		this.look = look;
+		this.svg = null;
+		try { window.localStorage.setItem( this.lookKey , look ); } catch ( error ) { /* this visit only */ }
+	},
+
+	minimal() { return this.look !== "full"; },
+
+	// How far a space reaches in from the edge, which is also a corner's side.
+	depth() { return this.look === "minimal_long" ? 140 : this.cell; },
+
+	// How wide and high it is as drawn.
+	extent( tall ) { return this.size( tall ).map( ( count ) => ( count - 2 ) * this.cell + 2 * this.depth() ); },
+
+	// Where a space is drawn: left, top, width and height.
+	area( at ) {
+		const size = this.size( this.tall );
+		const depth = this.depth();
+		const spans = this.place( at , this.tall ).map( ( index , axis ) => [ index === 0 ? 0 : depth + ( index - 1 ) * this.cell , index === 0 || index === size[ axis ] - 1 ? depth : this.cell ] );
+		return [ spans[ 0 ][ 0 ] , spans[ 1 ][ 0 ] , spans[ 0 ][ 1 ] , spans[ 1 ][ 1 ] ];
 	},
 
 	// How many spaces wide and high it is.
@@ -60,24 +92,29 @@ const Board = {
 	},
 
 	center( at ) {
-		const [ column , row ] = this.place( at , this.tall );
-		return [ ( column + 0.5 ) * this.cell , ( row + 0.5 ) * this.cell ];
+		const [ x , y , wide , high ] = this.area( at );
+		return [ x + wide / 2 , y + high / 2 ];
 	},
 
 	draw( holder , tall ) {
 		if ( this.svg && this.tall === tall ) return;
 		this.tall = tall;
-		const [ wide , high ] = this.size( tall ).map( ( count ) => count * this.cell );
+		const [ wide , high ] = this.extent( tall );
+		const minimal = this.minimal();
+		const inset = this.depth() - this.cell;
 		const n = Art.node.bind( Art );
 		const path = "M50 50H" + ( wide - 50 ) + "V" + ( high - 50 ) + "H50Z";
-		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , [
+		this.svg = n( "svg" , { viewBox: "0 0 " + wide + " " + high , class: "board" , role: "group" , "aria-label": I18n.get( "table.board_label" ) } , minimal ? [
+			// The drawings alone, light, where a square board has them.
+			n( "g" , { class: "board-sketch" , transform: "translate(" + inset + " " + inset + ")" } , this.garden( wide - 2 * inset , high - 2 * inset ) ),
+		] : [
 			...( this.layout.center ? [ this.backdrop( wide , high ) ] : [] ),
 			n( "path" , { d: path , class: "board-path-edge" } ),
 			n( "path" , { d: path , class: "board-path" } ),
 			n( "path" , { d: path , class: "board-path-line" } ),
 			...( this.layout.center ? [] : this.garden( wide , high ) ),
 		] );
-		this.tiles = this.spaces.map( ( space , at ) => this.tile( space , at ) );
+		this.tiles = this.spaces.map( ( space , at ) => this.tile( at , minimal ? this.plainParts( space , at ) : this.fullParts( space , at ) ) );
 		this.tiles.forEach( ( tile ) => this.svg.appendChild( tile ) );
 		this.signs = this.spaces.map( () => null );
 		this.tokens = [];
@@ -134,9 +171,71 @@ const Board = {
 		return breaks.reduce( ( best , pair ) => ( !best || longest( pair ) < longest( best ) ? pair : best ) , null ) || [ name ];
 	},
 
-	tile( space , at ) {
-		const n = Art.node.bind( Art );
+	label( lines , x , y , step ) {
+		const label = Art.node( "text" , { x: x , y: y , class: "tile-name" } );
+		lines.forEach( ( text , index ) => {
+			const line = Art.node( "tspan" , { x: x , dy: index === 0 ? 0 : step } );
+			line.textContent = text;
+			label.appendChild( line );
+		} );
+		return label;
+	},
+
+	price( amount , x , y , ink ) {
+		const text = Art.node( "text" , { x: x , y: y , class: "tile-price" , fill: ink } );
+		text.textContent = Words.fill( "table.price" , { price: amount } );
+		return text;
+	},
+
+	// Where the pair's color goes on a minimal space: along its inner side,
+	// a little wider where the price stands across it. And what that leaves for the picture and the name.
+	split( at ) {
+		const [ , , wide , high ] = this.area( at );
 		const [ column , row ] = this.place( at , this.tall );
+		const [ across , down ] = this.size( this.tall );
+		const band = row === 0 || row === down - 1 ? 22 : 27;
+		if ( row === down - 1 ) return { band: [ 0 , 0 , wide , band ] , rest: [ 0 , band , wide , high - band ] };
+		if ( row === 0 ) return { band: [ 0 , high - band , wide , band ] , rest: [ 0 , 0 , wide , high - band ] };
+		if ( column === across - 1 ) return { band: [ 0 , 0 , band , high ] , rest: [ band , 0 , wide - band , high ] };
+		return { band: [ wide - band , 0 , band , high ] , rest: [ 0 , 0 , wide - band , high ] };
+	},
+
+	// What a minimal space leaves free: all of it, or all but its color.
+	room( at ) {
+		const [ , , wide , high ] = this.area( at );
+		return this.spaces[ at ].group == null ? [ 0 , 0 , wide , high ] : this.split( at ).rest;
+	},
+
+	// A color, a price, a picture and a name, and nothing else.
+	plainParts( space , at ) {
+		const n = Art.node.bind( Art );
+		const [ , , wide , high ] = this.area( at );
+		const group = space.group == null ? null : Art.groups[ space.group ];
+		const [ left , top , across , down ] = this.room( at );
+		const parts = [ n( "rect" , { x: 0 , y: 0 , width: wide , height: high , class: "tile-ground" } ) ];
+		if ( group ) {
+			const [ x , y , width , height ] = this.split( at ).band;
+			parts.push( n( "rect" , { x: x , y: y , width: width , height: height , fill: group.color , class: "tile-band" } ) );
+			parts.push( this.price( space.price , x + width / 2 , y + height / 2 + 5.5 , group.ink ) );
+		} else if ( space.price > 0 ) parts.push( this.price( space.price , 17 , 20 , "var(--tile-ink)" ) );
+		const lines = this.lines( this.name( at ) );
+		const step = 14.5;
+		const words = lines.length * step;
+		const middle = left + across / 2;
+		const named = Math.min( down - 14 - words , across - 14 , 96 );
+		const start = top + ( down - named - 3 - words ) / 2;
+		const bare = Math.min( across , down , 112 ) - 16;
+		const at100 = ( size , y ) => "translate(" + ( middle - size / 2 ) + "px, " + y + "px) scale(" + size / 100 + ")";
+		const picture = Art.image( space.image , 100 , { class: "tile-picture" } );
+		picture.style.setProperty( "--named" , at100( named , start ) );
+		picture.style.setProperty( "--bare" , at100( bare , top + ( down - bare ) / 2 ) );
+		parts.push( picture , this.label( lines , middle , start + named + 14 , step ) );
+		parts.push( n( "rect" , { x: 3 , y: 3 , width: wide - 6 , height: high - 6 , class: "tile-ring" } ) );
+		return parts;
+	},
+
+	fullParts( space , at ) {
+		const n = Art.node.bind( Art );
 		const group = space.group == null ? null : Art.groups[ space.group ];
 		const parts = [ n( "rect" , { x: 5 , y: 5 , width: 90 , height: 90 , rx: 18 , class: "tile-ground tile-" + space.kind } ) ];
 		if ( group ) {
@@ -151,15 +250,14 @@ const Board = {
 		// With the names showing, the picture makes room for one or two lines.
 		parts.push( Art.image( space.image , 100 , { class: "tile-picture" + ( group || space.price ? "" : " is-roomy" ) } ) );
 		const lines = this.lines( this.name( at ) );
-		const label = n( "text" , { x: 50 , y: lines.length > 1 ? 77 : 85 , class: "tile-name" } );
-		lines.forEach( ( text , index ) => {
-			const line = n( "tspan" , { x: 50 , dy: index === 0 ? 0 : 12.5 } );
-			line.textContent = text;
-			label.appendChild( line );
-		} );
-		parts.push( label );
+		parts.push( this.label( lines , 50 , lines.length > 1 ? 77 : 85 , 12.5 ) );
 		parts.push( n( "rect" , { x: 5 , y: 5 , width: 90 , height: 90 , rx: 18 , class: "tile-ring" } ) );
-		const tile = n( "g" , { class: "tile" , transform: "translate(" + column * this.cell + " " + row * this.cell + ")" , role: "button" , tabindex: at === 0 ? 0 : -1 , "data-at": at } , parts );
+		return parts;
+	},
+
+	tile( at , parts ) {
+		const [ x , y ] = this.area( at );
+		const tile = Art.node( "g" , { class: "tile" , transform: "translate(" + x + " " + y + ")" , role: "button" , tabindex: at === 0 ? 0 : -1 , "data-at": at } , parts );
 		tile.addEventListener( "click" , () => this.onPress && this.onPress( at ) );
 		tile.addEventListener( "keydown" , ( event ) => this.key( event , at ) );
 		return tile;
@@ -184,6 +282,13 @@ const Board = {
 		this.tiles[ at ].focus();
 	},
 
+	// The left, top and size of an owner's sign.
+	signPlace( at ) {
+		if ( !this.minimal() ) return [ 62 , 30 , 34 ];
+		const [ left , top , across ] = this.room( at );
+		return [ left + across - 35 , top + 3 , 32 ];
+	},
+
 	// Who owns each space: a sign with their character in the corner.
 	setOwners( owners , players ) {
 		owners.forEach( ( owner , at ) => {
@@ -200,7 +305,7 @@ const Board = {
 			if ( shown ) shown.remove();
 			this.signs[ at ] = null;
 			if ( !now ) return;
-			const sign = Art.node( "g" , { class: "tile-sign" , "data-who": now } , Art.badge( now , 62 , 30 , 34 ) );
+			const sign = Art.node( "g" , { class: "tile-sign" , "data-who": now } , Art.badge( now , ...this.signPlace( at ) ) );
 			this.tiles[ at ].appendChild( sign );
 			this.signs[ at ] = sign;
 		} );
@@ -220,7 +325,7 @@ const Board = {
 		}
 		const tile = this.tiles[ this.wellAt() ];
 		if ( !this.well || this.well.parentNode !== tile ) {
-			this.well = Art.node( "g" , { class: "tile-well" } , [ Art.use( "coin" , 58 , 6 , 20 ) , Art.node( "text" , { x: 80 , y: 23 , class: "tile-price" , fill: "#2c2a24" } ) ] );
+			this.well = Art.node( "g" , { class: "tile-well" , transform: "translate(" + ( this.area( this.wellAt() )[ 2 ] - this.cell ) + " 0)" } , [ Art.use( "coin" , 58 , 6 , 20 ) , Art.node( "text" , { x: 80 , y: 23 , class: "tile-price" , fill: "#2c2a24" } ) ] );
 			tile.appendChild( this.well );
 		}
 		this.well.lastChild.textContent = String( amount );
@@ -262,10 +367,10 @@ const Board = {
 		if ( turn != null && this.tokens[ turn ] && this.layer.lastChild !== this.tokens[ turn ] ) this.layer.appendChild( this.tokens[ turn ] );
 	},
 
-	hop( seat ) {
+	hop( seat , duration ) {
 		const body = this.tokens[ seat ] && this.tokens[ seat ].firstChild;
 		if ( !body || !body.animate ) return;
-		body.animate( [ { transform: "translateY(0)" } , { transform: "translateY(-26px)" } , { transform: "translateY(0)" } ] , { duration: 190 , easing: "ease-in-out" } );
+		body.animate( [ { transform: "translateY(0)" } , { transform: "translateY(-26px)" } , { transform: "translateY(0)" } ] , { duration: duration , easing: "ease-in-out" } );
 	},
 
 	flash( at ) {

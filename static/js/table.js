@@ -36,7 +36,7 @@ const Table = {
 		const wide = stage.clientWidth;
 		const high = stage.clientHeight;
 		if ( !Board.spaces || !this.shown || wide < 50 || high < 50 ) return;
-		const [ long , short ] = Board.size( false );
+		const [ long , short ] = Board.extent( false ).map( ( size ) => size / Board.cell );
 		const lying = Math.min( wide / long , high / short );
 		const standing = Math.min( wide / short , high / long );
 		const tall = standing > lying;
@@ -45,8 +45,11 @@ const Table = {
 		holder.style.setProperty( "--cell" , cell + "px" );
 		holder.style.setProperty( "--across" , tall ? short : long );
 		holder.style.setProperty( "--down" , tall ? long : short );
-		holder.classList.toggle( "has-center" , Boolean( Board.layout.center ) );
-		holder.classList.toggle( "is-named" , cell >= 74 );
+		holder.style.setProperty( "--depth" , Board.depth() / Board.cell );
+		holder.classList.toggle( "has-center" , Boolean( Board.layout.center ) && !Board.minimal() );
+		// The minimal look's names are larger, so they read on smaller spaces.
+		holder.classList.toggle( "is-named" , cell >= ( Board.minimal() ? 64 : 74 ) );
+		Dom.get( "felt" ).classList.toggle( "is-minimal" , Board.minimal() );
 		const turned = Board.tall !== tall || !Board.svg;
 		Board.draw( Dom.get( "table-map" ) , tall );
 		if ( turned ) this.paint();
@@ -83,6 +86,8 @@ const Table = {
 	show( game , view ) {
 		const other = !this.game || this.game.id !== game.id;
 		this.game = game;
+		// The animations that style.css runs keep the same pace.
+		Dom.get( "table-play" ).style.setProperty( "--pace" , this.pace() );
 		if ( !view ) return;
 		this.live = view;
 		if ( this.replaying ) return;
@@ -161,11 +166,22 @@ const Table = {
 		if ( this.onSettled ) this.onSettled();
 	},
 
-	// How long a move takes to show: about the table's own pace, and less when
-	// moves have piled up.
+	// How long a move takes to show at the table's speed, against the usual.
+	// src/tables.rs has the same numbers, to leave each move its time.
+	pace() {
+		const pace = { 800: 0.35 , 1500: 0.6 , 4000: 1.7 , 6000: 2.6 }[ this.game.pace_ms ] || 1;
+		return this.replaying ? Math.max( 1 , pace ) : pace;
+	},
+
+	// At the slow speeds nothing flickers: the die rocks, and one coin flies.
+	calm() { return this.pace() > 1; },
+
+	// The same, and less when moves have piled up. A slow table hurries only
+	// when it is far behind.
 	speed() {
 		const behind = this.target.version - this.shown.version;
-		const pace = { 800: 0.35 , 1500: 0.6 }[ this.replaying ? 0 : this.game.pace_ms ] || 1;
+		const pace = this.pace();
+		if ( this.calm() ) return behind > 3 ? pace * 0.5 : pace;
 		return behind > 2 ? pace * 0.4 : behind > 1 ? pace * 0.7 : pace;
 	},
 
@@ -280,7 +296,7 @@ const Table = {
 		for ( let count = 1; count <= steps; count += 1 ) {
 			player.at = ( args.from + count ) % around;
 			this.paintTokens();
-			Board.hop( seat );
+			Board.hop( seat , 190 * this.speed() );
 			Sound.play( "hop" );
 			// A card may send someone most of the way around: walk that faster.
 			await this.wait( steps > 8 ? 110 : 210 );
@@ -300,12 +316,16 @@ const Table = {
 		const die = Dom.get( "table-die" );
 		Sound.play( "roll" );
 		if ( !this.still.matches ) {
-			die.classList.add( "is-tumbling" );
-			for ( let turn = 0; turn < 6; turn += 1 ) {
-				this.face( 1 + Math.floor( Math.random() * 6 ) );
-				await this.wait( 85 );
+			const calm = this.calm();
+			die.classList.add( calm ? "is-rocking" : "is-tumbling" );
+			if ( calm ) await this.wait( 510 );
+			else {
+				for ( let turn = 0; turn < 6; turn += 1 ) {
+					this.face( 1 + Math.floor( Math.random() * 6 ) );
+					await this.wait( 85 );
+				}
 			}
-			die.classList.remove( "is-tumbling" );
+			die.classList.remove( "is-tumbling" , "is-rocking" );
 		}
 		this.face( value );
 		await this.wait( 420 );
@@ -316,10 +336,10 @@ const Table = {
 		return ( purse || Dom.get( "table-players" ) ).getBoundingClientRect();
 	},
 
-	// Up to five coins from one place on the screen to another.
+	// Up to five coins, or one at a slow table, from one place on the screen to another.
 	fly( from , to , amount ) {
 		if ( this.still.matches || !document.body.animate ) return;
-		for ( let count = 0; count < Math.min( 5 , amount ); count += 1 ) {
+		for ( let count = 0; count < Math.min( this.calm() ? 1 : 5 , amount ); count += 1 ) {
 			const coin = Art.picture( "coin" , "flyer" );
 			document.body.appendChild( coin );
 			const point = ( box ) => "translate(" + ( box.left + box.width / 2 - 12 ) + "px, " + ( box.top + box.height / 2 - 12 ) + "px)";
