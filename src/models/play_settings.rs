@@ -83,6 +83,8 @@ pub struct PlaySettings {
 	pub symbols: bool,
 	/// Give the special spaces, such as the corners, a color of their own.
 	pub tints: bool,
+	/// Leave the players off the bar across the top; the side panel still lists them.
+	pub hide_players: bool,
 	pub motion: Motion,
 	/// Play sound effects.
 	pub sound: bool,
@@ -103,6 +105,7 @@ impl Default for PlaySettings {
 			coins: false,
 			symbols: false,
 			tints: false,
+			hide_players: false,
 			motion: Motion::Full,
 			sound: true,
 		}
@@ -132,15 +135,16 @@ mod tests {
 			play.shape = Shape::Square;
 			play.property_pictures = false;
 			play.sound = false;
+			play.hide_players = true;
 		} ) ).unwrap();
 		let ( ann , bob ) = store.read( |tx| Ok( ( users::require( tx , ann )?.play , users::require( tx , bob )?.play ) ) ).unwrap();
-		assert!( matches!( ann.shape , Shape::Square ) && !ann.property_pictures && !ann.sound && ann.names );
-		assert!( matches!( bob.shape , Shape::Long ) && bob.property_pictures && bob.sound );
+		assert!( matches!( ann.shape , Shape::Square ) && !ann.property_pictures && !ann.sound && ann.names && ann.hide_players );
+		assert!( matches!( bob.shape , Shape::Long ) && bob.property_pictures && bob.sound && !bob.hide_players );
 	}
 
 	#[test]
 	fn what_was_never_chosen_is_the_default() {
 		let old: User = serde_json::from_str( r#"{ "id": 4 , "play": { "look": "full" , "center": false , "sound": false } }"# ).unwrap();
-		assert!( matches!( old.play.middle , Middle::Sketch ) && !old.play.sound && old.play.names );
+		assert!( matches!( old.play.middle , Middle::Sketch ) && !old.play.sound && old.play.names && !old.play.hide_players );
 	}
 }

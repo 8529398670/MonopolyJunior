@@ -30,6 +30,8 @@ pub struct PlaySettingsRow {
 	pub symbols: bool,
 	/// Give the special spaces, such as the corners, a color of their own.
 	pub tints: bool,
+	/// Leave the players off the bar across the top; the side panel still lists them.
+	pub hide_players: bool,
 	pub motion: Motion,
 	/// Play sound effects.
 	pub sound: bool,
@@ -50,6 +52,7 @@ impl From<PlaySettings> for PlaySettingsRow {
 			coins: play.coins,
 			symbols: play.symbols,
 			tints: play.tints,
+			hide_players: play.hide_players,
 			motion: play.motion,
 			sound: play.sound,
 		}
@@ -89,6 +92,9 @@ pub struct SetPlaySettingsIn {
 	/// Give the special spaces, such as the corners, a color of their own.
 	#[field( omit )]
 	pub tints: Option<bool>,
+	/// Leave the players off the bar across the top; the side panel still lists them.
+	#[field( omit )]
+	pub hide_players: Option<bool>,
 	#[field( omit )]
 	pub motion: Option<Motion>,
 	/// Play sound effects.
@@ -127,6 +133,7 @@ fn set_play_settings( c: &Ctx , input: SetPlaySettingsIn ) -> Result<PlaySetting
 			play.coins = input.coins.unwrap_or( play.coins );
 			play.symbols = input.symbols.unwrap_or( play.symbols );
 			play.tints = input.tints.unwrap_or( play.tints );
+			play.hide_players = input.hide_players.unwrap_or( play.hide_players );
 			play.motion = input.motion.unwrap_or( play.motion );
 			play.sound = input.sound.unwrap_or( play.sound );
 		} )

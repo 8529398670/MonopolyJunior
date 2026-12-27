@@ -31,6 +31,8 @@ nav:
   menu: "Menu"
   close: "Close"
   skip: "Skip to content"
+  fullscreen: "Full screen"
+  fullscreen_exit: "Leave full screen"
   # What a screen reader calls the two sets of links.
   top_label: "Top bar"
   sidebar_label: "Screens"
@@ -1274,6 +1276,7 @@ play:
     coins: "Coins beside the prices"
     symbols: "Pair symbols"
     tints: "Colors on the special spaces"
+    hide_players: "Hide the players in the top bar"
     motion: "Animations"
     sound: "Sound effects"
   shape_values:

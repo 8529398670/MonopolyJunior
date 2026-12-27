@@ -51,13 +51,15 @@ const Play = {
 		this.game = null;
 		this.managed = "";
 		Dom.get( "play-manage" ).replaceChildren();
-		this.showPlayers( false );
+		this.showPlayers();
 		Dom.show( Dom.get( "table-lobby" ) , false );
 		Dom.show( Dom.get( "table-play" ) , false );
 	},
 
-	// The bar has room for the table's name or for its players, not both.
-	showPlayers( on ) {
+	// The bar has room for the table's name or for its players, not both. The
+	// players are there once the game has started, unless this person hides them.
+	showPlayers() {
+		const on = !!this.game && this.game.status !== "lobby" && !PlaySettings.mine.hide_players;
 		Dom.show( Dom.get( "table-players" ) , on );
 		Dom.get( "play-name" ).classList.toggle( "visually-hidden" , on );
 	},
@@ -97,7 +99,7 @@ const Play = {
 		const lobby = game.status === "lobby";
 		Dom.show( Dom.get( "table-lobby" ) , lobby );
 		Dom.show( Dom.get( "table-play" ) , !lobby );
-		this.showPlayers( !lobby );
+		this.showPlayers();
 		if ( lobby ) this.renderLobby();
 		else Table.show( game , out.view );
 		const title = I18n.get( "nav.page_title" );

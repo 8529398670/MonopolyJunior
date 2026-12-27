@@ -337,9 +337,13 @@ const Table = {
 		await this.wait( 420 );
 	},
 
+	// Where a player's money shows: on the bar, else in the side panel, else
+	// the player's own piece.
 	purse( seat ) {
-		const purse = Dom.get( "table-players" ).querySelector( '[data-seat="' + seat + '"] .money' );
-		return ( purse || Dom.get( "table-players" ) ).getBoundingClientRect();
+		const row = Dom.get( "play-players" ).children[ seat ];
+		const places = [ Dom.get( "table-players" ).querySelector( '[data-seat="' + seat + '"] .money' ) , row && row.querySelector( ".money" ) ];
+		const purse = places.find( ( place ) => place && place.getClientRects().length > 0 && window.getComputedStyle( place ).visibility !== "hidden" );
+		return ( purse || Board.tokens[ seat ] ).getBoundingClientRect();
 	},
 
 	// Up to five coins, or one when calm, from one place on the screen to another.

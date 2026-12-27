@@ -322,6 +322,7 @@ const App = {
 		// The owner's control session holds no instance's data: no files, no
 		// MCP, no accounts but the owner's (spec INST-8).
 		const inControl = me.scope === "c";
+		Fullscreen.init();
 		if ( !inControl ) {
 			Mcp.init( me );
 			loading.push( Files.init( me ) );

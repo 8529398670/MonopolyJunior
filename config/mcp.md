@@ -2154,6 +2154,7 @@ Change how the table looks, moves and sounds for you; what is left out stays. No
 | `coins` | boolean | no |  | Show a coin beside each price. |
 | `edges` | string | no | one of `straight`, `rounded` |  |
 | `ground` | string | no | one of `quiet`, `colorful` |  |
+| `hide_players` | boolean | no |  | Leave the players off the bar across the top; the side panel still lists them. |
 | `middle` | string | no | one of `sketch`, `drawings`, `picture`, `empty` |  |
 | `motion` | string | no | one of `full`, `gentle`, `none` |  |
 | `names` | boolean | no |  | Show the names on the spaces where there is room. |

@@ -19,6 +19,7 @@ const PlaySettings = {
 		coins: null,
 		symbols: null,
 		tints: null,
+		hide_players: null,
 		motion: [ "full" , "gentle" , "none" ],
 		sound: null,
 	},
@@ -79,6 +80,7 @@ const PlaySettings = {
 		Sound.on = mine.sound;
 		Board.setLook( mine );
 		Dom.get( "table-play" ).classList.toggle( "is-still" , mine.motion === "none" );
+		Play.showPlayers();
 		Table.fit();
 		Object.entries( this.options ).forEach( ( [ name , values ] ) => { Dom.get( "option-" + name )[ values ? "value" : "checked" ] = mine[ name ]; } );
 		const button = Dom.get( "play-sound" );

@@ -2143,6 +2143,10 @@
           "ground": {
             "$ref": "#/components/schemas/BoardGround"
           },
+          "hide_players": {
+            "description": "Leave the players off the bar across the top; the side panel still lists them.",
+            "type": "boolean"
+          },
           "middle": {
             "$ref": "#/components/schemas/BoardMiddle"
           },
@@ -2186,6 +2190,7 @@
           "coins",
           "edges",
           "ground",
+          "hide_players",
           "middle",
           "motion",
           "names",
@@ -3901,6 +3906,10 @@
                   },
                   "ground": {
                     "$ref": "#/components/schemas/BoardGround"
+                  },
+                  "hide_players": {
+                    "description": "Leave the players off the bar across the top; the side panel still lists them.",
+                    "type": "boolean"
                   },
                   "middle": {
                     "$ref": "#/components/schemas/BoardMiddle"

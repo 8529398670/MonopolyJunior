@@ -288,6 +288,7 @@ Change how the table looks, moves and sounds for you; what is left out stays. No
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `edges` | [`BoardEdges`](#boardedges) | no |  |  |
 | `ground` | [`BoardGround`](#boardground) | no |  |  |
+| `hide_players` | boolean | no |  | Leave the players off the bar across the top; the side panel still lists them. |
 | `middle` | [`BoardMiddle`](#boardmiddle) | no |  |  |
 | `motion` | [`BoardMotion`](#boardmotion) | no |  |  |
 | `names` | boolean | no |  | Show the names on the spaces where there is room. |
@@ -7131,6 +7132,7 @@ One of these:
 | `coins` | boolean | yes |  | Show a coin beside each price. |
 | `edges` | [`BoardEdges`](#boardedges) | yes |  |  |
 | `ground` | [`BoardGround`](#boardground) | yes |  |  |
+| `hide_players` | boolean | yes |  | Leave the players off the bar across the top; the side panel still lists them. |
 | `middle` | [`BoardMiddle`](#boardmiddle) | yes |  |  |
 | `motion` | [`BoardMotion`](#boardmotion) | yes |  |  |
 | `names` | boolean | yes |  | Show the names on the spaces where there is room. |

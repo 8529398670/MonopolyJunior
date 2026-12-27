@@ -4478,6 +4478,10 @@
             ],
             "type": "string"
           },
+          "hide_players": {
+            "description": "Leave the players off the bar across the top; the side panel still lists them.",
+            "type": "boolean"
+          },
           "middle": {
             "enum": [
               "sketch",
