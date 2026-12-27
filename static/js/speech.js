@@ -1,6 +1,7 @@
 // Saying a sentence out loud with the voice the device already has: the
-// browser's own speechSynthesis. Nothing is downloaded, and nothing is sent
-// anywhere.
+// browser's own speechSynthesis. Some browsers also offer online voices, which
+// send the text to the browser's maker; one is used only when somebody picks it,
+// or when there is no other.
 //
 // Two facts about browsers shape this:
 //   - The list of voices is often empty at first and fills in later.
@@ -9,6 +10,10 @@
 const Speech = {
 	language: "en-US",
 	voices: [],
+	key: "park.voice.pick",
+	// The voiceURI this browser was told to use, or "" to choose by itself.
+	pick: "",
+	onVoices: null,
 	unlocked: false,
 	// Goes up with every sentence, so the end of a cut-off one is not taken for
 	// the end of the next.
@@ -19,7 +24,11 @@ const Speech = {
 
 	init( onUnlock ) {
 		if ( !this.supported() ) return;
-		const read = () => { this.voices = window.speechSynthesis.getVoices() || []; };
+		try { this.pick = window.localStorage.getItem( this.key ) || ""; } catch ( error ) { /* no storage: choose by itself */ }
+		const read = () => {
+			this.voices = window.speechSynthesis.getVoices() || [];
+			if ( this.onVoices ) this.onVoices();
+		};
 		read();
 		window.speechSynthesis.addEventListener( "voiceschanged" , read );
 		const unlock = () => {
@@ -34,8 +43,23 @@ const Speech = {
 		[ "click" , "keydown" ].forEach( ( name ) => document.addEventListener( name , unlock , { capture: true } ) );
 	},
 
+	lang( voice ) { return String( voice.lang || "" ).replace( "_" , "-" ); },
+
+	// The picked voice, or null when there is none or this browser lost it.
+	picked() { return this.voices.find( ( voice ) => this.pick !== "" && voice.voiceURI === this.pick ) || null; },
+
+	setPick( uri ) {
+		this.pick = uri;
+		try { window.localStorage.setItem( this.key , uri ); } catch ( error ) { /* this visit only */ }
+	},
+
 	voice() {
-		const like = ( test ) => this.voices.find( ( voice ) => test( String( voice.lang || "" ).toLowerCase().replace( "_" , "-" ) ) );
+		const picked = this.picked();
+		if ( picked ) return picked;
+		const like = ( test ) => {
+			const fits = this.voices.filter( ( voice ) => test( this.lang( voice ).toLowerCase() ) );
+			return fits.find( ( voice ) => voice.localService !== false ) || fits[ 0 ];
+		};
 		return like( ( lang ) => lang === this.language.toLowerCase() ) || like( ( lang ) => lang.startsWith( "en" ) ) || null;
 	},
 

@@ -11,7 +11,13 @@ const VoiceSettings = {
 			Voice.setAloud( event.target.checked );
 			this.render();
 		} );
-		Dom.get( "voice-try" ).addEventListener( "click" , () => Speech.say( I18n.get( "voice.try_text" ) , Voice.settings.pace.speech_rate ) );
+		Dom.get( "voice-try" ).addEventListener( "click" , () => this.tryVoice() );
+		Dom.get( "voice-pick" ).addEventListener( "change" , ( event ) => {
+			Speech.setPick( event.target.value );
+			this.tryVoice();
+		} );
+		Speech.onVoices = () => this.renderVoices();
+		this.renderVoices();
 		[ "speech" , "wait" , "asks" ].forEach( ( name ) => {
 			Dom.get( "voice-" + name ).replaceChildren( ...this.steps.map( ( step ) => Dom.el( "button" , {
 				class: "btn btn-outline-primary" , text: I18n.get( "voice.steps." + name + "_" + step ) , attrs: { type: "button" , "data-write": "" } ,
@@ -21,6 +27,24 @@ const VoiceSettings = {
 		Dom.show( Dom.get( "voice-settings-panel" ) , true );
 		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.refresh(); } );
 		Changes.watch( "voice" , { screen: "voice" , refresh: () => this.refresh() } );
+	},
+
+	tryVoice() { Speech.say( I18n.get( "voice.try_text" ) , Voice.settings ? Voice.settings.pace.speech_rate : null ); },
+
+	// Every voice this browser has, the English ones first.
+	renderVoices() {
+		const option = ( value , text ) => Dom.el( "option" , { text: text , attrs: { value: value } } );
+		const isEnglish = ( voice ) => Speech.lang( voice ).toLowerCase().startsWith( "en" );
+		const group = ( label , voices ) => {
+			const sorted = voices.slice().sort( ( a , b ) => Speech.lang( a ).localeCompare( Speech.lang( b ) ) || a.name.localeCompare( b.name ) );
+			return Dom.el( "optgroup" , { attrs: { label: I18n.get( label ) } , children: sorted.map( ( voice ) =>
+				option( voice.voiceURI , Words.fill( voice.localService === false ? "voice.pick_online" : "voice.pick_one" , { name: voice.name , lang: Speech.lang( voice ) } ) ) ) } );
+		};
+		const groups = [ group( "voice.pick_english" , Speech.voices.filter( isEnglish ) ) , group( "voice.pick_other" , Speech.voices.filter( ( voice ) => !isEnglish( voice ) ) ) ];
+		const select = Dom.get( "voice-pick" );
+		select.replaceChildren( option( "" , I18n.get( "voice.pick_auto" ) ) , ...groups.filter( ( one ) => one.children.length ) );
+		select.value = Speech.picked() ? Speech.pick : "";
+		select.disabled = Dom.get( "voice-try" ).disabled = !Speech.supported();
 	},
 
 	async save( change ) { await this.run( () => Api.setVoice( change ) ); },
