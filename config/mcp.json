@@ -2427,6 +2427,7 @@
             "description": "The park to play in; list_boards has them.",
             "enum": [
               "default",
+              "1990",
               "clover"
             ],
             "type": "string"
@@ -3173,6 +3174,7 @@
             "description": "Which park, by its id. A table's own is in its park.",
             "enum": [
               "default",
+              "1990",
               "clover"
             ],
             "type": "string"

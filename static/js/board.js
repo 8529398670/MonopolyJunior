@@ -126,6 +126,14 @@ const Board = {
 		];
 	},
 
+	// A name on one line or two, broken after a space or a hyphen where the
+	// longer line comes out shortest.
+	lines( name ) {
+		const breaks = [ ...name.matchAll( /[ -]/g ) ].map( ( found ) => [ name.slice( 0 , found.index + 1 ).trim() , name.slice( found.index + 1 ) ] );
+		const longest = ( pair ) => Math.max( ...pair.map( ( line ) => line.length ) );
+		return breaks.reduce( ( best , pair ) => ( !best || longest( pair ) < longest( best ) ? pair : best ) , null ) || [ name ];
+	},
+
 	tile( space , at ) {
 		const n = Art.node.bind( Art );
 		const [ column , row ] = this.place( at , this.tall );
@@ -142,11 +150,11 @@ const Board = {
 		}
 		// With the names showing, the picture makes room for one or two lines.
 		parts.push( Art.image( space.image , 100 , { class: "tile-picture" + ( group || space.price ? "" : " is-roomy" ) } ) );
-		const words = this.name( at ).split( " " );
-		const label = n( "text" , { x: 50 , y: words.length > 1 ? 77 : 85 , class: "tile-name" } );
-		words.forEach( ( word , index ) => {
+		const lines = this.lines( this.name( at ) );
+		const label = n( "text" , { x: 50 , y: lines.length > 1 ? 77 : 85 , class: "tile-name" } );
+		lines.forEach( ( text , index ) => {
 			const line = n( "tspan" , { x: 50 , dy: index === 0 ? 0 : 12.5 } );
-			line.textContent = word;
+			line.textContent = text;
 			label.appendChild( line );
 		} );
 		parts.push( label );

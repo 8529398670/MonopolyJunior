@@ -712,6 +712,7 @@
       "GamePark": {
         "enum": [
           "default",
+          "1990",
           "clover"
         ],
         "type": "string"

@@ -66,3 +66,7 @@ playwright-report/
 # Official Hasbro PDFs. Get them with ./download-official-docs.sh
 /official-docs/
 /rules/*.pdf
+
+# The 1990 board's full-size artwork. The game uses the copies in board/.
+/layouts/1990/*
+!/layouts/1990/board/

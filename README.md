@@ -4,8 +4,11 @@ Two things live here: a multiplayer browser game, and a rules reference for the
 different editions of Monopoly Junior.
 
 This is not an official Hasbro project. MONOPOLY is a trademark of Hasbro. The
-game uses its own board layout, characters, wording and pictures. Nothing
-from `docs/` or `official-docs/` is shown in it or built into its image.
+game has its own characters, wording and pictures, and two boards of its own. Its
+third board, [layouts/1990.yaml](layouts/1990.yaml), is modeled on the 1990
+original: its spaces, their names and generated pictures in that style, some of
+them of Mr. Monopoly. Nothing from `docs/` or `official-docs/` is shown in the
+game or built into its image.
 
 ## The game
 
@@ -16,7 +19,7 @@ follows the mechanics of the amusement park edition, by its 2006 rules
 A table can be opened with the 1990 rules instead
 ([docs/00441_Amusement-Park.md](docs/00441_Amusement-Park.md)).
 
-- Two parks of its own: Amusement Park (32 spaces, 8 pairs), where new tables open, and Clover Park (30 spaces, 7 pairs).
+- Three boards: Amusement Park (32 spaces, 8 pairs), where new tables open, Clover Park (30 spaces, 7 pairs), and the 1990 Board (32 spaces, 8 pairs), with the original spaces in their original order. The board does not choose the rules: a table is opened with either.
 - Every `.yaml` file in `layouts/` is a park to pick: [layouts/default.yaml](layouts/default.yaml) explains the format. After a change, restart the server.
 - The spaces have names of their own: [NAMES.md](NAMES.md) lists them beside the original ones.
 - Roll, walk, open stalls, and collect from visitors. A pair of stalls pays double.

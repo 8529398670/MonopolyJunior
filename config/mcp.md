@@ -1074,7 +1074,7 @@ Open a table and take its first seat. You are its host.
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
-| `park` | string | no | one of `default`, `clover`; default `default` | The park to play in; list_boards has them. |
+| `park` | string | no | one of `default`, `1990`, `clover`; default `default` | The park to play in; list_boards has them. |
 | `rules` | string | no | one of `classic`, `standard`; default `standard` | The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well for whoever lands there, and not being able to afford a stall ends the game. |
 
 ## create_my_login_link
@@ -1450,7 +1450,7 @@ A park: every space in walking order, with what it costs.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `park` | string | no | one of `default`, `clover`; default `default` | Which park, by its id. A table's own is in its park. |
+| `park` | string | no | one of `default`, `1990`, `clover`; default `default` | Which park, by its id. A table's own is in its park. |
 
 ## get_conversation
 

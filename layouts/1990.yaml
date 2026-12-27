@@ -1,0 +1,152 @@
+# A board layout. default.yaml explains the format.
+#
+# The 1990 board, with its spaces in their original order. Each pair has the
+# number whose color is nearest to the original's. The pictures are in
+# 1990/board; the rest of 1990/ holds their full-size originals, which are not
+# in the repository.
+
+name: "1990 Board"
+columns: 11
+center: 1990/board/center.webp
+center_tall: 1990/board/center-tall.webp
+scenery: fairground
+
+spaces:
+  - name: "GO"
+    image: "1990/board/go.webp"
+    type: gate
+  - name: "Chance"
+    image: "1990/board/chance.webp"
+    type: surprise
+  - name: "Balloon Stand"
+    image: "art:balloon"
+    type: stall
+    pair: 6
+    price: 1
+  - name: "Cotton Candy"
+    image: "1990/board/cotton-candy.webp"
+    type: stall
+    pair: 6
+    price: 1
+  - name: "Chance"
+    image: "1990/board/chance.webp"
+    type: surprise
+  - name: "Yellow Line Railroad"
+    image: "1990/board/railroad-yellow.webp"
+    type: tram
+  - name: "Puppet Show"
+    image: "art:puppets"
+    type: stall
+    pair: 5
+    price: 2
+  - name: "Magic Show"
+    image: "1990/board/magic-show.webp"
+    type: stall
+    pair: 5
+    price: 2
+  - name: "Fireworks"
+    image: "1990/board/fireworks.webp"
+    type: show
+  - name: "Chance"
+    image: "1990/board/chance.webp"
+    type: surprise
+  - name: "Rest Rooms"
+    image: "1990/board/rest-rooms.webp"
+    type: meadow
+  - name: "Merry-Go-Round"
+    image: "art:carousel"
+    type: stall
+    pair: 3
+    price: 2
+  - name: "Paddle Boats"
+    image: "art:paddleboat"
+    type: stall
+    pair: 3
+    price: 2
+  - name: "Green Line Railroad"
+    image: "1990/board/railroad-green.webp"
+    type: tram
+  - name: "Water Slide"
+    image: "art:waterslide"
+    type: stall
+    pair: 4
+    price: 3
+  - name: "Miniature Golf"
+    image: "art:golf"
+    type: stall
+    pair: 4
+    price: 3
+  - name: "Loose Change"
+    image: "1990/board/loose-change.webp"
+    type: well
+  - name: "Chance"
+    image: "1990/board/chance.webp"
+    type: surprise
+  - name: "Video Arcade"
+    image: "art:arcade"
+    type: stall
+    pair: 7
+    price: 3
+  - name: "Haunted House"
+    image: "art:haunted"
+    type: stall
+    pair: 7
+    price: 3
+  - name: "Chance"
+    image: "1990/board/chance.webp"
+    type: surprise
+  - name: "Blue Line Railroad"
+    image: "1990/board/railroad-blue.webp"
+    type: tram
+  - name: "Helicopter Ride"
+    image: "art:helicopter"
+    type: stall
+    pair: 1
+    price: 4
+  - name: "Pony Ride"
+    image: "art:pony"
+    type: stall
+    pair: 1
+    price: 4
+  - name: "Water Show"
+    image: "1990/board/water-show.webp"
+    type: show
+  - name: "Chance"
+    image: "1990/board/chance.webp"
+    type: surprise
+  - name: "Tramway to Rest Rooms"
+    image: "1990/board/go-to-rest-rooms.webp"
+    type: puddle
+  - name: "Bumper Cars"
+    image: "art:bumpercar"
+    type: stall
+    pair: 2
+    price: 4
+  - name: "Ferris Wheel"
+    image: "art:ferris"
+    type: stall
+    pair: 2
+    price: 4
+  - name: "Red Line Railroad"
+    image: "1990/board/railroad-red.webp"
+    type: tram
+  - name: "Loop the Loop"
+    image: "art:loop"
+    type: stall
+    pair: 8
+    price: 5
+  - name: "Roller Coaster"
+    image: "art:coaster"
+    type: stall
+    pair: 8
+    price: 5
+
+trips:
+  - "GO"
+  - "Fireworks"
+  - "Green Line Railroad"
+  - "Loose Change"
+  - "Helicopter Ride"
+  - "Water Show"
+  - "Tramway to Rest Rooms"
+  - "Roller Coaster"
