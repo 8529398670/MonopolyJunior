@@ -43,6 +43,8 @@ async fn serve() -> Result<()> {
 	check_static_dir( &started.layout.static_dir , &[ &app_dir , &config_dir ] )
 		.map_err( |problem| anyhow::anyhow!( problem ) )?;
 	let on_disk = started.layout.static_on_disk().then_some( started.layout.static_dir.as_path() );
+	let folders = [ started.layout.project_dir.join( "layouts" ) , app_dir.join( "layouts" ) ];
+	crate::layouts::load( &folders.each_ref().map( |folder| folder.as_path() ) ).map_err( anyhow::Error::msg )?;
 	let options = Options {
 		root: key.clone(),
 		encrypt: server.encrypt_at_rest,

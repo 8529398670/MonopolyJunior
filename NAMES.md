@@ -5,8 +5,8 @@ What each space and word of the original Monopoly Junior is called in this game.
 The original names are from the 1990 board, as listed on
 [Wikipedia](https://en.wikipedia.org/wiki/Monopoly_Junior), and from
 [Hasbro's 2006 rules](https://www.hasbro.com/common/instruct/Monopoly_Jr_2006.pdf).
-The game's own names are in [config/language.yaml](config/language.yaml), and
-its boards in [src/engine/board.rs](src/engine/board.rs).
+The game's own names and boards are in [layouts/](layouts/), and its other words
+in [config/language.yaml](config/language.yaml).
 
 ## Spaces
 

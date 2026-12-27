@@ -85,7 +85,7 @@ pub fn run( games: u64 ) -> Result<() , String> {
 		let tables: Vec<_> =
 			[ Rules::Standard , Rules::Classic ]
 				.into_iter()
-				.flat_map( |rules| [ Park::Amusement , Park::Clover ].map( |park| ( rules , park ) ) )
+				.flat_map( |rules| Park::all().map( move |park| ( rules , park ) ) )
 				.flat_map( |( rules , park )| ( MIN_PLAYERS..=MAX_PLAYERS ).map( move |count| ( rules , park , count ) ) )
 				.map( |( rules , park , count )| scope.spawn( move || report( rules , park , count , games ) ) )
 				.collect();

@@ -75,6 +75,7 @@ const Api = {
 	},
 
 	// The game's tables, and the chat at one.
+	boards()                     { return this.request( "/api/boards" ); },
 	board( park )                { return this.request( "/api/board" + this.query( { park: park } ) ); },
 	games( offset )              { return this.request( "/api/games" + this.query( { limit: 60 , offset: offset } ) ); },
 	createGame( options )        { return this.post( "/api/games" , options ); },

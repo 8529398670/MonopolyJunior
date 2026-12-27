@@ -65,3 +65,4 @@ playwright-report/
 
 # Official Hasbro PDFs. Get them with ./download-official-docs.sh
 /official-docs/
+/rules/*.pdf

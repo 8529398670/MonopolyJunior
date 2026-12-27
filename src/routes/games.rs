@@ -3,7 +3,7 @@ use serde_json::{ Value , json };
 
 use super::paging::Page;
 use crate::db::Tx;
-use crate::engine::board::{ self , Kind as SpaceKind };
+use crate::engine::board::{ self , Kind as SpaceKind , Scenery };
 use crate::engine::{ Action , Park , Rules , View , view_for };
 use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
@@ -143,8 +143,8 @@ pub struct CreateGameIn {
 	/// The park closes after this many rounds and the richest player wins: 25, 50, 100, or 0 for never.
 	#[field( default = 100 )]
 	pub closing: u32,
-	/// The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7.
-	#[field( default = Park::Amusement )]
+	/// The park to play in; list_boards has them.
+	#[field( default = Park::standard() )]
 	pub park: Park,
 	/// The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting
 	/// place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well
@@ -614,7 +614,9 @@ fn get_version( c: &Ctx , input: VersionIn ) -> Result<VersionOut> {
 pub struct SpaceRow {
 	/// Its place in walking order, from 0.
 	pub at: usize,
-	pub id: String,
+	pub name: String,
+	/// Its picture: art:<name> for one the page draws, else an address.
+	pub image: String,
 	/// gate, stall, tram, show, meadow, puddle, well or surprise.
 	pub kind: String,
 	/// The pair a stall belongs to, from 0; null for anything else.
@@ -625,17 +627,43 @@ pub struct SpaceRow {
 
 #[schema]
 pub struct GetBoardIn {
-	/// Which park: amusement or clover. A table's own is in its park.
-	#[field( query , default = Park::Amusement )]
+	/// Which park, by its id. A table's own is in its park.
+	#[field( query , default = Park::standard() )]
 	pub park: Park,
 }
 
 #[schema]
 pub struct BoardOut {
+	pub name: String,
+	/// How many spaces its long side has, both corners counted.
+	pub columns: usize,
+	/// The address of the picture in the middle, or null for the drawn scenery.
+	pub center: Option<String>,
+	/// The one for when the board stands on its short side, or null to use center.
+	pub center_tall: Option<String>,
+	pub scenery: Scenery,
+	/// In walking order: clockwise from the gate in the bottom right corner.
 	pub spaces: Vec<SpaceRow>,
 	/// What passing the gate pays.
 	pub pocket_money: u32,
 	pub start_money: u32,
+}
+
+#[schema( name = "GameBoardName" )]
+pub struct BoardName {
+	pub id: Park,
+	pub name: String,
+}
+
+#[schema]
+pub struct BoardsOut {
+	pub boards: Vec<BoardName>,
+}
+
+/// The parks a table can be opened in, the usual one first.
+#[route( "GET /api/boards" , summary = "List the parks" , tag = "Games" , mcp = "list_boards" )]
+fn list_boards( _c: &Ctx , _input: () ) -> Result<BoardsOut> {
+	Ok( BoardsOut { boards: Park::all().map( |id| BoardName { id , name: id.layout().name.clone() } ).collect() } )
 }
 
 /// A park: every space in walking order, with what it costs.
@@ -652,7 +680,17 @@ fn get_board( _c: &Ctx , input: GetBoardIn ) -> Result<BoardOut> {
 			SpaceKind::Well => ( "well" , None , 0 ),
 			SpaceKind::Surprise => ( "surprise" , None , 0 ),
 		};
-		SpaceRow { at , id: space.id.to_string() , kind: kind.to_string() , group , price }
+		SpaceRow { at , name: space.name.clone() , image: space.image.clone() , kind: kind.to_string() , group , price }
 	} );
-	Ok( BoardOut { spaces: spaces.collect() , pocket_money: board::POCKET_MONEY , start_money: board::START_MONEY } )
+	let layout = input.park.layout();
+	Ok( BoardOut {
+		name: layout.name.clone(),
+		columns: layout.columns,
+		center: layout.center.clone(),
+		center_tall: layout.center_tall.clone(),
+		scenery: layout.scenery,
+		spaces: spaces.collect(),
+		pocket_money: board::POCKET_MONEY,
+		start_money: board::START_MONEY,
+	} )
 }

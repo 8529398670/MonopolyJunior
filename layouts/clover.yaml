@@ -1,0 +1,137 @@
+# A board layout. default.yaml explains the format.
+
+name: "Clover Park"
+columns: 10
+scenery: garden
+
+spaces:
+  - name: "Front Gate"
+    image: "art:gate"
+    type: gate
+  - name: "Lemonade Cart"
+    image: "art:lemonade"
+    type: stall
+    pair: 1
+    price: 1
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Pinwheel Stand"
+    image: "art:pinwheel"
+    type: stall
+    pair: 1
+    price: 1
+  - name: "Acorn Tram"
+    image: "art:tram_acorn"
+    type: tram
+  - name: "Frog Hop"
+    image: "art:frog"
+    type: stall
+    pair: 2
+    price: 2
+  - name: "Bubble Barn"
+    image: "art:bubble"
+    type: stall
+    pair: 2
+    price: 2
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Lantern Parade"
+    image: "art:lantern"
+    type: show
+  - name: "Nap Meadow"
+    image: "art:meadow"
+    type: meadow
+  - name: "Mirror Maze"
+    image: "art:mirror"
+    type: stall
+    pair: 3
+    price: 2
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Snail Races"
+    image: "art:snail"
+    type: stall
+    pair: 3
+    price: 2
+  - name: "Berry Tram"
+    image: "art:tram_berry"
+    type: tram
+  - name: "Treehouse Climb"
+    image: "art:treehouse"
+    type: stall
+    pair: 4
+    price: 3
+  - name: "Wishing Well"
+    image: "art:well"
+    type: well
+  - name: "Giant Trampoline"
+    image: "art:trampoline"
+    type: stall
+    pair: 4
+    price: 3
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Cave Canoes"
+    image: "art:canoe"
+    type: stall
+    pair: 5
+    price: 3
+  - name: "Echo Tunnel"
+    image: "art:echo"
+    type: stall
+    pair: 5
+    price: 3
+  - name: "Clover Tram"
+    image: "art:tram_clover"
+    type: tram
+  - name: "Cloud Swings"
+    image: "art:swings"
+    type: stall
+    pair: 6
+    price: 4
+  - name: "Robot Band"
+    image: "art:robots"
+    type: show
+  - name: "Rocket Spinner"
+    image: "art:rocket"
+    type: stall
+    pair: 6
+    price: 4
+  - name: "Muddy Puddle"
+    image: "art:puddle"
+    type: puddle
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Comet Chaser"
+    image: "art:comet"
+    type: stall
+    pair: 7
+    price: 5
+  - name: "Daisy Tram"
+    image: "art:tram_daisy"
+    type: tram
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Volcano Drop"
+    image: "art:volcano"
+    type: stall
+    pair: 7
+    price: 5
+
+trips:
+  - "Front Gate"
+  - "Acorn Tram"
+  - "Daisy Tram"
+  - "Volcano Drop"
+  - "Cloud Swings"
+  - "Snail Races"
+  - "Lantern Parade"
+  - "Robot Band"
+  - "Wishing Well"
+  - "Muddy Puddle"

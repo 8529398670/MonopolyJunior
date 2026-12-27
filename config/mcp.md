@@ -92,6 +92,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`join_game`](#join_game) | [`POST /api/games/{id}/join`](api.md#post-apigamesidjoin) | any key | Join a table |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`leave_game`](#leave_game) | [`POST /api/games/{id}/leave`](api.md#post-apigamesidleave) | any key | Leave a table |
+| [`list_boards`](#list_boards) | [`GET /api/boards`](api.md#get-apiboards) | any key | List the parks |
 | [`list_conversations`](#list_conversations) | [`GET /api/conversations`](api.md#get-apiconversations) | any key | List your conversations |
 | [`list_games`](#list_games) | [`GET /api/games`](api.md#get-apigames) | any key | List the tables |
 | [`list_messages`](#list_messages) | [`GET /api/games/{id}/messages`](api.md#get-apigamesidmessages) | any key | Read a table's chat |
@@ -1073,7 +1074,7 @@ Open a table and take its first seat. You are its host.
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
-| `park` | string | no | one of `clover`, `amusement`; default `amusement` | The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7. |
+| `park` | string | no | one of `default`, `clover`; default `default` | The park to play in; list_boards has them. |
 | `rules` | string | no | one of `classic`, `standard`; default `standard` | The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well for whoever lands there, and not being able to afford a stall ends the game. |
 
 ## create_my_login_link
@@ -1449,7 +1450,7 @@ A park: every space in walking order, with what it costs.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `park` | string | no | one of `clover`, `amusement`; default `amusement` | Which park: amusement or clover. A table's own is in its park. |
+| `park` | string | no | one of `default`, `clover`; default `default` | Which park, by its id. A table's own is in its park. |
 
 ## get_conversation
 
@@ -1569,6 +1570,21 @@ Give up your seat at a table that has not started. The last person to leave clos
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters | The table's id, from list_games. |
+
+## list_boards
+
+The parks a table can be opened in, the usual one first.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/boards`](api.md#get-apiboards) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 
 ## list_conversations
 

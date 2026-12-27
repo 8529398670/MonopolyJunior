@@ -1,19 +1,40 @@
-//! The parks as data: their spaces in walking order, and their surprise cards.
-//!
-//! The words for each `id` are in config/language.yaml, and its picture in
-//! static/js/art.js.
+//! The parks: their spaces in walking order, and their surprise cards. They
+//! are read from the files in layouts/ (src/layouts.rs).
 
+use serde::{ Deserialize , Deserializer , Serialize , Serializer };
+use serde_json::Value;
+
+use crate::apidoc::{ self , ApiType , Builder };
+use crate::layouts;
 use macros::schema;
 
-/// The parks a table can be played in.
-#[schema( name = "GamePark" )]
-#[derive( Default )]
-pub enum Park {
-	/// 30 spaces and 7 pairs. Games stored before there was a choice are here.
-	#[default]
-	Clover,
-	/// Amusement Park: 32 spaces and 8 pairs. New tables open here.
-	Amusement,
+/// The board a table is played on: one of the layouts, stored by its id.
+#[derive( Clone , Copy )]
+pub struct Park( &'static Layout );
+
+/// A board, as its file describes it.
+#[derive( Debug )]
+pub struct Layout {
+	pub id: String,
+	pub name: String,
+	/// How many spaces its long side has.
+	pub columns: usize,
+	/// The address of the picture in the middle, when it has one.
+	pub center: Option<String>,
+	/// The one for when the board stands on its short side; `center` when none.
+	pub center_tall: Option<String>,
+	pub scenery: Scenery,
+	/// In walking order, from the gate.
+	pub spaces: Vec<Space>,
+	/// The whole deck, unshuffled.
+	pub cards: Vec<Card>,
+}
+
+/// What is drawn in the middle of a board with no picture there.
+#[schema( name = "GameScenery" )]
+pub enum Scenery {
+	Fairground,
+	Garden,
 }
 
 /// The printed rules a table plays by.
@@ -51,9 +72,11 @@ pub enum Kind {
 	Surprise,
 }
 
-#[derive( Debug , Clone , Copy )]
+#[derive( Debug , Clone )]
 pub struct Space {
-	pub id: &'static str,
+	pub name: String,
+	/// `art:<name>` for one in static/js/art.js, else an address.
+	pub image: String,
 	pub kind: Kind,
 }
 
@@ -76,152 +99,33 @@ pub const fn signs_for( players: usize ) -> u32 {
 	if players == 2 { 12 } else { 10 }
 }
 
-const fn stall( id: &'static str , group: u8 , price: u32 ) -> Space {
-	Space { id , kind: Kind::Stall { group , price } }
-}
-
-const fn other( id: &'static str , kind: Kind ) -> Space {
-	Space { id , kind }
-}
-
-const CLOVER_SPACES: [ Space; 30 ] = [
-	other( "gate" , Kind::Gate ),
-	stall( "lemonade" , 0 , 1 ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "pinwheel" , 0 , 1 ),
-	other( "tram_acorn" , Kind::Tram ),
-	stall( "frog" , 1 , 2 ),
-	stall( "bubble" , 1 , 2 ),
-	other( "surprise" , Kind::Surprise ),
-	other( "lantern" , Kind::Show ),
-	other( "meadow" , Kind::Meadow ),
-	stall( "mirror" , 2 , 2 ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "snail" , 2 , 2 ),
-	other( "tram_berry" , Kind::Tram ),
-	stall( "treehouse" , 3 , 3 ),
-	other( "well" , Kind::Well ),
-	stall( "trampoline" , 3 , 3 ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "canoe" , 4 , 3 ),
-	stall( "echo" , 4 , 3 ),
-	other( "tram_clover" , Kind::Tram ),
-	stall( "swings" , 5 , 4 ),
-	other( "robots" , Kind::Show ),
-	stall( "rocket" , 5 , 4 ),
-	other( "puddle" , Kind::Puddle ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "comet" , 6 , 5 ),
-	other( "tram_daisy" , Kind::Tram ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "volcano" , 6 , 5 ),
-];
-
-/// Two free stalls for each group, and ten trips.
-const CLOVER_CARDS: [ Card; 24 ] = [
-	Card::FreeStall( 0 ),
-	Card::FreeStall( 0 ),
-	Card::FreeStall( 1 ),
-	Card::FreeStall( 1 ),
-	Card::FreeStall( 2 ),
-	Card::FreeStall( 2 ),
-	Card::FreeStall( 3 ),
-	Card::FreeStall( 3 ),
-	Card::FreeStall( 4 ),
-	Card::FreeStall( 4 ),
-	Card::FreeStall( 5 ),
-	Card::FreeStall( 5 ),
-	Card::FreeStall( 6 ),
-	Card::FreeStall( 6 ),
-	Card::GoTo( 0 ),
-	Card::GoTo( 4 ),
-	Card::GoTo( 27 ),
-	Card::GoTo( 29 ),
-	Card::GoTo( 21 ),
-	Card::GoTo( 12 ),
-	Card::GoTo( 8 ),
-	Card::GoTo( 22 ),
-	Card::GoTo( 15 ),
-	Card::GoTo( 24 ),
-];
-
-const AMUSEMENT_SPACES: [ Space; 32 ] = [
-	other( "gate" , Kind::Gate ),
-	stall( "toffee" , 0 , 1 ),
-	stall( "kites" , 0 , 1 ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "hoops" , 1 , 2 ),
-	other( "tram_acorn" , Kind::Tram ),
-	stall( "ducks" , 1 , 2 ),
-	other( "fireflies" , Kind::Show ),
-	stall( "teacups" , 2 , 2 ),
-	other( "meadow" , Kind::Meadow ),
-	stall( "haymaze" , 2 , 2 ),
-	other( "surprise" , Kind::Surprise ),
-	other( "tram_berry" , Kind::Tram ),
-	stall( "helter" , 3 , 3 ),
-	stall( "marbles" , 3 , 3 ),
-	other( "surprise" , Kind::Surprise ),
-	other( "well" , Kind::Well ),
-	stall( "owls" , 4 , 3 ),
-	stall( "crystal" , 4 , 3 ),
-	other( "tram_clover" , Kind::Tram ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "airship" , 5 , 4 ),
-	other( "brass" , Kind::Show ),
-	stall( "dragons" , 5 , 4 ),
-	other( "surprise" , Kind::Surprise ),
-	other( "puddle" , Kind::Puddle ),
-	stall( "bouncer" , 6 , 4 ),
-	stall( "starswing" , 6 , 4 ),
-	other( "tram_daisy" , Kind::Tram ),
-	stall( "thunder" , 7 , 5 ),
-	other( "surprise" , Kind::Surprise ),
-	stall( "lighthouse" , 7 , 5 ),
-];
-
-/// Two free stalls for each group, and eight trips.
-const AMUSEMENT_CARDS: [ Card; 24 ] = [
-	Card::FreeStall( 0 ),
-	Card::FreeStall( 0 ),
-	Card::FreeStall( 1 ),
-	Card::FreeStall( 1 ),
-	Card::FreeStall( 2 ),
-	Card::FreeStall( 2 ),
-	Card::FreeStall( 3 ),
-	Card::FreeStall( 3 ),
-	Card::FreeStall( 4 ),
-	Card::FreeStall( 4 ),
-	Card::FreeStall( 5 ),
-	Card::FreeStall( 5 ),
-	Card::FreeStall( 6 ),
-	Card::FreeStall( 6 ),
-	Card::FreeStall( 7 ),
-	Card::FreeStall( 7 ),
-	Card::GoTo( 0 ),
-	Card::GoTo( 7 ),
-	Card::GoTo( 12 ),
-	Card::GoTo( 16 ),
-	Card::GoTo( 21 ),
-	Card::GoTo( 22 ),
-	Card::GoTo( 25 ),
-	Card::GoTo( 31 ),
-];
-
 impl Park {
+	/// Where new tables open.
+	pub fn standard() -> Park {
+		Park( &layouts::known().all()[ 0 ] )
+	}
+
+	pub fn all() -> impl Iterator<Item = Park> {
+		layouts::known().all().iter().map( Park )
+	}
+
+	pub fn parse( id: &str ) -> Option<Park> {
+		// What the default layout was called before there were files.
+		let id = if id == "amusement" { layouts::DEFAULT } else { id };
+		layouts::known().get( id ).map( Park )
+	}
+
+	pub fn layout( self ) -> &'static Layout {
+		self.0
+	}
+
 	pub fn spaces( self ) -> &'static [ Space ] {
-		match self {
-			Park::Clover => &CLOVER_SPACES,
-			Park::Amusement => &AMUSEMENT_SPACES,
-		}
+		&self.0.spaces
 	}
 
 	/// The whole deck, unshuffled.
 	pub fn cards( self ) -> &'static [ Card ] {
-		match self {
-			Park::Clover => &CLOVER_CARDS,
-			Park::Amusement => &AMUSEMENT_CARDS,
-		}
+		&self.0.cards
 	}
 
 	/// Where the puddle sends people.
@@ -244,5 +148,49 @@ impl Park {
 			Kind::Stall { price , .. } => price,
 			_ => 0,
 		}
+	}
+}
+
+/// Games stored before there was a choice are in Clover Park.
+impl Default for Park {
+	fn default() -> Park {
+		Park::parse( "clover" ).unwrap_or_else( Park::standard )
+	}
+}
+
+impl PartialEq for Park {
+	fn eq( &self , other: &Park ) -> bool {
+		self.0.id == other.0.id
+	}
+}
+
+impl std::fmt::Debug for Park {
+	fn fmt( &self , f: &mut std::fmt::Formatter<'_> ) -> std::fmt::Result {
+		f.write_str( &self.0.name )
+	}
+}
+
+impl Serialize for Park {
+	fn serialize<S: Serializer>( &self , serializer: S ) -> Result<S::Ok , S::Error> {
+		serializer.serialize_str( &self.0.id )
+	}
+}
+
+/// A stored table whose layout is gone is read with the default one, so the
+/// list of tables still opens; `State::fits` then stops the game if it has to.
+/// A request never gets that far with an unknown id: its schema lists them.
+impl<'de> Deserialize<'de> for Park {
+	fn deserialize<D: Deserializer<'de>>( deserializer: D ) -> Result<Park , D::Error> {
+		let id = String::deserialize( deserializer )?;
+		Ok( Park::parse( &id ).unwrap_or_else( Park::standard ) )
+	}
+}
+
+impl ApiType for Park {
+	fn schema( b: &mut Builder ) -> Value {
+		b.named( "GamePark" , |_| {
+			let ids: Vec<&str> = Park::all().map( |park| park.layout().id.as_str() ).collect();
+			apidoc::words( &ids )
+		} )
 	}
 }

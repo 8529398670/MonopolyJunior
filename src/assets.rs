@@ -130,6 +130,9 @@ impl Assets {
 	/// a real 404: a browser gets the error page, a script or stylesheet
 	/// request gets [`not_found_text`].
 	pub fn serve( &self , request_path: &str , conditions: &Conditions ) -> Option<Reply> {
+		if let Some( ( name , body ) ) = crate::layouts::known().picture( request_path ) {
+			return Some( binary_reply( name , body ) );
+		}
 		let page = request_path.trim_matches( '/' );
 		let named = if request_path.is_empty() || request_path.ends_with( '/' ) {
 			format!( "{}{INDEX}" , request_path.trim_start_matches( '/' ) )

@@ -15,6 +15,10 @@ impl Dice for Fixed {
 	}
 }
 
+fn clover() -> Park {
+	Park::parse( "clover" ).unwrap()
+}
+
 /// A game by the classic rules, which the tests of the well need.
 fn game( players: usize ) -> State {
 	game_by( Rules::Classic , players )
@@ -30,7 +34,7 @@ fn game_by( rules: Rules , players: usize ) -> State {
 			level: String::new(),
 		} )
 		.collect();
-	let mut state = State::new( &mut dice::SeededDice( 7 ) , &seats , 0 , Park::Clover , rules );
+	let mut state = State::new( &mut dice::SeededDice( 7 ) , &seats , 0 , clover() , rules );
 	( state.turn , state.first ) = ( 0 , 0 );
 	state
 }
@@ -61,7 +65,7 @@ fn set_cash( state: &mut State , seat: usize , cash: u32 ) {
 
 #[test]
 fn every_park_is_whole() {
-	for ( park , length , groups ) in [ ( Park::Clover , 30 , 7 ) , ( Park::Amusement , 32 , 8 ) ] {
+	for ( park , length , groups ) in [ ( clover() , 30 , 7 ) , ( Park::standard() , 32 , 8 ) ] {
 		let spaces = park.spaces();
 		assert_eq!( spaces.len() , length );
 		assert_eq!( spaces[ 0 ].kind , Kind::Gate );
@@ -92,15 +96,35 @@ fn a_game_stored_before_there_were_choices_goes_on_as_it_was() {
 		stored.as_object_mut().unwrap().remove( name );
 	}
 	let mut state: State = serde_json::from_value( stored ).unwrap();
-	assert_eq!( ( state.park , state.rules ) , ( Park::Clover , Rules::Classic ) );
+	assert_eq!( ( state.park , state.rules ) , ( clover() , Rules::Classic ) );
 	roll( &mut state , 1 );
 	assert_eq!( state.owners[ 1 ] , Some( 0 ) );
 }
 
 #[test]
+fn a_game_stored_by_the_old_name_of_the_default_park_finds_it() {
+	let park: Park = serde_json::from_str( "\"amusement\"" ).unwrap();
+	assert_eq!( park , Park::standard() );
+	assert_eq!( serde_json::to_string( &park ).unwrap() , "\"default\"" );
+}
+
+#[test]
+fn a_game_whose_park_has_changed_stops_until_it_is_restarted() {
+	let mut state = game( 2 );
+	state.park = Park::standard();
+	assert!( apply( &mut state , &mut Fixed( vec![ 1 ] ) , 0 , Action::Roll ).is_err() );
+	state.players[ 0 ].bot = true;
+	assert_eq!( bot_next( &state ) , None );
+	let seats = [ "A" , "B" ].map( |name| SeatInfo { user_id: 1 , name: name.into() , character: String::new() , bot: false , level: String::new() } );
+	state.restart( &mut dice::SeededDice( 7 ) , &seats , "A" );
+	assert!( state.fits() );
+}
+
+#[test]
 fn the_amusement_park_goes_around_at_its_own_length() {
 	let mut state = game( 2 );
-	( state.park , state.owners ) = ( Park::Amusement , vec![ None; 32 ] );
+	( state.park , state.owners ) = ( Park::standard() , vec![ None; 32 ] );
+	state.deck = ( 0..24 ).collect();
 	state.players[ 0 ].at = 31;
 	roll( &mut state , 1 );
 	assert_eq!( ( state.players[ 0 ].at , state.players[ 0 ].cash ) , ( 0 , START_MONEY + 2 ) );
@@ -349,7 +373,7 @@ fn bots_play_whole_games_by_the_rules() {
 		let count = MIN_PLAYERS + seed as usize % 3;
 		let levels = &[ "hard" , "easy" , "normal" , "easy" ][ ..count ];
 		for rules in [ Rules::Standard , Rules::Classic ] {
-			for park in [ Park::Clover , Park::Amusement ] {
+			for park in [ clover() , Park::standard() ] {
 				arena::play( levels , seed , DEFAULT_CLOSING , park , rules ).unwrap();
 			}
 		}

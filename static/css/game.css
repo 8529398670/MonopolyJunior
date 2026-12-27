@@ -30,7 +30,7 @@
 }
 
 /* Amusement Park is lit up at dusk, in either theme. */
-.felt[data-park="amusement"] {
+.felt[data-scenery="fairground"] {
 	--lawn: #6a4a8f;
 	--lawn-deep: #2b2150;
 	--lawn-panel: rgba(30, 21, 58, 0.9);
@@ -189,6 +189,9 @@
 .table-status { padding: 0.2rem 1rem; border-radius: var(--app-radius-pill); background: var(--lawn-panel); font-size: clamp(1rem, calc(var(--cell) * 0.28), 1.7rem); font-weight: 800; }
 .is-mine .table-status { background: #ffd34d; color: #33260a; }
 .table-line { min-height: 3em; display: flex; align-items: center; max-width: 34rem; padding: 0 0.5rem; font-size: clamp(0.95rem, calc(var(--cell) * 0.2), 1.2rem); font-weight: 600; line-height: 1.35; }
+/* Over a picture the words need a ground of their own. */
+.has-center .table-round, .has-center .table-line { border-radius: var(--app-radius); background: var(--lawn-panel); }
+.has-center .table-round { padding: 0.1rem 0.6rem; opacity: 1; }
 .die { width: clamp(3.4rem, calc(var(--cell) * 1.05), 6rem); aspect-ratio: 1; flex: none; border-radius: 22%; background: #fffdf7; color: #c8372d; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.12), 0 4px 10px rgba(0, 0, 0, 0.3); }
 .die-face { display: block; width: 100%; height: 100%; }
 .die.is-tumbling { animation: die-tumble 0.32s linear infinite; }

@@ -656,6 +656,21 @@
         ],
         "type": "object"
       },
+      "GameBoardName": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/GamePark"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "GameMessage": {
         "properties": {
           "at": {
@@ -696,8 +711,8 @@
       },
       "GamePark": {
         "enum": [
-          "clover",
-          "amusement"
+          "default",
+          "clover"
         ],
         "type": "string"
       },
@@ -705,6 +720,13 @@
         "enum": [
           "classic",
           "standard"
+        ],
+        "type": "string"
+      },
+      "GameScenery": {
+        "enum": [
+          "fairground",
+          "garden"
         ],
         "type": "string"
       },
@@ -758,11 +780,15 @@
               "null"
             ]
           },
-          "id": {
+          "image": {
+            "description": "Its picture: art:<name> for one the page draws, else an address.",
             "type": "string"
           },
           "kind": {
             "description": "gate, stall, tram, show, meadow, puddle, well or surprise.",
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "price": {
@@ -773,8 +799,9 @@
         "required": [
           "at",
           "group",
-          "id",
+          "image",
           "kind",
+          "name",
           "price"
         ],
         "type": "object"
@@ -9819,12 +9846,12 @@
         "operationId": "get_api_board",
         "parameters": [
           {
-            "description": "Which park: amusement or clover. A table's own is in its park.",
+            "description": "Which park, by its id. A table's own is in its park.",
             "in": "query",
             "name": "park",
             "schema": {
               "$ref": "#/components/schemas/GamePark",
-              "default": "amusement"
+              "default": "default"
             }
           }
         ],
@@ -9834,11 +9861,36 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "center": {
+                      "description": "The address of the picture in the middle, or null for the drawn scenery.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "center_tall": {
+                      "description": "The one for when the board stands on its short side, or null to use center.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "columns": {
+                      "description": "How many spaces its long side has, both corners counted.",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
                     "pocket_money": {
                       "description": "What passing the gate pays.",
                       "type": "integer"
                     },
+                    "scenery": {
+                      "$ref": "#/components/schemas/GameScenery"
+                    },
                     "spaces": {
+                      "description": "In walking order: clockwise from the gate in the bottom right corner.",
                       "items": {
                         "$ref": "#/components/schemas/GameSpace"
                       },
@@ -9849,7 +9901,12 @@
                     }
                   },
                   "required": [
+                    "center",
+                    "center_tall",
+                    "columns",
+                    "name",
                     "pocket_money",
+                    "scenery",
                     "spaces",
                     "start_money"
                   ],
@@ -9881,6 +9938,56 @@
           }
         ],
         "summary": "See a park's spaces",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/api/boards": {
+      "get": {
+        "description": "The parks a table can be opened in, the usual one first.",
+        "operationId": "get_api_boards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "boards": {
+                      "items": {
+                        "$ref": "#/components/schemas/GameBoardName"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "boards"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the parks",
         "tags": [
           "Games"
         ]
@@ -12852,8 +12959,8 @@
                   },
                   "park": {
                     "$ref": "#/components/schemas/GamePark",
-                    "default": "amusement",
-                    "description": "The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7."
+                    "default": "default",
+                    "description": "The park to play in; list_boards has them."
                   },
                   "rules": {
                     "$ref": "#/components/schemas/GameRules",

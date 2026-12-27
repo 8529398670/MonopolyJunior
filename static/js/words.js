@@ -19,6 +19,7 @@ const Words = {
 		const values = {
 			name: entry.seat == null ? "" : who( entry.seat ),
 			die: args.die,
+			well_name: Board.named( "well" ),
 			amount: args.amount,
 			space: args.space == null ? "" : Board.name( args.space ),
 			to: typeof args.to === "number" ? ( entry.kind === "moved" ? Board.name( args.to ) : who( args.to ) ) : "",

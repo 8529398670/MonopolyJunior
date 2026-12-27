@@ -17,6 +17,7 @@ A table can be opened with the 1990 rules instead
 ([docs/00441_Amusement-Park.md](docs/00441_Amusement-Park.md)).
 
 - Two parks of its own: Amusement Park (32 spaces, 8 pairs), where new tables open, and Clover Park (30 spaces, 7 pairs).
+- Every `.yaml` file in `layouts/` is a park to pick: [layouts/default.yaml](layouts/default.yaml) explains the format. After a change, restart the server.
 - The spaces have names of their own: [NAMES.md](NAMES.md) lists them beside the original ones.
 - Roll, walk, open stalls, and collect from visitors. A pair of stalls pays double.
 - The game ends when somebody runs out of money, or at the table's closing time. The richest player wins.
@@ -72,13 +73,15 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 
 | Path | Contents |
 |---|---|
-| `src/engine/` | The rules, the board and its cards, and the computer players. No I/O |
+| `layouts/` | The boards: their spaces in order, names, pictures and prices |
+| `src/layouts.rs` | Reads and checks them |
+| `src/engine/` | The rules and the computer players |
 | `src/models/games.rs`, `src/models/games/` | Tables, history and undo |
 | `src/routes/games.rs`, `src/routes/messages.rs` | The API |
 | `src/tables.rs` | Runs the computer players |
-| `static/js/art.js` | Every picture, drawn in code |
+| `static/js/art.js` | The pictures drawn in code |
 | `static/js/board.js`, `table.js`, `play.js` | The board, its animation, and the screen around it |
-| `config/language.yaml` | Every word on the screen |
+| `config/language.yaml` | Every word on the screen, except the names in `layouts/` |
 
 The server is built from the `rust-webserver` template.
 

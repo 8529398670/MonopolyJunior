@@ -1,0 +1,172 @@
+# A board layout. Every .yaml file in this folder is a board a table can be
+# opened on, and its file name is the board's id. default.yaml is the one new
+# tables start with.
+#
+# name     What the board is called.
+# columns  How many spaces its long side has, both corners counted. The other
+#          side follows from how many spaces there are.
+# center   Optional: a picture that fills the middle of the board, by its path
+#          in this folder, such as 1990/center.png. Without one, the scenery is
+#          drawn there. It is cropped to fit, so keep its edges unimportant.
+# center_tall  Optional: the same for phones, where the board stands upright.
+# scenery  What is drawn in the middle: fairground or garden.
+# spaces   Every space in walking order. The first is GO, in the bottom right
+#          corner; the next is the one to its left, and so on clockwise.
+#   name   What it is called.
+#   image  Its picture: art:<name> for one drawn in static/js/art.js, or the
+#          path of a png, jpg, webp, gif or avif in this folder.
+#   type   gate (GO), stall, tram (roll again), show (pay 2), meadow (rest),
+#          puddle (pay 3 and go to the meadow), well or surprise (draw a card).
+#          There is exactly one gate, meadow, puddle and well.
+#   pair   Stalls only: 1 to 8. The two stalls of a pair share a color.
+#   price  Stalls only: the same for both stalls of a pair.
+# trips    The surprise cards that send a player to a space, by its name. The
+#          deck also has two free stall cards for each pair.
+#
+# Tables that are being played keep to this file. Names and pictures can change
+# at any time; after a change to the spaces or trips, such a table has to be
+# restarted. For a different board, add a file.
+
+name: "Amusement Park"
+columns: 10
+scenery: fairground
+
+spaces:
+  - name: "Front Gate"
+    image: "art:gate"
+    type: gate
+  - name: "Toffee Apples"
+    image: "art:toffee"
+    type: stall
+    pair: 1
+    price: 1
+  - name: "Kite Stand"
+    image: "art:kites"
+    type: stall
+    pair: 1
+    price: 1
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Hoop Toss"
+    image: "art:hoops"
+    type: stall
+    pair: 2
+    price: 2
+  - name: "Acorn Tram"
+    image: "art:tram_acorn"
+    type: tram
+  - name: "Duck Derby"
+    image: "art:ducks"
+    type: stall
+    pair: 2
+    price: 2
+  - name: "Firefly Show"
+    image: "art:fireflies"
+    type: show
+  - name: "Teacup Twirl"
+    image: "art:teacups"
+    type: stall
+    pair: 3
+    price: 2
+  - name: "Nap Meadow"
+    image: "art:meadow"
+    type: meadow
+  - name: "Hay Maze"
+    image: "art:haymaze"
+    type: stall
+    pair: 3
+    price: 2
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Berry Tram"
+    image: "art:tram_berry"
+    type: tram
+  - name: "Helter Skelter"
+    image: "art:helter"
+    type: stall
+    pair: 4
+    price: 3
+  - name: "Marble Run"
+    image: "art:marbles"
+    type: stall
+    pair: 4
+    price: 3
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Wishing Well"
+    image: "art:well"
+    type: well
+  - name: "Owl Tower"
+    image: "art:owls"
+    type: stall
+    pair: 5
+    price: 3
+  - name: "Crystal Cave"
+    image: "art:crystal"
+    type: stall
+    pair: 5
+    price: 3
+  - name: "Clover Tram"
+    image: "art:tram_clover"
+    type: tram
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Sky Ship"
+    image: "art:airship"
+    type: stall
+    pair: 6
+    price: 4
+  - name: "Brass Band"
+    image: "art:brass"
+    type: show
+  - name: "Dragon Boats"
+    image: "art:dragons"
+    type: stall
+    pair: 6
+    price: 4
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Muddy Puddle"
+    image: "art:puddle"
+    type: puddle
+  - name: "Bouncy Moon"
+    image: "art:bouncer"
+    type: stall
+    pair: 7
+    price: 4
+  - name: "Star Swing"
+    image: "art:starswing"
+    type: stall
+    pair: 7
+    price: 4
+  - name: "Daisy Tram"
+    image: "art:tram_daisy"
+    type: tram
+  - name: "Thunder Run"
+    image: "art:thunder"
+    type: stall
+    pair: 8
+    price: 5
+  - name: "Surprise"
+    image: "art:surprise"
+    type: surprise
+  - name: "Lighthouse Drop"
+    image: "art:lighthouse"
+    type: stall
+    pair: 8
+    price: 5
+
+trips:
+  - "Front Gate"
+  - "Firefly Show"
+  - "Berry Tram"
+  - "Wishing Well"
+  - "Sky Ship"
+  - "Brass Band"
+  - "Muddy Puddle"
+  - "Lighthouse Drop"

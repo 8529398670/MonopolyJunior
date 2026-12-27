@@ -45,6 +45,7 @@ const Table = {
 		holder.style.setProperty( "--cell" , cell + "px" );
 		holder.style.setProperty( "--across" , tall ? short : long );
 		holder.style.setProperty( "--down" , tall ? long : short );
+		holder.classList.toggle( "has-center" , Boolean( Board.layout.center ) );
 		holder.classList.toggle( "is-named" , cell >= 74 );
 		const turned = Board.tall !== tall || !Board.svg;
 		Board.draw( Dom.get( "table-map" ) , tall );
@@ -418,7 +419,7 @@ const Table = {
 		Dom.get( "table-choices" ).replaceChildren( ...choices.map( ( at ) => {
 			const owner = now.owners[ at ];
 			const button = Dom.el( "button" , { class: "btn btn-light choice-button" , attrs: { type: "button" , "data-write": "" } , children: [
-				Art.space( Board.spaces[ at ].id ),
+				Art.spaceImage( Board.spaces[ at ].image ),
 				Dom.el( "span" , { text: owner == null ? Board.name( at ) : Words.fill( "table.choose_replace" , { space: Board.name( at ) , name: now.players[ owner ].name } ) } ),
 			] , on: { click: () => this.place( at ) } } );
 			return button;
@@ -432,7 +433,7 @@ const Table = {
 
 	showCard( args , line ) {
 		const card = Dom.get( "table-card" );
-		const picture = args.go_to == null ? Art.symbol( args.free_stall , "card-art card-symbol" ) : Art.space( Board.spaces[ args.go_to ].id , "card-art" );
+		const picture = args.go_to == null ? Art.symbol( args.free_stall , "card-art card-symbol" ) : Art.spaceImage( Board.spaces[ args.go_to ].image , "card-art" );
 		if ( args.free_stall != null ) picture.style.color = Art.groups[ args.free_stall ].color;
 		card.replaceChildren(
 			Dom.el( "div" , { class: "card-kind" , text: I18n.get( args.go_to == null ? "table.card_stall" : "table.card_go" ) } ),
@@ -535,13 +536,13 @@ const Table = {
 		const space = Board.spaces[ at ];
 		const owner = this.shown.owners[ at ];
 		const classic = this.shown.rules === "classic" && [ "show" , "puddle" , "well" ].includes( space.kind );
-		const lines = [ Words.fill( "about_space." + space.kind + ( classic ? "_classic" : "" ) , { price: space.price , double: space.price * 2 , well: this.shown.well } ) ];
+		const lines = [ Words.fill( "about_space." + space.kind + ( classic ? "_classic" : "" ) , { price: space.price , double: space.price * 2 , well: this.shown.well , meadow_name: Board.named( "meadow" ) , well_name: Board.named( "well" ) } ) ];
 		if ( space.kind === "stall" ) {
 			const other = Board.spaces.findIndex( ( each , index ) => each.group === space.group && index !== at );
 			lines.push( Words.fill( "table.pair_with" , { space: Board.name( other ) } ) );
 			lines.push( owner == null ? I18n.get( "table.nobody_owns" ) : Words.fill( "table.owner_is" , { name: this.shown.players[ owner ].name } ) );
 		}
-		Dom.get( "table-info-art" ).replaceChildren( Art.space( space.id , "info-art" ) );
+		Dom.get( "table-info-art" ).replaceChildren( Art.spaceImage( space.image , "info-art" ) );
 		Dom.text( Dom.get( "table-info-name" ) , Board.name( at ) );
 		Dom.get( "table-info-text" ).replaceChildren( ...lines.map( ( text ) => Dom.el( "p" , { class: "mb-1" , text: text } ) ) );
 		this.infoAt = at;

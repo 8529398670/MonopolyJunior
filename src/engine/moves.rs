@@ -36,6 +36,9 @@ pub fn apply(
 	if state.phase == Phase::Finished {
 		return Err( RuleError( "the game is over" ) );
 	}
+	if !state.fits() {
+		return Err( RuleError( "this park has changed since the game began; restart the game to go on" ) );
+	}
 	if seat != state.turn {
 		return Err( RuleError( "it is not your turn" ) );
 	}

@@ -93,7 +93,7 @@ const Play = {
 		this.newRequests( game );
 		this.game = game;
 		Board.use( game.park );
-		Dom.get( "felt" ).setAttribute( "data-park" , game.park );
+		Dom.get( "felt" ).setAttribute( "data-scenery" , Board.layout.scenery );
 		const lobby = game.status === "lobby";
 		Dom.show( Dom.get( "table-lobby" ) , lobby );
 		Dom.show( Dom.get( "table-play" ) , !lobby );

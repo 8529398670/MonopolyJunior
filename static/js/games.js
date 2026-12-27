@@ -7,7 +7,7 @@ const Games = {
 	character: "snail",
 	paces: [ 800 , 1500 , 2500 , 4000 , 6000 ],
 	closings: [ 25 , 50 , 100 , 0 ],
-	parks: [ "amusement" , "clover" ],
+	parks: [],
 	rules: [ "standard" , "classic" ],
 	characterKey: "park.character",
 	lastKey: "park.new-game",
@@ -18,6 +18,8 @@ const Games = {
 			const saved = window.localStorage.getItem( this.characterKey );
 			if ( saved in Art.characters ) this.character = saved;
 		} catch ( error ) { /* the first one */ }
+		await Board.init();
+		this.parks = Object.keys( Board.parks );
 		this.fillPaces( Dom.get( "game-pace" ) );
 		this.fillClosings( Dom.get( "game-closing" ) );
 		this.fill( Dom.get( "game-park" ) , this.parks , ( park ) => this.parkName( park ) );
@@ -33,7 +35,7 @@ const Games = {
 		await this.refresh();
 	},
 
-	parkName( park ) { return I18n.get( "games.parks." + park ); },
+	parkName( park ) { return Board.parks[ park ].name; },
 	rulesName( rules ) { return I18n.get( "games.rules." + rules ); },
 	paceName( ms ) { return I18n.get( "games.paces.p" + ms ); },
 	closingName( rounds ) { return rounds === 0 ? I18n.get( "games.closing_never" ) : Words.fill( "games.closing_rounds" , { rounds: rounds } ); },

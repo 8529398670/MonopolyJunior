@@ -16,7 +16,7 @@ pub fn valid_level( level: &str ) -> bool {
 /// again about the same version it answers the same.
 pub fn bot_next( state: &State ) -> Option<( usize , Action )> {
 	let seat = state.turn;
-	if !state.is_computer( seat ) {
+	if !state.is_computer( seat ) || !state.fits() {
 		return None;
 	}
 	match state.phase {

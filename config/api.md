@@ -4555,6 +4555,7 @@ Change a message of your own.
 | Method | Path | Summary | Who may call |
 |---|---|---|---|
 | GET | [`/api/board`](#get-apiboard) | See a park's spaces | browser session or API key, anyone signed in |
+| GET | [`/api/boards`](#get-apiboards) | List the parks | browser session or API key, anyone signed in |
 | GET | [`/api/games`](#get-apigames) | List the tables | browser session or API key, anyone signed in |
 | POST | [`/api/games`](#post-apigames) | Open a table | browser session or API key, anyone signed in |
 | GET | [`/api/games/{id}`](#get-apigamesid) | See a table | browser session or API key, anyone signed in |
@@ -4601,15 +4602,38 @@ A park: every space in walking order, with what it costs.
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `park` | query | [`GamePark`](#gamepark) | no | default `amusement` | Which park: amusement or clover. A table's own is in its park. |
+| `park` | query | [`GamePark`](#gamepark) | no | default `default` | Which park, by its id. A table's own is in its park. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `center` | string or null | yes |  | The address of the picture in the middle, or null for the drawn scenery. |
+| `center_tall` | string or null | yes |  | The one for when the board stands on its short side, or null to use center. |
+| `columns` | integer | yes |  | How many spaces its long side has, both corners counted. |
+| `name` | string | yes |  |  |
 | `pocket_money` | integer | yes |  | What passing the gate pays. |
-| `spaces` | array of [`GameSpace`](#gamespace) | yes |  |  |
+| `scenery` | [`GameScenery`](#gamescenery) | yes |  |  |
+| `spaces` | array of [`GameSpace`](#gamespace) | yes |  | In walking order: clockwise from the gate in the bottom right corner. |
 | `start_money` | integer | yes |  |  |
+
+### GET /api/boards
+
+List the parks
+
+The parks a table can be opened in, the usual one first.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`list_boards`](mcp.md#list_boards) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `boards` | array of [`GameBoardName`](#gameboardname) | yes |  |  |
 
 ### GET /api/games
 
@@ -4660,7 +4684,7 @@ Open a table and take its first seat. You are its host.
 | `max_players` | integer | no | 2 to 4; default `4` | Seats at the table, 2 to 4. |
 | `name` | string | yes | at most 60 characters | The table's name, 1 to 60 characters. |
 | `pace_ms` | integer | no | default `2500` | How long each move stays up before a computer player's next: 800, 1500, 2500, 4000 or 6000 milliseconds. |
-| `park` | [`GamePark`](#gamepark) | no | default `amusement` | The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7. |
+| `park` | [`GamePark`](#gamepark) | no | default `default` | The park to play in; list_boards has them. |
 | `rules` | [`GameRules`](#gamerules) | no | default `standard` | The rules to play by. In standard (2006), shows and the puddle pay the bank, the well is a resting place, and a stall you cannot afford is left alone. In classic (1990), that money waits in the well for whoever lands there, and not being able to afford a stall ends the game. |
 
 **Reply 200**: Success
@@ -6359,6 +6383,13 @@ The shapes the routes above refer to by name.
 | `undo_all` | boolean | yes |  | Whether everyone seated may undo, not only the host. |
 | `updated_at` | string (date-time) | yes |  |  |
 
+### GameBoardName
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | [`GamePark`](#gamepark) | yes |  |  |
+| `name` | string | yes |  |  |
+
 ### GameMessage
 
 | Field | Type | Required | Limits | Description |
@@ -6379,6 +6410,10 @@ String.
 
 String.
 
+### GameScenery
+
+String.
+
 ### GameSeat
 
 | Field | Type | Required | Limits | Description |
@@ -6396,8 +6431,9 @@ String.
 |---|---|---|---|---|
 | `at` | integer | yes |  | Its place in walking order, from 0. |
 | `group` | integer or null | yes |  | The pair a stall belongs to, from 0; null for anything else. |
-| `id` | string | yes |  |  |
+| `image` | string | yes |  | Its picture: art:<name> for one the page draws, else an address. |
 | `kind` | string | yes |  | gate, stall, tram, show, meadow, puddle, well or surprise. |
+| `name` | string | yes |  |  |
 | `price` | integer | yes |  | What it costs to buy or visit: a stall, a show or the puddle. 0 for anything else. |
 
 ### GameStatus

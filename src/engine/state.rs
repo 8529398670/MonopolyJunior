@@ -4,7 +4,7 @@ use macros::schema;
 use serde::{ Deserialize , Serialize };
 use serde_json::Value;
 
-use super::board::{ Park , Rules , START_MONEY , signs_for };
+use super::board::{ Kind , Park , Rules , START_MONEY , signs_for };
 use super::dice::{ Dice , shuffle };
 
 /// How many log entries the state itself carries.
@@ -146,6 +146,17 @@ impl State {
 		state.note( Some( state.turn ) , "started" , Value::Null );
 		state.version = 1;
 		state
+	}
+
+	/// Whether the park still is what the game was dealt for: its layout may
+	/// have changed since.
+	pub fn fits( &self ) -> bool {
+		let spaces = self.park.spaces();
+		let cards = self.park.cards().len();
+		self.owners.len() == spaces.len()
+			&& self.deck.len() + self.used.len() == cards
+			&& self.players.iter().all( |player| player.at < spaces.len() )
+			&& self.owners.iter().zip( spaces ).all( |( owner , space )| owner.is_none() || matches!( space.kind , Kind::Stall { .. } ) )
 	}
 
 	pub fn seat_of( &self , user_id: u64 ) -> Option<usize> {

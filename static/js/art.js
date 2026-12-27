@@ -86,9 +86,6 @@ const Art = {
 		brass: '<path d="M6 26h26L56 8v40L32 34H6z" fill="#e0a21a"/><ellipse cx="56" cy="28" rx="5" ry="20" fill="#ffd34d"/><path d="M16 34v12q0 6 6 6h8q6 0 6-6V36" fill="none" stroke="#c98a00" stroke-width="5"/><path d="M16 26v-8M24 26v-8M32 26v-8" stroke="#8a5a00" stroke-width="4" stroke-linecap="round"/><path d="M4 23v14" stroke="#8a5a00" stroke-width="4" stroke-linecap="round"/>',
 	},
 
-	// The parks there are pictures for.
-	parks: { amusement: true , clover: true },
-
 	trams: { tram_acorn: "#a8642a" , tram_berry: "#b03a72" , tram_clover: "#3f8a3d" , tram_daisy: "#c98a00" },
 
 	faces: {
@@ -157,6 +154,18 @@ const Art = {
 
 	picture( name , classes , attrs ) {
 		return this.node( "svg" , Object.assign( { viewBox: "0 0 64 64" , class: classes || "art" , "aria-hidden": "true" , focusable: "false" } , attrs ) , [ this.use( name , 0 , 0 , 64 ) ] );
+	},
+
+	// A space's picture as its layout names it, for inside another <svg>.
+	image( image , size , attrs ) {
+		if ( !image.startsWith( "art:" ) ) return this.node( "image" , Object.assign( { href: image , x: 0 , y: 0 , width: size , height: size } , attrs ) );
+		const id = image.slice( 4 );
+		return this.use( this.pictureOf( id ) , 0 , 0 , size , Object.assign( { color: this.trams[ id ] } , attrs ) );
+	},
+
+	// The same on its own.
+	spaceImage( image , classes ) {
+		return this.node( "svg" , { viewBox: "0 0 64 64" , class: classes || "art" , "aria-hidden": "true" , focusable: "false" } , [ this.image( image , 64 ) ] );
 	},
 
 	space( id , classes ) { return this.picture( this.pictureOf( id ) , classes , this.trams[ id ] ? { color: this.trams[ id ] } : {} ); },

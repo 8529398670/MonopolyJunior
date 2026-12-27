@@ -2423,11 +2423,11 @@
             "type": "integer"
           },
           "park": {
-            "default": "amusement",
-            "description": "The park to play in: amusement has 32 spaces and 8 pairs, clover 30 and 7.",
+            "default": "default",
+            "description": "The park to play in; list_boards has them.",
             "enum": [
-              "clover",
-              "amusement"
+              "default",
+              "clover"
             ],
             "type": "string"
           },
@@ -3169,11 +3169,11 @@
         "additionalProperties": false,
         "properties": {
           "park": {
-            "default": "amusement",
-            "description": "Which park: amusement or clover. A table's own is in its park.",
+            "default": "default",
+            "description": "Which park, by its id. A table's own is in its park.",
             "enum": [
-              "clover",
-              "amusement"
+              "default",
+              "clover"
             ],
             "type": "string"
           }
@@ -3406,6 +3406,24 @@
       "name": "leave_game",
       "route": "POST /api/games/{id}/leave",
       "title": "Leave a table"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List the parks"
+      },
+      "description": "The parks a table can be opened in, the usual one first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "list_boards",
+      "route": "GET /api/boards",
+      "title": "List the parks"
     },
     {
       "adminOnly": false,
