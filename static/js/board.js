@@ -223,20 +223,28 @@ const Board = {
 	// toward the middle everywhere.
 	uprightTop( at ) { return this.look.band === "inner" && this.look.upright_top && this.place( at , this.tall )[ 1 ] === 0; },
 
+	// Whether a space is in a corner and stands on its point there. On a tall
+	// table a stall can be in a corner, where its color needs a straight edge.
+	pointed( at ) {
+		const size = this.size( this.tall );
+		return this.spaces[ at ].group == null && this.place( at , this.tall ).every( ( index , axis ) => index === 0 || index === size[ axis ] - 1 );
+	},
+
 	// Whether a space is laid out from the bottom up, with its color and name at
-	// the bottom and its price at the top: an upright stall in the top row.
-	flipped( at ) { return this.spaces[ at ].group != null && this.uprightTop( at ); },
+	// the bottom and its price at the top: an upright stall in the top row, or a
+	// corner there, whose bottom is towards the middle.
+	flipped( at ) { return this.uprightTop( at ) && ( this.spaces[ at ].group != null || this.pointed( at ) ); },
 
 	// How far a space is turned, in degrees. As on the printed board, its top is
 	// towards the middle and a corner stands on its point; with the color along
 	// the top, every space is upright, and the top row can be by itself.
 	turn( at ) {
-		if ( this.look.band === "top" || this.uprightTop( at ) ) return 0;
+		if ( this.look.band === "top" ) return 0;
+		const pointed = this.pointed( at );
+		if ( this.uprightTop( at ) ) return !pointed ? 0 : this.place( at , this.tall )[ 0 ] === 0 ? -45 : 45;
 		const [ column , row ] = this.place( at , this.tall );
 		const [ across , down ] = this.size( this.tall );
 		const [ left , top , right , low ] = [ column === 0 , row === 0 , column === across - 1 , row === down - 1 ];
-		// On a tall table a stall can be in a corner, where its color needs a straight edge.
-		const pointed = this.spaces[ at ].group == null;
 		if ( low ) return pointed && left ? 45 : pointed && right ? -45 : 0;
 		if ( top ) return pointed && left ? 135 : pointed && right ? -135 : 180;
 		return left ? 90 : -90;
