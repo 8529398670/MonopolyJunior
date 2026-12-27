@@ -1,6 +1,7 @@
 # A board layout. Every .yaml file in this folder is a board a table can be
-# opened on, and its file name is the board's id. default.yaml is the one new
-# tables start with.
+# opened on, and its file name is the board's id. New tables start with
+# 1990.yaml. This one is called default because they used to start here, and
+# stored tables know it by that id.
 #
 # name     What the board is called.
 # columns  How many spaces its long side has, both corners counted. The other

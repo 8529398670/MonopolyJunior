@@ -19,7 +19,7 @@ follows the mechanics of the amusement park edition, by its 2006 rules
 A table can be opened with the 1990 rules instead
 ([docs/00441_Amusement-Park.md](docs/00441_Amusement-Park.md)).
 
-- Three boards: Amusement Park (32 spaces, 8 pairs), where new tables open, Clover Park (30 spaces, 7 pairs), and the 1990 Board (32 spaces, 8 pairs), with the original spaces in their original order. The board does not choose the rules: a table is opened with either.
+- Three boards: the 1990 Board (32 spaces, 8 pairs), where new tables open, with the original spaces in their original order, Amusement Park (32 spaces, 8 pairs), and Clover Park (30 spaces, 7 pairs). The board is picked on the Games screen, for a quick game too. The board does not choose the rules: a table is opened with either.
 - Every `.yaml` file in `layouts/` is a park to pick: [layouts/default.yaml](layouts/default.yaml) explains the format. After a change, restart the server.
 - The spaces have names of their own: [NAMES.md](NAMES.md) lists them beside the original ones.
 - Roll, walk, open stalls, and collect from visitors. A pair of stalls pays double.

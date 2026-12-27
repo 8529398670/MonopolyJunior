@@ -60,14 +60,15 @@ const Games = {
 
 	defaultName() { return Words.fill( "games.default_name" , { name: this.me.display_name } ).slice( 0 , 60 ); },
 
-	// The settings of the last table opened in this browser.
+	// The settings of the last table opened in this browser. The board is kept as
+	// "board": what is under "park" was chosen when another one was the usual.
 	recall() {
 		let last = null;
 		try { last = JSON.parse( window.localStorage.getItem( this.lastKey ) ); } catch ( error ) { /* the usual ones */ }
 		if ( !last ) return;
 		const players = Dom.get( "game-players-" + last.max_players );
 		if ( players ) players.checked = true;
-		[ [ "game-park" , this.parks , last.park ] , [ "game-rules" , this.rules , last.rules ] , [ "game-closing" , this.closings , last.closing ] , [ "game-pace" , this.paces , last.pace_ms ] ].forEach( ( [ id , values , value ] ) => {
+		[ [ "game-park" , this.parks , last.board ] , [ "game-rules" , this.rules , last.rules ] , [ "game-closing" , this.closings , last.closing ] , [ "game-pace" , this.paces , last.pace_ms ] ].forEach( ( [ id , values , value ] ) => {
 			if ( values.includes( value ) ) Dom.get( id ).value = String( value );
 		} );
 	},
@@ -75,7 +76,7 @@ const Games = {
 	// Straight into a game with two computer players.
 	async quick() {
 		try {
-			const game = ( await Api.createGame( { name: this.defaultName() , max_players: 3 , character: this.character } ) ).game;
+			const game = ( await Api.createGame( { name: this.defaultName() , max_players: 3 , character: this.character , park: Dom.get( "game-park" ).value } ) ).game;
 			await Api.gameDo( game.id , "bots/add" , { level: "normal" } );
 			await Api.gameDo( game.id , "bots/add" , { level: "normal" } );
 			await Api.gameDo( game.id , "start" );
@@ -91,13 +92,13 @@ const Games = {
 			const settings = {
 				max_players: Number( picked.value ),
 				closing: Number( Dom.get( "game-closing" ).value ),
-				park: Dom.get( "game-park" ).value,
 				rules: Dom.get( "game-rules" ).value,
 				pace_ms: Number( Dom.get( "game-pace" ).value ),
 			};
+			const park = Dom.get( "game-park" ).value;
 			const name = Dom.get( "game-name" ).value.trim() || this.defaultName();
-			const game = ( await Api.createGame( Object.assign( { name: name , character: this.character } , settings ) ) ).game;
-			try { window.localStorage.setItem( this.lastKey , JSON.stringify( settings ) ); } catch ( error ) { /* this visit only */ }
+			const game = ( await Api.createGame( Object.assign( { name: name , character: this.character , park: park } , settings ) ) ).game;
+			try { window.localStorage.setItem( this.lastKey , JSON.stringify( Object.assign( { board: park } , settings ) ) ); } catch ( error ) { /* this visit only */ }
 			Dom.get( "game-name" ).value = "";
 			Nav.go( "/games/" + game.id );
 		} catch ( error ) {

@@ -19,7 +19,10 @@ use crate::engine::board::{ Card , Kind , Layout , Scenery , Space };
 static EMBEDDED: Dir = include_dir!( "$OUT_DIR/layouts" );
 
 /// The layout new tables start with.
-pub const DEFAULT: &str = "default";
+pub const DEFAULT: &str = "1990";
+/// The Amusement Park, which new tables started with before. Stored tables hold
+/// this id, so it stays.
+pub const AMUSEMENT: &str = "default";
 /// Where the pictures are served.
 const URL: &str = "/layouts/";
 const PICTURES: [ &str; 6 ] = [ "png" , "jpg" , "jpeg" , "webp" , "gif" , "avif" ];
@@ -82,7 +85,7 @@ impl Layouts {
 				found.insert( id , layout );
 			}
 		}
-		let first = found.remove( DEFAULT ).ok_or( "there is no layouts/default.yaml" )?;
+		let first = found.remove( DEFAULT ).ok_or_else( || format!( "there is no layouts/{DEFAULT}.yaml" ) )?;
 		Ok( Layouts { all: std::iter::once( first ).chain( found.into_values() ).collect() , pictures } )
 	}
 }

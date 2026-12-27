@@ -272,6 +272,10 @@
 						<div class="card-body">
 							<h3 class="card-title" data-i18n="games.pick_character"></h3>
 							<div id="game-characters" class="characters" role="group" data-i18n-attr="aria-label:games.pick_character"></div>
+							<div class="d-flex align-items-center gap-2 mt-3">
+								<label for="game-park" class="form-label mb-0" data-i18n="games.park_label"></label>
+								<select id="game-park" class="form-select w-auto"></select>
+							</div>
 							<div class="d-flex flex-wrap align-items-center gap-3 mt-3">
 								<button id="games-quick" type="button" class="btn btn-primary btn-lg"><i class="bi bi-play-fill" aria-hidden="true"></i> <span data-i18n="games.quick"></span></button>
 								<button type="button" class="btn btn-outline-primary btn-lg" data-bs-toggle="collapse" data-bs-target="#game-new" aria-expanded="false" aria-controls="game-new"><i class="bi bi-people-fill" aria-hidden="true"></i> <span data-i18n="games.new"></span></button>
@@ -293,10 +297,6 @@
 												<input type="radio" class="btn-check" name="game-players" id="game-players-4" value="4" autocomplete="off" checked />
 												<label class="btn btn-outline-primary" for="game-players-4">4</label>
 											</div>
-										</div>
-										<div class="col-12 col-md-auto">
-											<label for="game-park" class="form-label" data-i18n="games.park_label"></label>
-											<select id="game-park" class="form-select"></select>
 										</div>
 										<div class="col-12 col-md-auto">
 											<label for="game-rules" class="form-label" data-i18n="games.rules_label"></label>
@@ -1656,7 +1656,7 @@
 	</div>
 
 	<!-- "Saved.", "Copied.", "API key deleted · Undo": see Dom.toast. -->
-	<div class="toast-container position-fixed bottom-0 end-0 p-3">
+	<div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
 		<div id="toast" class="toast border-0" role="status" aria-live="polite" aria-atomic="true">
 			<div id="toast-body" class="toast-body d-flex align-items-center gap-2">
 				<span id="toast-text" class="me-auto"></span>

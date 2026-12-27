@@ -58,7 +58,6 @@
 .play-mode .app-brand { flex: none; margin-right: 0 !important; }
 .play-mode .app-main { padding: 0; gap: 0; }
 .play-mode .app-main > .alert { margin: 0.5rem; width: auto; }
-.play-mode .toast-container { top: var(--app-navbar-height); bottom: auto !important; margin: 0; }
 .play-view.view-full { max-width: none; gap: 0; }
 .play-layout { display: flex; height: calc(100vh - var(--app-navbar-height)); height: calc(100dvh - var(--app-navbar-height)); min-height: 17rem; }
 .felt { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, var(--lawn), var(--lawn-deep)); }

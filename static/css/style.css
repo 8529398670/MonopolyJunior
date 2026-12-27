@@ -872,6 +872,9 @@ th[aria-sort="descending"] .th-sort::after { content: " \2193"; }
    screen. env() is 0 everywhere else. */
 body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .toast-container { margin-bottom: env(safe-area-inset-bottom); }
+/* Only as wide as its words, and clicks go through one that has no button. */
+.toast-container > .toast { width: fit-content; margin-inline: auto; }
+.toast.is-plain { pointer-events: none; }
 .app-main { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
 
 /* Bootstrap slows its spinners here rather than stopping them, which is right:

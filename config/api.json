@@ -711,9 +711,9 @@
       },
       "GamePark": {
         "enum": [
-          "default",
           "1990",
-          "clover"
+          "clover",
+          "default"
         ],
         "type": "string"
       },
@@ -9852,7 +9852,7 @@
             "name": "park",
             "schema": {
               "$ref": "#/components/schemas/GamePark",
-              "default": "default"
+              "default": "1990"
             }
           }
         ],
@@ -12960,7 +12960,7 @@
                   },
                   "park": {
                     "$ref": "#/components/schemas/GamePark",
-                    "default": "default",
+                    "default": "1990",
                     "description": "The park to play in; list_boards has them."
                   },
                   "rules": {

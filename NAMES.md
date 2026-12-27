@@ -11,7 +11,7 @@ in [config/language.yaml](config/language.yaml).
 
 ## Spaces
 
-| Original (1990) | 2006 rules | Amusement Park (default) | Clover Park |
+| Original (1990) | 2006 rules | Amusement Park | Clover Park |
 |---|---|---|---|
 | GO | GO | Front Gate | Front Gate |
 | Chance | Chance | Surprise | Surprise |
@@ -31,7 +31,7 @@ Stalls are matched by pair and price. They have themes of their own, so the two
 names in a pair do not translate one by one. The order of the spaces around the
 board also differs from the original.
 
-| Price | Original | Amusement Park (default) | Clover Park |
+| Price | Original | Amusement Park | Clover Park |
 |---|---|---|---|
 | $1 | Balloon Stand, Cotton Candy | Toffee Apples, Kite Stand | Lemonade Cart, Pinwheel Stand |
 | $2 | Puppet Show, Magic Show | Hoop Toss, Duck Derby | Frog Hop, Bubble Barn |

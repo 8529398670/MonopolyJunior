@@ -1187,7 +1187,7 @@ games:
     p2500: "Normal"
     p4000: "Slow"
     p6000: "Very slow"
-  park_label: "Park"
+  park_label: "Board"
   rules_label: "Rules"
   rules:
     standard: "2006 rules"

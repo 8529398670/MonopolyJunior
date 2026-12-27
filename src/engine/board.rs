@@ -110,8 +110,8 @@ impl Park {
 	}
 
 	pub fn parse( id: &str ) -> Option<Park> {
-		// What the default layout was called before there were files.
-		let id = if id == "amusement" { layouts::DEFAULT } else { id };
+		// What the Amusement Park was called before there were files.
+		let id = if id == "amusement" { layouts::AMUSEMENT } else { id };
 		layouts::known().get( id ).map( Park )
 	}
 

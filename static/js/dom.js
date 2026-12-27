@@ -690,7 +690,7 @@ const Dom = {
 	//
 	// action is an optional { text , run }: a button on the toast ("Undo").
 	// A toast with one stays up twice as long, since reaching for it takes
-	// longer than reading it.
+	// longer than reading it, and so does an error.
 	//
 	// The hiding is timed here rather than by Bootstrap, whose delay is fixed
 	// when the instance is made; replacing the instance to change it breaks a
@@ -699,7 +699,7 @@ const Dom = {
 	toast( message , kind , action ) {
 		const banner = this.get( "toast" );
 		if ( !banner || !message ) return;
-		banner.className = "toast border-0 " + ( kind === "error" ? "text-bg-danger" : "text-bg-success" );
+		banner.className = "toast border-0 " + ( kind === "error" ? "text-bg-danger" : "text-bg-success" ) + ( action ? "" : " is-plain" );
 		this.text( this.get( "toast-text" ) , message );
 		const button = this.get( "toast-action" );
 		Dom.show( button , Boolean( action ) );
@@ -720,16 +720,19 @@ const Dom = {
 		};
 		if ( !banner._wired ) {
 			banner._wired = true;
+			// A tap counts as hovering until the next tap elsewhere, which would
+			// keep the toast up on a phone.
+			const canHover = window.matchMedia( "(hover: hover)" );
 			const hold = function () { window.clearTimeout( banner._hideTimer ); };
 			const release = function () {
-				if ( !banner.matches( ":hover" ) && !banner.contains( document.activeElement ) ) schedule();
+				if ( !( canHover.matches && banner.matches( ":hover" ) ) && !banner.contains( document.activeElement ) ) schedule();
 			};
-			banner.addEventListener( "mouseenter" , hold );
+			banner.addEventListener( "mouseenter" , () => { if ( canHover.matches ) hold(); } );
 			banner.addEventListener( "focusin" , hold );
 			banner.addEventListener( "mouseleave" , release );
 			banner.addEventListener( "focusout" , () => window.setTimeout( release ) );
 		}
-		banner._delay = action ? 8000 : 4000;
+		banner._delay = action || kind === "error" ? 4000 : 2000;
 		instance.show();
 		schedule();
 	},

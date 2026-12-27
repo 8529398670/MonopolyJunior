@@ -2423,12 +2423,12 @@
             "type": "integer"
           },
           "park": {
-            "default": "default",
+            "default": "1990",
             "description": "The park to play in; list_boards has them.",
             "enum": [
-              "default",
               "1990",
-              "clover"
+              "clover",
+              "default"
             ],
             "type": "string"
           },
@@ -3170,12 +3170,12 @@
         "additionalProperties": false,
         "properties": {
           "park": {
-            "default": "default",
+            "default": "1990",
             "description": "Which park, by its id. A table's own is in its park.",
             "enum": [
-              "default",
               "1990",
-              "clover"
+              "clover",
+              "default"
             ],
             "type": "string"
           }
