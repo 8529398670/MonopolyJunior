@@ -843,7 +843,7 @@ The account you are signed in to: its id, name and role.
 | `me` | [`Me`](#me) | no |  |  |
 | `name` | string | yes |  | The account's name. |
 | `role` | string | yes | one of `instance_admin`, `admin`, `user`, `viewer` | The role this key acts with. Never higher than the account's. |
-| `say_name` | string | yes |  | The name to say out loud. The account's own, unless its yes or no settings have another. |
+| `say_names` | array of string | yes |  | The names to say out loud: the account's own and its nicknames, as its yes or no settings have them. |
 
 ## Sign-in
 
@@ -7111,7 +7111,7 @@ The text to paste once into an agent's own instructions, with the player's name 
 
 Change how the game speaks
 
-Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.
+Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.
 
 |  |  |
 |---|---|
@@ -7123,6 +7123,7 @@ Change how the game speaks to the player: their name, the words, the tone and ho
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `add_nickname` | string | no | at most 40 characters | One more nickname, up to 40 characters, added to the ones that are there. |
 | `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
 | `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
 | `change` | [`VoiceSettle`](#voicesettle) | no |  | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
@@ -7132,10 +7133,11 @@ Change how the game speaks to the player: their name, the words, the tone and ho
 | `game_id` | string | no |  | The table a change for one game is for. |
 | `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
-| `name` | string | no | at most 40 characters | The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own. |
+| `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
 | `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | no |  |  |
+| `say_account_name` | boolean | no |  | Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off. |
 | `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
 | `style` | [`VoiceManner`](#voicemanner) | no |  | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
 
@@ -7736,7 +7738,7 @@ One of these:
 | `id` | integer | yes |  |  |
 | `name` | string | yes |  | The account's name. Check that it is the player's own. |
 | `role` | string | yes | one of `instance_admin`, `admin`, `user`, `viewer` |  |
-| `say_name` | string | yes |  | The name to say out loud. |
+| `say_names` | array of string | yes |  | Every name to say out loud, the account's own first unless it is turned off. Use any of them. |
 
 ### PlaySettings
 
@@ -8098,10 +8100,11 @@ String.
 | `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | yes |  |  |
 | `energy` | [`VoiceEnergy`](#voiceenergy) | yes |  |  |
 | `hello` | string | yes |  | The hello before a question, or empty for the game's own. |
-| `name` | string | yes |  | The name the game says, or empty for the account's own. |
+| `nicknames` | array of string | yes |  | Other names the player goes by. The game takes turns with them, one for each turn. |
 | `player` | [`VoicePlayer`](#voiceplayer) | yes |  |  |
 | `praise` | string | yes |  | What the game says to an answer, or empty for the game's own. |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | yes |  |  |
+| `say_account_name` | boolean | yes |  | Whether the account's own name takes turns with the nicknames. Without a nickname it is always said. |
 | `simple` | boolean | yes |  | Very short sentences, one fact at a time. |
 | `style` | [`VoiceManner`](#voicemanner) | yes |  | How questions are put. A real choice, such as where a free stall goes, is always a plain question. |
 
@@ -8114,10 +8117,11 @@ String.
 | `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | no |  |  |
 | `energy` | [`VoiceEnergy`](#voiceenergy) | no |  |  |
 | `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
-| `name` | string | no | at most 40 characters | The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own. |
+| `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
 | `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | no |  |  |
+| `say_account_name` | boolean | no |  | Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off. |
 | `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
 | `style` | [`VoiceManner`](#voicemanner) | no |  | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
 
@@ -8137,7 +8141,7 @@ String.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `cash` | integer | yes |  |  |
-| `name` | string | yes |  | The name to say. |
+| `name` | string | yes |  | The name to say this turn: the account's own and the nicknames take turns. |
 | `space` | string | yes |  | The name of the space they stand on. |
 | `stalls` | array of string | yes |  | The names of the stalls they own. |
 

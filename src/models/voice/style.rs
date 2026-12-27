@@ -64,8 +64,10 @@ pub enum RollNo {
 #[derive( PartialEq , Eq )]
 #[schema( name = "VoiceStyle" )]
 pub struct Style {
-	/// The name the game says, or empty for the account's own.
-	pub name: String,
+	/// Other names the player goes by. The game takes turns with them, one for each turn.
+	pub nicknames: Vec<String>,
+	/// Whether the account's own name takes turns with the nicknames. Without a nickname it is always said.
+	pub say_account_name: bool,
 	/// The hello before a question, or empty for the game's own.
 	pub hello: String,
 	/// What the game says to an answer, or empty for the game's own.
@@ -88,9 +90,14 @@ pub struct Style {
 #[derive( Default , PartialEq , Eq )]
 #[schema( name = "VoiceStyleChange" )]
 pub struct Change {
-	/// The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own.
-	#[field( omit , max_length = 40 , error = "name must be at most 40 characters" )]
-	pub name: Option<String>,
+	/// The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the
+	/// game says besides the account's own. To edit or remove one, send the list as it should be.
+	#[field( omit , max_items = 10 , error = "nicknames must be at most 10 names" )]
+	pub nicknames: Option<Vec<String>>,
+	/// Whether the game says the account's own name too, and not only the nicknames. On unless it is
+	/// turned off.
+	#[field( omit )]
+	pub say_account_name: Option<bool>,
 	/// The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own.
 	#[field( omit , max_length = 80 , error = "hello must be at most 80 characters" )]
 	pub hello: Option<String>,
@@ -129,12 +136,51 @@ pub struct ForGame {
 	pub change: Change,
 }
 
+/// The most nicknames one player may have, and how long one may be.
+const NICKNAMES: usize = 10;
+const NICKNAME_LENGTH: usize = 40;
+
+/// Trims the names and leaves out empty ones and ones that are there already.
+pub fn clean_names( names: Vec<String> ) -> Result<Vec<String> , Refusal> {
+	let mut clean: Vec<String> = Vec::new();
+	for name in names {
+		let name = name.split_whitespace().collect::<Vec<_>>().join( " " );
+		if name.contains( [ '{' , '}' ] ) {
+			return Err( invalid_field( "nicknames" , "nicknames may have no { or }" ) );
+		}
+		if name.chars().count() > NICKNAME_LENGTH {
+			return Err( invalid_field( "nicknames" , format!( "nicknames must be at most {NICKNAME_LENGTH} characters each" ) ) );
+		}
+		if !name.is_empty() && clean.iter().all( |had| had.to_lowercase() != name.to_lowercase() ) {
+			clean.push( name );
+		}
+	}
+	if clean.len() > NICKNAMES {
+		return Err( invalid_field( "nicknames" , format!( "nicknames must be at most {NICKNAMES} names" ) ) );
+	}
+	Ok( clean )
+}
+
+impl Style {
+	/// Every name the game may say to this player, never none.
+	pub fn names( &self , account: &str ) -> Vec<String> {
+		let own = ( self.say_account_name || self.nicknames.is_empty() ).then( || account.to_string() );
+		let others = self.nicknames.iter().filter( |name| own.is_none() || name.to_lowercase() != account.to_lowercase() );
+		own.iter().chain( others ).cloned().collect()
+	}
+
+	/// The name to say in one round: they take turns.
+	pub fn name_in( &self , account: &str , round: u32 ) -> String {
+		let mut names = self.names( account );
+		names.swap_remove( round as usize % names.len() )
+	}
+}
+
 impl Change {
 	/// Trims the texts and refuses ones the game could not say.
 	pub fn clean( mut self ) -> Result<Change , Refusal> {
 		let texts = [
-			( "name" , &mut self.name , [].as_slice() ),
-			( "hello" , &mut self.hello , &[ "name" ] ),
+			( "hello" , &mut self.hello , [ "name" ].as_slice() ),
 			( "praise" , &mut self.praise , &[ "name" ] ),
 			( "ask_roll_words" , &mut self.ask_roll_words , &[ "name" ] ),
 			( "ask_place_words" , &mut self.ask_place_words , &[ "name" , "space" ] ),
@@ -145,8 +191,7 @@ impl Change {
 			let bare = known.iter().fold( text.clone() , |bare , name| bare.replace( &format!( "{{{name}}}" ) , "" ) );
 			if bare.contains( [ '{' , '}' ] ) {
 				let list: Vec<String> = known.iter().map( |name| format!( "{{{name}}}" ) ).collect();
-				let may = if list.is_empty() { "no { or }".to_string() } else { format!( "only {} in braces" , list.join( " and " ) ) };
-				return Err( invalid_field( field , format!( "{field} may have {may}" ) ) );
+				return Err( invalid_field( field , format!( "{field} may have only {} in braces" , list.join( " and " ) ) ) );
 			}
 			if text.is_empty() {
 				continue;
@@ -158,6 +203,7 @@ impl Change {
 				return Err( invalid_field( field , "ask_place_words must have {space} in it" ) );
 			}
 		}
+		self.nicknames = self.nicknames.map( clean_names ).transpose()?;
 		Ok( self )
 	}
 
@@ -172,7 +218,8 @@ impl Change {
 				*now = later;
 			}
 		}
-		lay( &mut self.name , later.name );
+		lay( &mut self.nicknames , later.nicknames );
+		lay( &mut self.say_account_name , later.say_account_name );
 		lay( &mut self.hello , later.hello );
 		lay( &mut self.praise , later.praise );
 		lay( &mut self.ask_roll_words , later.ask_roll_words );
@@ -192,7 +239,8 @@ impl Change {
 				*now = None;
 			}
 		}
-		drop( &mut self.name , &later.name );
+		drop( &mut self.nicknames , &later.nicknames );
+		drop( &mut self.say_account_name , &later.say_account_name );
 		drop( &mut self.hello , &later.hello );
 		drop( &mut self.praise , &later.praise );
 		drop( &mut self.ask_roll_words , &later.ask_roll_words );
@@ -211,7 +259,8 @@ impl Change {
 		let player = self.player.unwrap_or( PlayerType::Clear );
 		let usual = if player == PlayerType::Repeats { RollNo::AskAgain } else { RollNo::Pause };
 		Style {
-			name: self.name.unwrap_or_default(),
+			nicknames: self.nicknames.unwrap_or_default(),
+			say_account_name: self.say_account_name.unwrap_or( true ),
 			hello: self.hello.unwrap_or_default(),
 			praise: self.praise.unwrap_or_default(),
 			ask_roll_words: self.ask_roll_words.unwrap_or_default(),
@@ -232,12 +281,33 @@ mod tests {
 
 	#[test]
 	fn a_later_change_lies_over_the_earlier_one() {
-		let mut kept = Change { name: Some( "Bee".into() ) , energy: Some( Energy::Calm ) , ..Change::default() };
+		let mut kept = Change { nicknames: Some( vec![ "Bee".into() ] ) , energy: Some( Energy::Calm ) , ..Change::default() };
 		kept.take( Change { energy: Some( Energy::Excited ) , ..Change::default() } );
 		let style = kept.clone().decided();
-		assert_eq!( ( style.name.as_str() , style.energy , style.simple ) , ( "Bee" , Energy::Excited , true ) );
-		kept.take( Change { name: Some( String::new() ) , ..Change::default() } );
-		assert_eq!( kept.decided().name , "" );
+		assert_eq!( ( style.nicknames.join( "," ).as_str() , style.energy , style.simple ) , ( "Bee" , Energy::Excited , true ) );
+		kept.take( Change { nicknames: Some( vec![] ) , ..Change::default() } );
+		assert!( kept.decided().nicknames.is_empty() );
+	}
+
+	#[test]
+	fn the_names_take_turns() {
+		let style = |names: &[ &str ] , own: bool| {
+			let nicknames = Some( names.iter().map( |name| name.to_string() ).collect() );
+			Change { nicknames , say_account_name: Some( own ) , ..Change::default() }.clean().unwrap().decided()
+		};
+		let said = |style: &Style| ( 1..=4 ).map( |round| style.name_in( "Queen" , round ) ).collect::<Vec<_>>().join( " " );
+		assert_eq!( said( &style( &[ "Bee" ] , true ) ) , "Bee Queen Bee Queen" );
+		assert_eq!( said( &style( &[ "Bee" ] , false ) ) , "Bee Bee Bee Bee" );
+		assert_eq!( said( &style( &[ " Bee" , "bee" , "" , "queen" , "Bumble" ] , true ) ) , "Bee Bumble Queen Bee" );
+		// With no other name, the account's own is the one left.
+		assert_eq!( said( &style( &[] , false ) ) , "Queen Queen Queen Queen" );
+		assert_eq!( said( &Change::default().decided() ) , "Queen Queen Queen Queen" );
+	}
+
+	#[test]
+	fn a_style_stored_with_one_name_opens() {
+		let change: Change = serde_json::from_str( r#"{"name":"","energy":"calm"}"# ).unwrap();
+		assert_eq!( change.decided().energy , Energy::Calm );
 	}
 
 	#[test]
@@ -260,6 +330,7 @@ mod tests {
 		assert!( roll( "" ).is_ok() && roll( "{name}, roll?" ).is_ok() );
 		assert!( roll( "Roll the die." ).is_err() && roll( "Roll at {space}?" ).is_err() && roll( "Roll {?" ).is_err() );
 		assert!( place( "The {space}, {name}?" ).is_ok() && place( "Put it here?" ).is_err() );
-		assert!( Change { name: Some( "{name}".into() ) , ..Change::default() }.clean().is_err() );
+		assert!( clean_names( vec![ "{name}".into() ] ).is_err() && clean_names( vec![ "b".repeat( 41 ) ] ).is_err() );
+		assert!( clean_names( ( 0..11 ).map( |n| n.to_string() ).collect() ).is_err() );
 	}
 }

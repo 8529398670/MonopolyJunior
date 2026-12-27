@@ -2382,7 +2382,7 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 
 ## set_voice_style
 
-Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee" is name; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
+Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
 
 |  |  |
 |---|---|
@@ -2394,6 +2394,7 @@ Change how the game speaks to the player: their name, the words, the tone and ho
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `add_nickname` | string | no | at most 40 characters | One more nickname, up to 40 characters, added to the ones that are there. |
 | `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
 | `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
 | `change` | string | no | one of `keep`, `drop` | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
@@ -2402,10 +2403,11 @@ Change how the game speaks to the player: their name, the words, the tone and ho
 | `game_id` | string | no |  | The table a change for one game is for. |
 | `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
-| `name` | string | no | at most 40 characters | The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own. |
+| `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | string | no | one of `clear`, `repeats`, `sounds` | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
 | `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
 | `roll_no` | string | no | one of `ask_again`, `pause` |  |
+| `say_account_name` | boolean | no |  | Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off. |
 | `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
 | `style` | string | no | one of `ask`, `lead`, `remind`, `cheer`, `mix` | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
 

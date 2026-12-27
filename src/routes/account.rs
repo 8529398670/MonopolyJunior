@@ -297,8 +297,8 @@ pub struct WhoAmIOut {
 	pub id: u64,
 	/// The account's name.
 	pub name: String,
-	/// The name to say out loud. The account's own, unless its yes or no settings have another.
-	pub say_name: String,
+	/// The names to say out loud: the account's own and its nicknames, as its yes or no settings have them.
+	pub say_names: Vec<String>,
 	/// The role this key acts with. Never higher than the account's.
 	pub role: crate::models::Role,
 	#[field( omit )]
@@ -311,8 +311,8 @@ fn whoami( c: &Ctx , input: WhoAmIIn ) -> Result<WhoAmIOut> {
 	let actor = c.actor()?;
 	let ( id , name , role ) = ( actor.user.id , actor.user.display_name.clone() , actor.role );
 	drop( actor );
-	let said = c.store()?.read( |tx| crate::models::voice::settings( tx , id ) )?.style_kept().name;
-	Ok( WhoAmIOut { id , say_name: if said.is_empty() { name.clone() } else { said } , name , role , me: if input.full { Some( get_me( c )? ) } else { None } } )
+	let said = c.store()?.read( |tx| crate::models::voice::settings( tx , id ) )?.style_kept();
+	Ok( WhoAmIOut { id , say_names: said.names( &name ) , name , role , me: if input.full { Some( get_me( c )? ) } else { None } } )
 }
 
 /// The account this API key belongs to, the role it acts with (role -- never higher than the key's

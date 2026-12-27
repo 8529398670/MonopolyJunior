@@ -16,7 +16,7 @@ use crate::logs::Kind;
 use crate::models::agent::{ May , Notes };
 use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
-use crate::models::voice::style::{ Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
+use crate::models::voice::style::{ clean_names , Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
 use crate::models::voice::words::{ self , Ask };
 use crate::models::voice::{ self , Answer , Answerer , Day , Heard , Mode , Pace , Settings , Step , Summary };
 use crate::models::{ Role , users };
@@ -54,7 +54,7 @@ pub struct Question {
 /// The player, for questions like "How much money do I have?".
 #[schema( name = "VoiceYou" )]
 pub struct You {
-	/// The name to say.
+	/// The name to say this turn: the account's own and the nicknames take turns.
 	pub name: String,
 	pub cash: u32,
 	/// The name of the space they stand on.
@@ -148,14 +148,12 @@ struct Now {
 	state: Option<State>,
 }
 
-/// Puts the name the game says in place of each person's account name.
+/// Puts the name the game says this round in place of each person's account name.
 fn say_names( tx: &Tx , game: &Game ) -> Result<Option<State>> {
 	let mut state = game.state.clone();
+	let round = state.as_ref().map_or( 0 , |state| state.round );
 	for player in state.iter_mut().flat_map( |state| &mut state.players ).filter( |player| !player.bot ) {
-		let name = voice::settings( tx , player.user_id )?.style_at( &game.id ).name;
-		if !name.is_empty() {
-			player.name = name;
-		}
+		player.name = voice::settings( tx , player.user_id )?.style_at( &game.id ).name_in( &player.name , round );
 	}
 	Ok( state )
 }
@@ -787,6 +785,9 @@ pub enum Settle {
 pub struct SetVoiceStyleIn {
 	#[field( flatten )]
 	pub style: Change,
+	/// One more nickname, up to 40 characters, added to the ones that are there.
+	#[field( omit , max_length = 40 , error = "add_nickname must be at most 40 characters" )]
+	pub add_nickname: Option<String>,
 	/// Settle an earlier change for one game: keep makes it hold from now on, drop takes it back.
 	#[field( omit )]
 	pub change: Option<Settle>,
@@ -808,7 +809,7 @@ pub struct VoiceStyleOut {
 	pub only_one_game: bool,
 }
 
-/// Change how the game speaks to the player: their name, the words, the tone and how much it
+/// Change how the game speaks to the player: their nicknames, the words, the tone and how much it
 /// encourages. What is left out stays, and the next question already follows it.
 #[route(
 	"POST /api/voice/style",
@@ -817,11 +818,11 @@ pub struct VoiceStyleOut {
 	errors = [ 404 ],
 	mcp = "set_voice_style",
 	mcp_play,
-	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee\" is name; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
+	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
 )]
 fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> {
 	let user_id = c.user_id()?;
-	let change = input.style.clean()?;
+	let mut change = input.style.clean()?;
 	let is_kept = input.keep.unwrap_or( input.game_id.is_none() );
 	let game_id = input.game_id.as_deref();
 	if !is_kept && game_id.is_none() {
@@ -830,6 +831,13 @@ fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> 
 	let settings = c.store()?.write( |tx| {
 		if let Some( id ) = game_id {
 			games::get( tx , id )?;
+		}
+		if let Some( more ) = input.add_nickname {
+			let now = voice::settings( tx , user_id )?;
+			let there = || game_id.filter( |_| !is_kept ).map_or_else( || now.style_kept() , |id| now.style_at( id ) ).nicknames;
+			let mut names = change.nicknames.take().unwrap_or_else( there );
+			names.push( more );
+			change.nicknames = Some( clean_names( names )? );
 		}
 		voice::change_settings( tx , user_id , |settings , _| {
 			if let Some( settle ) = input.change {
@@ -841,7 +849,7 @@ fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> 
 		} )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
-	// The name and the words are about a person: the log says only that they changed.
+	// The names and the words are about a person: the log says only that they changed.
 	c.audit( Kind::Ui , "changed how the game speaks" , json!( { "one_game": !is_kept } ) );
 	Ok( VoiceStyleOut {
 		ok: true,
@@ -881,8 +889,8 @@ pub struct PlayAccount {
 	pub id: u64,
 	/// The account's name. Check that it is the player's own.
 	pub name: String,
-	/// The name to say out loud.
-	pub say_name: String,
+	/// Every name to say out loud, the account's own first unless it is turned off. Use any of them.
+	pub say_names: Vec<String>,
 	pub role: Role,
 }
 
@@ -928,7 +936,7 @@ fn start_play( c: &Ctx ) -> Result<StartPlayOut> {
 		Ok( ( users::require( tx , user_id )? , games::list( tx )?.into_iter().filter( is_theirs ).collect::<Vec<_>>() ) )
 	} )?;
 	let role = c.actor()?.role;
-	let said = settings.style.as_ref().map( |style| style.name.clone() ).filter( |name| !name.is_empty() );
+	let say_names = settings.style.as_ref().map_or_else( || vec![ user.display_name.clone() ] , |style| style.names( &user.display_name ) );
 	let questions = match running.as_slice() {
 		[ only ] => Some( watch( c , &only.id , user_id , 0 , None )? ),
 		_ => None,
@@ -938,7 +946,7 @@ fn start_play( c: &Ctx ) -> Result<StartPlayOut> {
 		guide: GUIDE.into(),
 		instructions_version: user.agent.version,
 		starter_version: starter_version(),
-		account: PlayAccount { id: user_id , say_name: said.unwrap_or_else( || user.display_name.clone() ) , name: user.display_name , role },
+		account: PlayAccount { id: user_id , say_names , name: user.display_name , role },
 		settings,
 		tables: running
 			.iter()

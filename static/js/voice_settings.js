@@ -10,7 +10,7 @@ const VoiceSettings = {
 	saved: {},
 	// The style as shown, for the same reason, and which changes hold: always or game.
 	savedStyle: {},
-	words: [ "name" , "hello" , "praise" , "ask_roll_words" , "ask_place_words" ],
+	words: [ "hello" , "praise" , "ask_roll_words" , "ask_place_words" ],
 	// Button groups that save at once: the group's id, the style field, its values, its texts.
 	choices: [
 		[ "voice-energy" , "energy" , [ "calm" , "warm" , "excited" ] , "voice.talks.energy_" ],
@@ -58,6 +58,8 @@ const VoiceSettings = {
 			} ) ) );
 		} );
 		Dom.get( "voice-simple" ).addEventListener( "change" , ( event ) => this.style( { simple: event.target.checked } ) );
+		Dom.onSubmit( Dom.get( "voice-name-form" ) , ( event ) => this.addName( event ) );
+		Dom.get( "voice-own-name" ).addEventListener( "change" , ( event ) => this.style( { say_account_name: event.target.checked } ) );
 		Dom.onSubmit( Dom.get( "voice-style-form" ) , ( event ) => this.saveWords( event ) );
 		Dom.get( "voice-style-keep" ).addEventListener( "click" , () => this.settle( "keep" ) );
 		Dom.get( "voice-style-drop" ).addEventListener( "click" , () => this.settle( "drop" ) );
@@ -99,6 +101,41 @@ const VoiceSettings = {
 	},
 
 	async style( change ) { await this.run( () => Api.setVoiceStyle( Object.assign( {} , change , this.scope() ) ) ); },
+
+	// The nicknames as they are shown, which is the list a change starts from.
+	names() { return this.savedStyle.nicknames || []; },
+
+	async addName( event ) {
+		event.preventDefault();
+		const input = Dom.get( "voice-name-new" );
+		const name = input.value.trim();
+		if ( !name ) return;
+		await this.style( { add_nickname: name } );
+		if ( this.names().some( ( had ) => had.toLowerCase() === name.toLowerCase() ) ) input.value = "";
+		input.focus();
+	},
+
+	// A box left empty takes its name off the list.
+	async editName( at , name ) {
+		await this.style( { nicknames: this.names().map( ( had , each ) => each === at ? name.trim() : had ).filter( Boolean ) } );
+	},
+
+	renderNames( style ) {
+		const list = Dom.get( "voice-names" );
+		// What is being typed in the list is left alone.
+		if ( !( list.contains( document.activeElement ) && document.activeElement.matches( "input" ) ) ) {
+			list.replaceChildren( ...style.nicknames.map( ( name , at ) => Dom.el( "li" , { class: "input-group" , children: [
+				Dom.el( "input" , { class: "form-control" , attrs: { type: "text" , maxlength: "40" , value: name , "aria-label": I18n.get( "voice.talks.name_one" ) } , on: {
+					change: ( event ) => this.editName( at , event.target.value ),
+					keydown: ( event ) => { if ( event.key === "Enter" ) event.target.blur(); },
+				} } ),
+				Dom.el( "button" , { class: "btn btn-outline-secondary" , attrs: { type: "button" , "aria-label": Words.fill( "voice.talks.name_remove" , { name: name } ) } , on: { click: () => this.editName( at , "" ) } , children: [ Dom.el( "i" , { class: "bi bi-x-lg" , attrs: { "aria-hidden": "true" } } ) ] } ),
+			] } ) ) );
+		}
+		Dom.show( Dom.get( "voice-own-name-box" ) , style.nicknames.length > 0 );
+		Dom.get( "voice-own-name" ).checked = style.say_account_name;
+		Dom.text( Dom.get( "voice-own-name-label" ) , Words.fill( "voice.talks.name_own" , { name: Games.me.display_name } ) );
+	},
 
 	async settle( change ) {
 		const was = Voice.settings && Voice.settings.game_change;
@@ -255,6 +292,7 @@ const VoiceSettings = {
 			if ( this.fillWords || field.value === ( this.savedStyle[ name ] || "" ) ) field.value = style[ name ] || "";
 		} );
 		this.savedStyle = style;
+		this.renderNames( style );
 		this.choices.forEach( ( [ id , field ] ) => this.mark( id , style[ field ] ) );
 		Dom.get( "voice-simple" ).checked = style.simple === true;
 		Dom.text( Dom.get( "voice-player-help" ) , I18n.get( "voice.talks.player_help." + style.player ) );

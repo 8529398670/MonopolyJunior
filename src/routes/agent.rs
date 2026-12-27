@@ -279,9 +279,11 @@ fn get_starter( c: &Ctx , input: StarterIn ) -> Result<StarterOut> {
 	let player = input.player.unwrap_or( style.player );
 	let one_line = |text: &str , usual: &str| if text.is_empty() { usual.to_string() } else { text.lines().collect::<Vec<_>>().join( "; " ) };
 	let notes = &actor.user.agent.notes;
-	let name = if style.name.is_empty() { actor.user.display_name.clone() } else { style.name };
+	let names = style.names( &actor.user.display_name );
+	let name = names[ 0 ].clone();
+	let names = names.join( ", " );
 	let ( yes , no , version ) = ( one_line( &notes.means_yes , "ask the helper" ) , one_line( &notes.means_no , "ask the helper" ) , starter_version().to_string() );
-	let fill = [ ( "name" , name.as_str() ) , ( "yes" , yes.as_str() ) , ( "no" , no.as_str() ) , ( "version" , version.as_str() ) ];
+	let fill = [ ( "name" , name.as_str() ) , ( "names" , names.as_str() ) , ( "yes" , yes.as_str() ) , ( "no" , no.as_str() ) , ( "version" , version.as_str() ) ];
 	let speak = starter_part( "How to speak and listen" , player , &fill );
 	let game = starter_part( "Only for Monopoly Junior" , player , &fill );
 	Ok( StarterOut { ok: true , version: starter_version() , player , text: format!( "{speak}\n\n{game}\n" ) , speak , game } )
@@ -294,7 +296,7 @@ mod tests {
 	#[test]
 	fn each_kind_of_player_has_its_own_starter_text() {
 		assert!( starter_version() > 0 );
-		let fill = [ ( "name" , "Bee" ) , ( "yes" , "mm" ) , ( "no" , "uh" ) , ( "version" , "1" ) ];
+		let fill = [ ( "name" , "Bee" ) , ( "names" , "Bee, Bumble" ) , ( "yes" , "mm" ) , ( "no" , "uh" ) , ( "version" , "1" ) ];
 		let of = |player| [ "How to speak and listen" , "Only for Monopoly Junior" ].map( |part| starter_part( part , player , &fill ) ).join( "\n" );
 		for player in PlayerType::ALL {
 			let text = of( *player );

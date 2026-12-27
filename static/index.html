@@ -586,11 +586,21 @@
 									<button id="voice-style-drop" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="voice.talks.changed_drop"></button>
 								</div>
 							</div>
-							<form id="voice-style-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
-								<div>
-									<label for="voice-style-name" class="form-label" data-i18n="voice.talks.name"></label>
-									<input id="voice-style-name" class="form-control" type="text" maxlength="40" data-i18n-attr="placeholder:voice.talks.name_example" />
+							<div class="d-flex flex-column gap-2" role="group" aria-labelledby="voice-names-label" aria-describedby="voice-names-help" data-write>
+								<div id="voice-names-label" data-i18n="voice.talks.names"></div>
+								<ul id="voice-names" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
+								<label for="voice-name-new" class="visually-hidden" data-i18n="voice.talks.name_new"></label>
+								<form id="voice-name-form" class="input-group" autocomplete="off">
+									<input id="voice-name-new" class="form-control" type="text" maxlength="40" data-i18n-attr="placeholder:voice.talks.name_example" />
+									<button type="submit" class="btn btn-outline-primary" data-i18n="voice.talks.name_add"></button>
+								</form>
+								<div id="voice-own-name-box" class="form-check form-switch" hidden>
+									<input id="voice-own-name" class="form-check-input" type="checkbox" role="switch" />
+									<label id="voice-own-name-label" for="voice-own-name" class="form-check-label"></label>
 								</div>
+								<div id="voice-names-help" class="form-text mt-0" data-i18n="voice.talks.names_help"></div>
+							</div>
+							<form id="voice-style-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
 								<div>
 									<label for="voice-style-hello" class="form-label" data-i18n="voice.talks.hello"></label>
 									<input id="voice-style-hello" class="form-control" type="text" maxlength="80" data-i18n-attr="placeholder:voice.talks.hello_example" />

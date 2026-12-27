@@ -2305,16 +2305,19 @@
             ],
             "type": "string"
           },
-          "say_name": {
-            "description": "The name to say out loud.",
-            "type": "string"
+          "say_names": {
+            "description": "Every name to say out loud, the account's own first unless it is turned off. Use any of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
           "role",
-          "say_name"
+          "say_names"
         ],
         "type": "object"
       },
@@ -3598,9 +3601,12 @@
             "description": "The hello before a question, or empty for the game's own.",
             "type": "string"
           },
-          "name": {
-            "description": "The name the game says, or empty for the account's own.",
-            "type": "string"
+          "nicknames": {
+            "description": "Other names the player goes by. The game takes turns with them, one for each turn.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "player": {
             "$ref": "#/components/schemas/VoicePlayer"
@@ -3611,6 +3617,10 @@
           },
           "roll_no": {
             "$ref": "#/components/schemas/VoiceRollNo"
+          },
+          "say_account_name": {
+            "description": "Whether the account's own name takes turns with the nicknames. Without a nickname it is always said.",
+            "type": "boolean"
           },
           "simple": {
             "description": "Very short sentences, one fact at a time.",
@@ -3627,10 +3637,11 @@
           "encouragement",
           "energy",
           "hello",
-          "name",
+          "nicknames",
           "player",
           "praise",
           "roll_no",
+          "say_account_name",
           "simple",
           "style"
         ],
@@ -3659,10 +3670,13 @@
             "maxLength": 80,
             "type": "string"
           },
-          "name": {
-            "description": "The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own.",
-            "maxLength": 40,
-            "type": "string"
+          "nicknames": {
+            "description": "The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
           },
           "player": {
             "$ref": "#/components/schemas/VoicePlayer",
@@ -3675,6 +3689,10 @@
           },
           "roll_no": {
             "$ref": "#/components/schemas/VoiceRollNo"
+          },
+          "say_account_name": {
+            "description": "Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off.",
+            "type": "boolean"
           },
           "simple": {
             "description": "Very short sentences, one fact at a time. On unless it is turned off.",
@@ -3725,7 +3743,7 @@
             "type": "integer"
           },
           "name": {
-            "description": "The name to say.",
+            "description": "The name to say this turn: the account's own and the nicknames take turns.",
             "type": "string"
           },
           "space": {
@@ -26043,7 +26061,7 @@
     },
     "/api/voice/style": {
       "post": {
-        "description": "Change how the game speaks to the player: their name, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.",
+        "description": "Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.",
         "operationId": "post_api_voice_style",
         "requestBody": {
           "content": {
@@ -26051,6 +26069,11 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "add_nickname": {
+                    "description": "One more nickname, up to 40 characters, added to the ones that are there.",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
                   "ask_place_words": {
                     "description": "The question about a free stall, such as \"{name}, do you want the {space}?\", up to 160 characters. It must have {space} in it. Empty goes back to the game's own.",
                     "maxLength": 160,
@@ -26088,10 +26111,13 @@
                     "description": "true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on.",
                     "type": "boolean"
                   },
-                  "name": {
-                    "description": "The name to say, such as a first name, up to 40 characters. Empty goes back to the account's own.",
-                    "maxLength": 40,
-                    "type": "string"
+                  "nicknames": {
+                    "description": "The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
                   },
                   "player": {
                     "$ref": "#/components/schemas/VoicePlayer",
@@ -26104,6 +26130,10 @@
                   },
                   "roll_no": {
                     "$ref": "#/components/schemas/VoiceRollNo"
+                  },
+                  "say_account_name": {
+                    "description": "Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off.",
+                    "type": "boolean"
                   },
                   "simple": {
                     "description": "Very short sentences, one fact at a time. On unless it is turned off.",
@@ -26223,16 +26253,19 @@
                       ],
                       "type": "string"
                     },
-                    "say_name": {
-                      "description": "The name to say out loud. The account's own, unless its yes or no settings have another.",
-                      "type": "string"
+                    "say_names": {
+                      "description": "The names to say out loud: the account's own and its nicknames, as its yes or no settings have them.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
                     }
                   },
                   "required": [
                     "id",
                     "name",
                     "role",
-                    "say_name"
+                    "say_names"
                   ],
                   "type": "object"
                 }

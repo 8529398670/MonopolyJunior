@@ -580,20 +580,20 @@ mod tests {
 
 	#[test]
 	fn a_change_for_one_table_is_kept_or_dropped() {
-		let name = |name: &str| Change { name: Some( name.into() ) , ..Change::default() };
+		let name = |name: &str| Change { nicknames: Some( vec![ name.into() ] ) , ..Change::default() };
 		let mut settings = Settings::default();
 		settings.set_style( name( "Bee" ) , None );
 		settings.set_style( name( "Queen Bee" ) , Some( "g" ) );
-		assert_eq!( ( settings.style_at( "g" ).name , settings.style_at( "h" ).name ) , ( "Queen Bee".into() , "Bee".into() ) );
+		assert_eq!( ( settings.style_at( "g" ).nicknames.join( "," ) , settings.style_at( "h" ).nicknames.join( "," ) ) , ( "Queen Bee".into() , "Bee".into() ) );
 		let mut dropped = settings.clone();
 		dropped.settle_style( false );
-		assert_eq!( dropped.style_at( "g" ).name , "Bee" );
+		assert_eq!( dropped.style_at( "g" ).nicknames.join( "," ) , "Bee" );
 		settings.settle_style( true );
-		assert_eq!( settings.style_at( "h" ).name , "Queen Bee" );
+		assert_eq!( settings.style_at( "h" ).nicknames.join( "," ) , "Queen Bee" );
 		// A change from now on is also heard at the table with one of its own.
 		settings.set_style( name( "Bumble" ) , Some( "g" ) );
 		settings.set_style( name( "Bee" ) , None );
-		assert_eq!( settings.style_at( "g" ).name , "Bee" );
+		assert_eq!( settings.style_at( "g" ).nicknames.join( "," ) , "Bee" );
 	}
 
 	#[test]

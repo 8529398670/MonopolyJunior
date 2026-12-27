@@ -87,7 +87,8 @@ Look at `spoken_by` in every reply. It can change during a game.
 2. If `ask_after_ms` is above 0, wait that long first.
 3. Ask the first question in `questions`: a hello with the player's name, whose
    turn it is, and one full question. `ask` is a good example, and `other_asks`
-   has more. Ask only that one, then stop talking.
+   has more. Ask only that one, then stop talking. `account.say_names` has every
+   name the player goes by: use any of them.
 4. Leave quiet time for the answer: `pace.wait_ms`, if you can tell.
 5. If nothing came, ask again in other words, up to `pace.asks` times. Leave a
    little more quiet each time. `pace.asks` 0 means until the player answers.
@@ -220,7 +221,8 @@ that you made it easier, and never ask them which way they want it.
 
 | The helper says | Call |
 |---|---|
-| "Call her Bee" | `set_voice_style` with `name` |
+| "Call her Bee too" | `set_voice_style` with `add_nickname` |
+| "Call her only Bee" / "not Bee any more" | `set_voice_style` with `nicknames`, the whole list as it should be, and `say_account_name` `false` for only the nicknames |
 | "Be more cheerful" / "calmer" | `set_voice_style` with `energy` `excited` / `calm` |
 | "Encourage her more" / "just ask" | `set_voice_style` with `encouragement` `a_lot` / `style` `ask` |
 | "Say it like this: ..." | `set_voice_style` with `ask_roll_words` or `ask_place_words` |
