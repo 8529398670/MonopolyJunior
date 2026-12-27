@@ -42,6 +42,7 @@
 }
 .board-string { fill: none; stroke: #1d1538; stroke-width: 2.5; }
 
+.min-w-0 { min-width: 0; }
 .art-sheet { position: absolute; width: 0; height: 0; overflow: hidden; }
 .art, .art-face { width: 1.5rem; height: 1.5rem; flex: none; }
 .money { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -225,6 +226,7 @@
 /* ---- the side panel ---- */
 
 .play-pane-chat.active { display: flex; flex-direction: column; height: 100%; }
+.seat-request { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.35rem; }
 .chat-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0.25rem; }
 .chat-row { margin-bottom: 0.4rem; padding: 0.35rem 0.6rem; border-radius: var(--app-radius-sm); background: var(--app-nested); }
 .chat-row.is-mine { background: color-mix(in srgb, var(--app-accent) 12%, var(--app-surface)); }

@@ -2280,6 +2280,42 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Answer a seat request"
+      },
+      "description": "Answer someone who asked for a computer player's seat. Only the host or an admin may.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "accept": {
+            "description": "true gives them the seat, false turns them down.",
+            "type": "boolean"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "Who asked, from the table's requests.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accept",
+          "id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "answer_seat_request",
+      "route": "POST /api/games/{id}/seat-request/answer",
+      "title": "Answer a seat request"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -2294,6 +2330,33 @@
       "name": "cancel_my_login_link",
       "route": "POST /api/account/login-link/cancel",
       "title": "Stop your own login link working"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Stop asking for a seat"
+      },
+      "description": "Take back your request for a computer player's seat.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The table's id, from list_games.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "cancel_seat_request",
+      "route": "POST /api/games/{id}/seat-request/cancel",
+      "title": "Stop asking for a seat"
     },
     {
       "adminOnly": false,
@@ -2874,6 +2937,37 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Go back to a move"
+      },
+      "description": "Put the board back as it stood after any move in the game's history, to play on from there. The computer players wait until someone moves or resumes. Whoever may undo may.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "description": "A version from the game's history.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "name": "game_go_back",
+      "route": "POST /api/games/{id}/back",
+      "title": "Go back to a move"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Make a move"
       },
       "description": "Make your move: roll the die, or say where a free stall goes.",
@@ -3422,6 +3516,37 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Remove a player"
+      },
+      "description": "Take a person's seat away before the game starts. They can join again. Only the host or an admin may.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "user_id": {
+            "description": "The person's user_id, from the table's seats.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "name": "remove_player",
+      "route": "POST /api/games/{id}/players/remove",
+      "title": "Remove a player"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Rename your account"
       },
       "description": "Change your own display name (1-80 characters). expect, when given, is the name you think it has now; if someone changed it meanwhile the rename is refused with the current name, so nothing is overwritten unseen.",
@@ -3480,6 +3605,64 @@
       "name": "rename_game",
       "route": "POST /api/games/{id}/rename",
       "title": "Rename a table"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Ask for a computer player's seat"
+      },
+      "description": "Ask to play on for a computer player in a game that has started. It keeps playing until the host answers; the host gets the seat at once.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "seat": {
+            "description": "The computer player's seat, counted from 0.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seat"
+        ],
+        "type": "object"
+      },
+      "name": "request_seat",
+      "route": "POST /api/games/{id}/seat-request",
+      "title": "Ask for a computer player's seat"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restart the game"
+      },
+      "description": "Start a game over at the same table: same players and settings, everyone's money and stalls back to the start. A finished game can be restarted too. game_undo brings the old game back. Only the host or an admin may.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The table's id, from list_games.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "restart_game",
+      "route": "POST /api/games/{id}/restart",
+      "title": "Restart the game"
     },
     {
       "adminOnly": false,

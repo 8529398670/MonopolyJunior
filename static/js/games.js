@@ -10,6 +10,7 @@ const Games = {
 	parks: [ "amusement" , "clover" ],
 	rules: [ "standard" , "classic" ],
 	characterKey: "park.character",
+	lastKey: "park.new-game",
 
 	async init( me ) {
 		this.me = me;
@@ -23,6 +24,7 @@ const Games = {
 		this.fill( Dom.get( "game-rules" ) , this.rules , ( rules ) => this.rulesName( rules ) );
 		Dom.get( "game-pace" ).value = "2500";
 		Dom.get( "game-closing" ).value = "100";
+		this.recall();
 		this.renderCharacters();
 		Dom.onPress( Dom.get( "games-quick" ) , () => this.quick() );
 		Dom.onSubmit( Dom.get( "game-form" ) , ( event ) => { event.preventDefault(); return this.create(); } );
@@ -56,6 +58,18 @@ const Games = {
 
 	defaultName() { return Words.fill( "games.default_name" , { name: this.me.display_name } ).slice( 0 , 60 ); },
 
+	// The settings of the last table opened in this browser.
+	recall() {
+		let last = null;
+		try { last = JSON.parse( window.localStorage.getItem( this.lastKey ) ); } catch ( error ) { /* the usual ones */ }
+		if ( !last ) return;
+		const players = Dom.get( "game-players-" + last.max_players );
+		if ( players ) players.checked = true;
+		[ [ "game-park" , this.parks , last.park ] , [ "game-rules" , this.rules , last.rules ] , [ "game-closing" , this.closings , last.closing ] , [ "game-pace" , this.paces , last.pace_ms ] ].forEach( ( [ id , values , value ] ) => {
+			if ( values.includes( value ) ) Dom.get( id ).value = String( value );
+		} );
+	},
+
 	// Straight into a game with two computer players.
 	async quick() {
 		try {
@@ -72,15 +86,16 @@ const Games = {
 	async create() {
 		const picked = document.querySelector( '[name="game-players"]:checked' );
 		try {
-			const game = ( await Api.createGame( {
-				name: Dom.get( "game-name" ).value.trim() || this.defaultName(),
+			const settings = {
 				max_players: Number( picked.value ),
 				closing: Number( Dom.get( "game-closing" ).value ),
 				park: Dom.get( "game-park" ).value,
 				rules: Dom.get( "game-rules" ).value,
 				pace_ms: Number( Dom.get( "game-pace" ).value ),
-				character: this.character,
-			} ) ).game;
+			};
+			const name = Dom.get( "game-name" ).value.trim() || this.defaultName();
+			const game = ( await Api.createGame( Object.assign( { name: name , character: this.character } , settings ) ) ).game;
+			try { window.localStorage.setItem( this.lastKey , JSON.stringify( settings ) ); } catch ( error ) { /* this visit only */ }
 			Dom.get( "game-name" ).value = "";
 			Nav.go( "/games/" + game.id );
 		} catch ( error ) {
@@ -102,7 +117,17 @@ const Games = {
 		this.render();
 	},
 
+	// Computer players change a table every few seconds: a menu someone has open
+	// is left alone, and the list catches up when it closes.
 	render() {
+		const list = Dom.get( "games-list" );
+		if ( list.querySelector( ".dropdown-menu.show" ) ) {
+			if ( !this.waiting ) list.addEventListener( "hidden.bs.dropdown" , () => window.setTimeout( () => { this.waiting = false; this.render(); } ) , { once: true } );
+			this.waiting = true;
+			return;
+		}
+		const focused = list.contains( document.activeElement ) ? document.activeElement.closest( ".game-row" ) : null;
+		const toggle = focused && document.activeElement.classList.contains( "row-menu-toggle" );
 		const groups = [ "playing" , "lobby" , "finished" ];
 		Dom.show( Dom.get( "games-empty" ) , this.rows.length === 0 );
 		Dom.show( Dom.get( "games-more" ) , this.next != null );
@@ -114,6 +139,10 @@ const Games = {
 				Dom.el( "ul" , { class: "games-grid" , children: rows.map( ( game ) => this.row( game ) ) } ),
 			] } ) ] } );
 		} ).filter( Boolean ) );
+		if ( !focused ) return;
+		const row = Dom.all( "#games-list .game-row" ).find( ( each ) => each.dataset.key === focused.dataset.key );
+		const back = row && row.querySelector( toggle ? ".row-menu-toggle" : "a" );
+		if ( back ) back.focus( { preventScroll: true } );
 	},
 
 	row( game ) {
@@ -123,8 +152,7 @@ const Games = {
 		if ( game.status === "finished" ) label = "games.look";
 		else if ( mine ) label = "games.continue";
 		else if ( open ) label = "games.open";
-		const manage = game.host_id === this.me.id || App.isAdmin( this.me );
-		return Dom.el( "li" , { class: "game-row" , children: [
+		return Dom.el( "li" , { class: "game-row" , attrs: { "data-key": game.id } , children: [
 			Dom.el( "div" , { class: "min-w-0 flex-grow-1" , children: [
 				Dom.el( "div" , { class: "fw-semibold text-truncate" , text: game.name } ),
 				Dom.el( "div" , { class: "game-faces" , children: game.seats.map( ( seat ) => {
@@ -138,16 +166,80 @@ const Games = {
 			] } ),
 			Dom.el( "div" , { class: "d-flex align-items-center gap-2" , children: [
 				Dom.el( "a" , { class: "btn " + ( mine || open ? "btn-primary" : "btn-outline-primary" ) , text: I18n.get( label ) , attrs: { href: "/games/" + game.id , "aria-label": I18n.get( label ) + ": " + game.name } } ),
-				manage && game.status !== "playing" && Dom.el( "button" , { class: "btn btn-outline-danger" , attrs: { type: "button" , "data-write": "" , "aria-label": Words.fill( "games.delete_named" , { name: game.name } ) } , children: [ Dom.el( "i" , { class: "bi bi-trash" , attrs: { "aria-hidden": "true" } } ) ] , on: { click: () => this.remove( game ) } } ),
+				this.canManage( game ) && this.menu( game , () => this.refresh() ),
 			].filter( Boolean ) } ),
 		] } );
 	},
 
+	// ---- managing a table, from the list and from the table itself ---------------
+
+	canManage( game ) { return game.host_id === this.me.id || App.isAdmin( this.me ); },
+
+	// What its host or an admin may do to a table, behind one button. done runs
+	// after each change but a delete, which answers for itself.
+	menu( game , done ) {
+		const item = ( label , run , danger ) => Dom.el( "button" , { class: danger ? "btn-outline-danger" : "" , text: I18n.get( label ) , attrs: { type: "button" , "data-write": "" } , on: { click: run } } );
+		const holder = Dom.rowMenu( game.name , [
+			item( "play.rename" , () => this.rename( game , done ) ),
+			game.status !== "lobby" && item( "play.restart" , () => this.restart( game , done ) ),
+			game.status === "playing" && item( "play.end" , () => this.end( game , done ) , true ),
+			item( "play.delete" , async () => {
+				if ( await this.remove( game ) && Nav.current() === "play" ) Nav.go( "/games" );
+			} , true ),
+		].filter( Boolean ) );
+		holder.setAttribute( "data-write" , "" );
+		return holder;
+	},
+
+	async rename( game , done ) {
+		const to = async ( name ) => { await Api.gameDo( game.id , "rename" , { name: name } ); await done(); };
+		const before = game.name;
+		await Dom.form( {
+			title: I18n.get( "play.rename" ),
+			fields: [ { name: "name" , label: I18n.get( "games.name_label" ) , value: before , required: true , maxLength: 60 } ],
+			save: async ( values ) => {
+				const name = values.name.trim();
+				if ( name === before ) return;
+				await to( name );
+				Undo.record( { label: I18n.get( "undo.rename_game" ) , toast: true , undo: () => to( before ) , redo: () => to( name ) } );
+			},
+		} );
+	},
+
+	async act( game , what , done , body ) {
+		let out = null;
+		try {
+			out = await Api.gameDo( game.id , what , body );
+		} catch ( error ) {
+			App.showError( error.message );
+			return null;
+		}
+		await done();
+		return out;
+	},
+
+	async restart( game , done ) {
+		if ( !( await Dom.confirm( Words.fill( "play.restart_confirm" , { name: game.name } ) ) ) ) return;
+		const out = await this.act( game , "restart" , done );
+		if ( !out ) return;
+		// Back to the board it had, whoever has moved since. A game somebody ended
+		// by hand cannot be gone back to.
+		const text = Words.fill( "play.restarted_toast" , { name: game.name } );
+		if ( out.game.can_undo ) Dom.toast( text , "ok" , { text: I18n.get( "undo.button" ) , run: () => this.act( game , "back" , done , { version: out.view.version - 1 } ) } );
+		else Dom.toast( text , "ok" );
+	},
+
+	async end( game , done ) {
+		if ( await Dom.confirm( Words.fill( "play.end_confirm" , { name: game.name } ) ) ) await this.act( game , "end" , done );
+	},
+
 	// Deleted tables can be put back for ten minutes: the toast's Undo does.
+	// Only a game still being played is asked about first.
 	async remove( game ) {
+		if ( game.status === "playing" && !( await Dom.confirm( Words.fill( "play.delete_confirm" , { name: game.name } ) ) ) ) return false;
 		try {
 			await Undo.run( {
-				label: Words.fill( "games.delete_named" , { name: game.name } ),
+				label: I18n.get( "undo.deleted_game" ),
 				screen: "games",
 				toast: true,
 				do: () => Api.gameDo( game.id , "delete" ),

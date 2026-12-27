@@ -4,6 +4,7 @@
 //! rules state moved on, that version's history in one transaction.
 
 mod history;
+mod seats;
 #[cfg( test )]
 mod tests;
 mod undo;
@@ -20,7 +21,8 @@ use crate::errors::{ Refusal , Result , code , conflict , forbidden , invalid_fi
 use crate::time::Time;
 
 pub use history::{ Step , steps , view_at };
-pub use undo::{ Undo , redo_move , resume , undo_move };
+pub use seats::{ SeatRequest , answer_seat , ask_seat , cancel_ask , remove_player , set_seat_bot };
+pub use undo::{ Undo , go_back , redo_move , resume , undo_move };
 
 pub const NAME_MAX_CHARS: usize = 60;
 /// How long a move stays up before a computer player's next, in milliseconds.
@@ -74,6 +76,9 @@ pub struct Game {
 	pub undo: Undo,
 	/// Everyone seated may undo, not only the host.
 	pub undo_all: bool,
+	/// People who want a computer player's seat, oldest first.
+	#[serde( default )]
+	pub requests: Vec<SeatRequest>,
 	/// The table made from this one by "play again".
 	pub next_id: Option<String>,
 	/// Goes up with every change, so a page can ask whether it is behind.
@@ -165,6 +170,19 @@ impl Game {
 			human: None,
 		} );
 		Ok( () )
+	}
+
+	fn seat_infos( &self ) -> Vec<SeatInfo> {
+		self.seats
+			.iter()
+			.map( |seat| SeatInfo {
+				user_id: seat.user_id,
+				name: seat.name.clone(),
+				character: seat.character.clone(),
+				bot: seat.bot,
+				level: seat.level.clone(),
+			} )
+			.collect()
 	}
 
 	fn after_move( &mut self , before: u64 ) {
@@ -282,6 +300,7 @@ pub fn create( tx: &Tx , user_id: u64 , new: NewGame ) -> Result<Game> {
 		state: None,
 		undo: Undo::default(),
 		undo_all: false,
+		requests: Vec::new(),
 		next_id: None,
 		rev: 1,
 		created_at: now,
@@ -373,18 +392,7 @@ pub fn start( tx: &Tx , id: &str , by: &By ) -> Result<Game> {
 		if game.seats.len() < MIN_PLAYERS {
 			return Err( conflict( "a game needs at least 2 players" ).into() );
 		}
-		let seats: Vec<SeatInfo> = game
-			.seats
-			.iter()
-			.map( |seat| SeatInfo {
-				user_id: seat.user_id,
-				name: seat.name.clone(),
-				character: seat.character.clone(),
-				bot: seat.bot,
-				level: seat.level.clone(),
-			} )
-			.collect();
-		game.state = Some( State::new( &mut SystemDice , &seats , game.closing , game.park , game.rules ) );
+		game.state = Some( State::new( &mut SystemDice , &game.seat_infos() , game.closing , game.park , game.rules ) );
 		game.status = Status::Playing;
 		game.after_move( 0 );
 		Ok( () )
@@ -422,6 +430,21 @@ pub fn bot_step( tx: &Tx , id: &str ) -> Result<Option<Game>> {
 		Ok( () )
 	} )
 	.map( Some )
+}
+
+/// Starts a game over at the same table, with the same players and settings.
+/// Works on a finished game too. Undo brings the old game back.
+pub fn restart( tx: &Tx , id: &str , by: &By , by_name: &str ) -> Result<Game> {
+	host_change( tx , id , by , |game| {
+		let seats = game.seat_infos();
+		let state = game.state.as_mut().ok_or_else( || conflict( "this game has not started yet" ) )?;
+		let before = state.version;
+		state.restart( &mut SystemDice , &seats , by_name );
+		game.status = Status::Playing;
+		game.next_id = None;
+		game.after_move( before );
+		Ok( () )
+	} )
 }
 
 /// Stops a game with no winner. It stays, to be looked at.
@@ -463,31 +486,6 @@ pub fn set_options( tx: &Tx , id: &str , by: &By , options: Options ) -> Result<
 				state.closing = closing;
 			}
 		}
-		Ok( () )
-	} )
-}
-
-/// Hands a person's seat to a bot in the middle of a game, or gives it back.
-pub fn set_seat_bot( tx: &Tx , id: &str , by: &By , seat: usize , bot: bool , by_name: &str ) -> Result<Game> {
-	host_change( tx , id , by , |game| {
-		game.must_be( Status::Playing )?;
-		let bot_id = game.free_bot_id();
-		let taken = game.seats.get_mut( seat ).ok_or_else( || not_found( "there is no such seat" ) )?;
-		if bot {
-			if taken.bot {
-				return Err( conflict( "that seat is already played by a bot" ).into() );
-			}
-			taken.human = Some( std::mem::replace( &mut taken.user_id , bot_id ) );
-			taken.level = "normal".into();
-		} else {
-			taken.user_id = taken.human.take().ok_or_else( || conflict( "nobody had that seat before the bot" ) )?;
-			taken.level.clear();
-		}
-		taken.bot = bot;
-		let ( user_id , level ) = ( taken.user_id , taken.level.clone() );
-		let state = game.state_mut()?;
-		state.players[ seat ].level = level;
-		state.set_seat_bot( seat , bot , user_id , by_name );
 		Ok( () )
 	} )
 }

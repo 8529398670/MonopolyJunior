@@ -4473,6 +4473,7 @@ Change a message of your own.
 | GET | [`/api/games/{id}`](#get-apigamesid) | See a table | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/again`](#post-apigamesidagain) | Play again | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/autoplay`](#post-apigamesidautoplay) | Turn autoplay on or off | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/back`](#post-apigamesidback) | Go back to a move | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/bots/add`](#post-apigamesidbotsadd) | Add a computer player | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/bots/remove`](#post-apigamesidbotsremove) | Remove a computer player | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/character`](#post-apigamesidcharacter) | Choose your character | browser session or API key, anyone signed in |
@@ -4484,11 +4485,16 @@ Change a message of your own.
 | POST | [`/api/games/{id}/leave`](#post-apigamesidleave) | Leave a table | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/move`](#post-apigamesidmove) | Make a move | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/options`](#post-apigamesidoptions) | Change a table's options | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/players/remove`](#post-apigamesidplayersremove) | Remove a player | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/redo`](#post-apigamesidredo) | Redo a move | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/rename`](#post-apigamesidrename) | Rename a table | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/restart`](#post-apigamesidrestart) | Restart the game | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/restore`](#post-apigamesidrestore) | Restore a table | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/resume`](#post-apigamesidresume) | Resume after an undo | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/seat-bot`](#post-apigamesidseat-bot) | Hand a seat to the computer | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/seat-request`](#post-apigamesidseat-request) | Ask for a computer player's seat | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/seat-request/answer`](#post-apigamesidseat-requestanswer) | Answer a seat request | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/seat-request/cancel`](#post-apigamesidseat-requestcancel) | Stop asking for a seat | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/start`](#post-apigamesidstart) | Start the game | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/undo`](#post-apigamesidundo) | Undo a move | browser session or API key, anyone signed in |
 
@@ -4661,6 +4667,39 @@ Have the computer play your seat for you, or take it back.
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `on` | boolean | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | [`Game`](#game) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+
+### POST /api/games/{id}/back
+
+Go back to a move
+
+Put the board back as it stood after any move in the game's history, to play on from there. The computer players wait until someone moves or resumes. Whoever may undo may.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`game_go_back`](mcp.md#game_go_back) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `version` | integer | yes |  | A version from the game's history. |
 
 **Reply 200**: Success
 
@@ -5014,6 +5053,39 @@ Change a table's options at any time; what is left out stays. Only the host or a
 | `ok` | boolean | yes |  |  |
 | `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
 
+### POST /api/games/{id}/players/remove
+
+Remove a player
+
+Take a person's seat away before the game starts. They can join again. Only the host or an admin may.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`remove_player`](mcp.md#remove_player) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `user_id` | integer | yes |  | The person's user_id, from the table's seats. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | [`Game`](#game) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+
 ### POST /api/games/{id}/redo
 
 Redo a move
@@ -5070,6 +5142,38 @@ Give a table a new name. Only the host or an admin may.
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `name` | string | yes | at most 60 characters | The new name, 1 to 60 characters. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | [`Game`](#game) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+
+### POST /api/games/{id}/restart
+
+Restart the game
+
+Start a game over at the same table: same players and settings, everyone's money and stalls back to the start. A finished game can be restarted too. game_undo brings the old game back. Only the host or an admin may.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`restart_game`](mcp.md#restart_game) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters | The table's id, from list_games. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Reply 200**: Success
 
@@ -5168,6 +5272,105 @@ Hand the seat of someone who has gone away to a computer player, or give it back
 | `bot` | boolean | yes |  | true hands the seat to a computer player, false gives it back to its person. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `seat` | integer | yes |  | The seat, counted from 0. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | [`Game`](#game) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+
+### POST /api/games/{id}/seat-request
+
+Ask for a computer player's seat
+
+Ask to play on for a computer player in a game that has started. It keeps playing until the host answers; the host gets the seat at once.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`request_seat`](mcp.md#request_seat) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `seat` | integer | yes |  | The computer player's seat, counted from 0. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | [`Game`](#game) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+
+### POST /api/games/{id}/seat-request/answer
+
+Answer a seat request
+
+Answer someone who asked for a computer player's seat. Only the host or an admin may.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`answer_seat_request`](mcp.md#answer_seat_request) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `accept` | boolean | yes |  | true gives them the seat, false turns them down. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `user_id` | integer | yes |  | Who asked, from the table's requests. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `game` | [`Game`](#game) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+| `view` | [`GameView`](#gameview) or null | yes |  | The board as you see it, or null in a lobby. |
+
+### POST /api/games/{id}/seat-request/cancel
+
+Stop asking for a seat
+
+Take back your request for a computer player's seat.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`cancel_seat_request`](mcp.md#cancel_seat_request) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters | The table's id, from list_games. |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 
 **Reply 200**: Success
 
@@ -5789,6 +5992,7 @@ The shapes the routes above refer to by name.
 | `next_id` | string or null | yes |  | The table made by "play again", once there is one. |
 | `pace_ms` | integer | yes |  | How long each move stays up before a computer player's next, in milliseconds. |
 | `park` | [`GamePark`](#gamepark) | yes |  | The park it is played in; get_board has its spaces. |
+| `requests` | array of [`SeatRequest`](#seatrequest) | yes |  | People asking to take a computer player's seat; the host answers with answer_seat_request. |
 | `rev` | integer | yes |  | Goes up with every change to the table. |
 | `rules` | [`GameRules`](#gamerules) | yes |  | The rules it is played by: standard (2006) or classic (1990). |
 | `seats` | array of [`GameSeat`](#gameseat) | yes |  |  |
@@ -5848,7 +6052,7 @@ String.
 | `at` | string (date-time) | yes |  |  |
 | `log` | array of object | yes |  |  |
 | `log[].args` | any | yes |  | The details, by kind: amounts, spaces by their place in the park and seats. |
-| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
+| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
@@ -5865,7 +6069,7 @@ String.
 | `legal.roll` | boolean | yes |  |  |
 | `log` | array of object | yes |  |  |
 | `log[].args` | any | yes |  | The details, by kind: amounts, spaces by their place in the park and seats. |
-| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off. |
+| `log[].kind` | string | yes |  | started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off. |
 | `log[].n` | integer | yes |  |  |
 | `log[].seat` | integer or null | yes |  | The seat that did it, or null for the table. |
 | `log[].v` | integer | yes |  | The version of the game this line's move made. |
@@ -6166,6 +6370,14 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `credential` | string | yes |  | The key's new credential, shown in this response only. The old one stopped working. |
+
+### SeatRequest
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `name` | string | yes |  |  |
+| `seat` | integer | yes |  | The seat they asked for, counted from 0. |
+| `user_id` | integer | yes |  |  |
 
 ### Session
 

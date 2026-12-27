@@ -58,7 +58,9 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`admin_switch_on_invite_link`](#admin_switch_on_invite_link) | [`POST /api/admin/invite-links/{link_id}/switch-on`](api.md#post-apiadmininvite-linkslink_idswitch-on) | admin keys | Switch an invite link back on (admin) |
 | [`admin_switch_on_invite_link_bulk`](#admin_switch_on_invite_link_bulk) | [`POST /api/bulk/admin/invite-links/switch-on`](api.md#post-apibulkadmininvite-linksswitch-on) | admin keys | Switch an invite link back on, for many at once (admin) |
 | [`admin_sync_mirror`](#admin_sync_mirror) | [`POST /api/admin/mirrors/{mirror_id}/sync`](api.md#post-apiadminmirrorsmirror_idsync) | admin keys | Bring a mirror up to date now (admin) |
+| [`answer_seat_request`](#answer_seat_request) | [`POST /api/games/{id}/seat-request/answer`](api.md#post-apigamesidseat-requestanswer) | any key | Answer a seat request |
 | [`cancel_my_login_link`](#cancel_my_login_link) | [`POST /api/account/login-link/cancel`](api.md#post-apiaccountlogin-linkcancel) | any key | Stop your own login link working |
+| [`cancel_seat_request`](#cancel_seat_request) | [`POST /api/games/{id}/seat-request/cancel`](api.md#post-apigamesidseat-requestcancel) | any key | Stop asking for a seat |
 | [`create_game`](#create_game) | [`POST /api/games`](api.md#post-apigames) | any key | Open a table |
 | [`create_my_login_link`](#create_my_login_link) | [`POST /api/account/login-link`](api.md#post-apiaccountlogin-link) | any key | A login link for yourself |
 | [`delete_game`](#delete_game) | [`POST /api/games/{id}/delete`](api.md#post-apigamesiddelete) | any key | Delete a table |
@@ -75,6 +77,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
+| [`game_go_back`](#game_go_back) | [`POST /api/games/{id}/back`](api.md#post-apigamesidback) | any key | Go back to a move |
 | [`game_move`](#game_move) | [`POST /api/games/{id}/move`](api.md#post-apigamesidmove) | any key | Make a move |
 | [`game_redo`](#game_redo) | [`POST /api/games/{id}/redo`](api.md#post-apigamesidredo) | any key | Redo a move |
 | [`game_undo`](#game_undo) | [`POST /api/games/{id}/undo`](api.md#post-apigamesidundo) | any key | Undo a move |
@@ -93,8 +96,11 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
 | [`play_again`](#play_again) | [`POST /api/games/{id}/again`](api.md#post-apigamesidagain) | any key | Play again |
 | [`remove_bot`](#remove_bot) | [`POST /api/games/{id}/bots/remove`](api.md#post-apigamesidbotsremove) | any key | Remove a computer player |
+| [`remove_player`](#remove_player) | [`POST /api/games/{id}/players/remove`](api.md#post-apigamesidplayersremove) | any key | Remove a player |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`rename_game`](#rename_game) | [`POST /api/games/{id}/rename`](api.md#post-apigamesidrename) | any key | Rename a table |
+| [`request_seat`](#request_seat) | [`POST /api/games/{id}/seat-request`](api.md#post-apigamesidseat-request) | any key | Ask for a computer player's seat |
+| [`restart_game`](#restart_game) | [`POST /api/games/{id}/restart`](api.md#post-apigamesidrestart) | any key | Restart the game |
 | [`restore_game`](#restore_game) | [`POST /api/games/{id}/restore`](api.md#post-apigamesidrestore) | any key | Restore a table |
 | [`resume_game`](#resume_game) | [`POST /api/games/{id}/resume`](api.md#post-apigamesidresume) | any key | Resume after an undo |
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
@@ -975,6 +981,24 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 |---|---|---|---|---|
 | `mirror_id` | integer | yes | at least 1 | The mirror's id, from GET /api/admin/mirrors (admin_list_mirrors over MCP). |
 
+## answer_seat_request
+
+Answer someone who asked for a computer player's seat. Only the host or an admin may.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/seat-request/answer`](api.md#post-apigamesidseat-requestanswer) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `accept` | boolean | yes |  | true gives them the seat, false turns them down. |
+| `id` | string | yes | at least 1 characters |  |
+| `user_id` | integer | yes |  | Who asked, from the table's requests. |
+
 ## cancel_my_login_link
 
 Void your account's live login link without making a new one. Devices it already signed in stay signed in. Answers with removed: 0 or 1.
@@ -989,6 +1013,22 @@ Void your account's live login link without making a new one. Devices it already
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+
+## cancel_seat_request
+
+Take back your request for a computer player's seat.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/seat-request/cancel`](api.md#post-apigamesidseat-requestcancel) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters | The table's id, from list_games. |
 
 ## create_game
 
@@ -1267,6 +1307,23 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 | `name` | string | yes |  |  |
 | `size` | integer | yes | at least 0 |  |
 | `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
+
+## game_go_back
+
+Put the board back as it stood after any move in the game's history, to play on from there. The computer players wait until someone moves or resumes. Whoever may undo may.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/back`](api.md#post-apigamesidback) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters |  |
+| `version` | integer | yes |  | A version from the game's history. |
 
 ## game_move
 
@@ -1569,6 +1626,23 @@ Take a computer player's seat away before the game starts. Only the host may.
 | `id` | string | yes | at least 1 characters |  |
 | `user_id` | integer | yes |  | The computer player's user_id, from the table's seats. |
 
+## remove_player
+
+Take a person's seat away before the game starts. They can join again. Only the host or an admin may.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/players/remove`](api.md#post-apigamesidplayersremove) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters |  |
+| `user_id` | integer | yes |  | The person's user_id, from the table's seats. |
+
 ## rename_account
 
 Change your own display name (1-80 characters). expect, when given, is the name you think it has now; if someone changed it meanwhile the rename is refused with the current name, so nothing is overwritten unseen.
@@ -1602,6 +1676,39 @@ Give a table a new name. Only the host or an admin may.
 |---|---|---|---|---|
 | `id` | string | yes | at least 1 characters |  |
 | `name` | string | yes | at most 60 characters | The new name, 1 to 60 characters. |
+
+## request_seat
+
+Ask to play on for a computer player in a game that has started. It keeps playing until the host answers; the host gets the seat at once.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/seat-request`](api.md#post-apigamesidseat-request) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters |  |
+| `seat` | integer | yes |  | The computer player's seat, counted from 0. |
+
+## restart_game
+
+Start a game over at the same table: same players and settings, everyone's money and stalls back to the start. A finished game can be restarted too. game_undo brings the old game back. Only the host or an admin may.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/restart`](api.md#post-apigamesidrestart) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters | The table's id, from list_games. |
 
 ## restore_game
 

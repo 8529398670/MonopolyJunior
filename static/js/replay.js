@@ -15,6 +15,7 @@ const Replay = {
 		Dom.get( "replay-last" ).addEventListener( "click" , () => this.go( this.steps.length - 1 ) );
 		Dom.get( "replay-play" ).addEventListener( "click" , () => this.toggle() );
 		Dom.get( "replay-exit" ).addEventListener( "click" , () => this.exit() );
+		Dom.onPress( Dom.get( "replay-from-here" ) , () => this.fromHere() );
 		Dom.get( "replay-range" ).addEventListener( "input" , ( event ) => this.go( Number( event.target.value ) ) );
 	},
 
@@ -60,6 +61,9 @@ const Replay = {
 		this.at = to;
 		Dom.get( "replay-range" ).value = to;
 		Dom.text( Dom.get( "replay-count" ) , Words.fill( "replay.count" , { at: to + 1 , of: this.steps.length } ) );
+		// Not from where the game is now, nor in one somebody ended.
+		const game = Play.game;
+		Dom.show( Dom.get( "replay-from-here" ) , Boolean( game && game.may_undo && ( game.can_undo || game.can_redo ) && Table.live && this.steps[ to ].version !== Table.live.version ) );
 		if ( walk ) Table.play( view );
 		else Table.snap( view );
 	},
@@ -105,6 +109,14 @@ const Replay = {
 		this.asked += 1;
 		Table.replaying = false;
 		Dom.show( Dom.get( "replay-bar" ) , false );
+	},
+
+	// Takes the game itself back to the move being looked at.
+	async fromHere() {
+		this.pause();
+		const version = this.steps[ this.at ].version;
+		if ( !( await Dom.confirm( Words.fill( "replay.from_here_confirm" , { at: this.at + 1 } ) ) ) || !Table.replaying ) return;
+		if ( await Play.act( "back" , { version: version } ) ) this.exit();
 	},
 
 	exit() {

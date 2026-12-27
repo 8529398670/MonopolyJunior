@@ -490,6 +490,13 @@
             "$ref": "#/components/schemas/GamePark",
             "description": "The park it is played in; get_board has its spaces."
           },
+          "requests": {
+            "description": "People asking to take a computer player's seat; the host answers with answer_seat_request.",
+            "items": {
+              "$ref": "#/components/schemas/SeatRequest"
+            },
+            "type": "array"
+          },
           "rev": {
             "description": "Goes up with every change to the table.",
             "type": "integer"
@@ -530,6 +537,7 @@
           "next_id",
           "pace_ms",
           "park",
+          "requests",
           "rev",
           "rules",
           "seats",
@@ -683,7 +691,7 @@
                   "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
-                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
+                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.",
                   "type": "string"
                 },
                 "n": {
@@ -762,7 +770,7 @@
                   "description": "The details, by kind: amounts, spaces by their place in the park and seats."
                 },
                 "kind": {
-                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot, seat_person, auto_on or auto_off.",
+                  "description": "started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle, well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back, restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.",
                   "type": "string"
                 },
                 "n": {
@@ -1983,6 +1991,26 @@
         },
         "required": [
           "credential"
+        ],
+        "type": "object"
+      },
+      "SeatRequest": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "seat": {
+            "description": "The seat they asked for, counted from 0.",
+            "type": "integer"
+          },
+          "user_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "seat",
+          "user_id"
         ],
         "type": "object"
       },
@@ -12266,6 +12294,116 @@
         ]
       }
     },
+    "/api/games/{id}/back": {
+      "post": {
+        "description": "Put the board back as it stood after any move in the game's history, to play on from there. The computer players wait until someone moves or resumes. Whoever may undo may.",
+        "operationId": "post_api_games_id_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "A version from the game's history.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Go back to a move",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
     "/api/games/{id}/bots/add": {
       "post": {
         "description": "Seat a computer player before the game starts. Only the host may.",
@@ -13730,6 +13868,116 @@
         ]
       }
     },
+    "/api/games/{id}/players/remove": {
+      "post": {
+        "description": "Take a person's seat away before the game starts. They can join again. Only the host or an admin may.",
+        "operationId": "post_api_games_id_players_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "description": "The person's user_id, from the table's seats.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "user_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Remove a player",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
     "/api/games/{id}/redo": {
       "post": {
         "description": "Make the move the latest undo took back again, with the same roll.",
@@ -13937,6 +14185,110 @@
           }
         ],
         "summary": "Rename a table",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/restart": {
+      "post": {
+        "description": "Start a game over at the same table: same players and settings, everyone's money and stalls back to the start. A finished game can be restarted too. game_undo brings the old game back. Only the host or an admin may.",
+        "operationId": "post_api_games_id_restart",
+        "parameters": [
+          {
+            "description": "The table's id, from list_games.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Restart the game",
         "tags": [
           "Games"
         ]
@@ -14260,6 +14612,332 @@
           }
         ],
         "summary": "Hand a seat to the computer",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/seat-request": {
+      "post": {
+        "description": "Ask to play on for a computer player in a game that has started. It keeps playing until the host answers; the host gets the seat at once.",
+        "operationId": "post_api_games_id_seat_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "seat": {
+                    "description": "The computer player's seat, counted from 0.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "seat"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Ask for a computer player's seat",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/seat-request/answer": {
+      "post": {
+        "description": "Answer someone who asked for a computer player's seat. Only the host or an admin may.",
+        "operationId": "post_api_games_id_seat_request_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accept": {
+                    "description": "true gives them the seat, false turns them down.",
+                    "type": "boolean"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "user_id": {
+                    "description": "Who asked, from the table's requests.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "accept",
+                  "user_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Answer a seat request",
+        "tags": [
+          "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/seat-request/cancel": {
+      "post": {
+        "description": "Take back your request for a computer player's seat.",
+        "operationId": "post_api_games_id_seat_request_cancel",
+        "parameters": [
+          {
+            "description": "The table's id, from list_games.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "game": {
+                      "$ref": "#/components/schemas/Game"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "view": {
+                      "description": "The board as you see it, or null in a lobby.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/GameView"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "ok",
+                    "view"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop asking for a seat",
         "tags": [
           "Games"
         ]

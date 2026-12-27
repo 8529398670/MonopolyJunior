@@ -23,6 +23,7 @@ const Words = {
 			space: args.space == null ? "" : Board.name( args.space ),
 			to: typeof args.to === "number" ? ( entry.kind === "moved" ? Board.name( args.to ) : who( args.to ) ) : "",
 			by: args.by || "",
+			was: args.was || "",
 			rounds: args.rounds,
 			cash: args.cash,
 			pair: args.free_stall == null ? "" : pair( args.free_stall ),

@@ -8,7 +8,7 @@ use crate::engine::{ Action , Park , Rules , View , view_for };
 use crate::errors::{ Result , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
-use crate::models::games::{ self , Game , NewGame , Options , Seat , Status , Step };
+use crate::models::games::{ self , Game , NewGame , Options , Seat , SeatRequest , Status , Step };
 use crate::tables;
 use crate::time::Time;
 
@@ -38,6 +38,8 @@ pub struct GameRow {
 	pub can_redo: bool,
 	/// Whether the computer players wait after an undo, until someone moves or resumes.
 	pub held: bool,
+	/// People asking to take a computer player's seat; the host answers with answer_seat_request.
+	pub requests: Vec<SeatRequest>,
 	/// The table made by "play again", once there is one.
 	pub next_id: Option<String>,
 	/// Goes up with every change to the table.
@@ -63,6 +65,7 @@ fn row( game: &Game , user_id: u64 ) -> GameRow {
 		can_undo: game.undo.can_undo(),
 		can_redo: game.undo.can_redo(),
 		held: game.undo.held && game.bot_has_move(),
+		requests: game.open_requests(),
 		next_id: game.next_id.clone(),
 		rev: game.rev,
 		created_at: game.created_at,
@@ -305,6 +308,17 @@ fn game_move( c: &Ctx , input: MoveIn ) -> Result<GameOut> {
 	change( c , |tx| games::play( tx , &input.id , user_id , input.version , action ) )
 }
 
+/// Start a game over at the same table: same players and settings, everyone's money and stalls back to
+/// the start. A finished game can be restarted too. game_undo brings the old game back. Only the host or
+/// an admin may.
+#[route( "POST /api/games/{id}/restart" , summary = "Restart the game" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "restart_game" , destructive )]
+fn restart_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let ( by , name ) = who( c )?;
+	let out = change( c , |tx| games::restart( tx , &input.id , &by , &name ) )?;
+	note( c , "restarted a game" , &input.id , Value::Null );
+	Ok( out )
+}
+
 /// Stop a game with no winner. It stays, to be looked at. Only the host or an admin may.
 #[route( "POST /api/games/{id}/end" , summary = "End the game" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "end_game" , destructive )]
 fn end_game( c: &Ctx , input: GameIn ) -> Result<GameOut> {
@@ -396,6 +410,65 @@ fn remove_bot( c: &Ctx , input: RemoveBotIn ) -> Result<GameOut> {
 }
 
 #[schema]
+pub struct RemovePlayerIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The person's user_id, from the table's seats.
+	pub user_id: u64,
+}
+
+/// Take a person's seat away before the game starts. They can join again. Only the host or an admin may.
+#[route( "POST /api/games/{id}/players/remove" , summary = "Remove a player" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "remove_player" )]
+fn remove_player( c: &Ctx , input: RemovePlayerIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	let out = change( c , |tx| games::remove_player( tx , &input.id , &by , input.user_id ) )?;
+	note( c , "removed a player" , &input.id , json!( { "user_id": input.user_id } ) );
+	Ok( out )
+}
+
+#[schema]
+pub struct AskSeatIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The computer player's seat, counted from 0.
+	pub seat: usize,
+}
+
+/// Ask to play on for a computer player in a game that has started. It keeps playing until the host
+/// answers; the host gets the seat at once.
+#[route( "POST /api/games/{id}/seat-request" , summary = "Ask for a computer player's seat" , tag = "Games" , errors = [ 404 , 409 ] , mcp = "request_seat" )]
+fn request_seat( c: &Ctx , input: AskSeatIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	change( c , |tx| games::ask_seat( tx , &input.id , user_id , input.seat ) )
+}
+
+/// Take back your request for a computer player's seat.
+#[route( "POST /api/games/{id}/seat-request/cancel" , summary = "Stop asking for a seat" , tag = "Games" , errors = [ 404 ] , mcp = "cancel_seat_request" )]
+fn cancel_seat_request( c: &Ctx , input: GameIn ) -> Result<GameOut> {
+	let user_id = c.user_id()?;
+	change( c , |tx| games::cancel_ask( tx , &input.id , user_id ) )
+}
+
+#[schema]
+pub struct AnswerSeatIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// Who asked, from the table's requests.
+	pub user_id: u64,
+	/// true gives them the seat, false turns them down.
+	pub accept: bool,
+}
+
+/// Answer someone who asked for a computer player's seat. Only the host or an admin may.
+#[route( "POST /api/games/{id}/seat-request/answer" , summary = "Answer a seat request" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "answer_seat_request" )]
+fn answer_seat_request( c: &Ctx , input: AnswerSeatIn ) -> Result<GameOut> {
+	let by = c.actor()?.by();
+	let out = change( c , |tx| games::answer_seat( tx , &input.id , &by , input.user_id , input.accept ) )?;
+	note( c , "answered a seat request" , &input.id , json!( { "user_id": input.user_id , "accept": input.accept } ) );
+	Ok( out )
+}
+
+#[schema]
 pub struct SeatBotIn {
 	#[field( path , min_length = 1 , error = "invalid game id" )]
 	pub id: String,
@@ -471,6 +544,22 @@ fn undo_move( c: &Ctx , input: GameIn ) -> Result<GameOut> {
 fn redo_move( c: &Ctx , input: GameIn ) -> Result<GameOut> {
 	let ( by , name ) = who( c )?;
 	change( c , |tx| games::redo_move( tx , &input.id , &by , &name ) )
+}
+
+#[schema]
+pub struct GoBackIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// A version from the game's history.
+	pub version: u64,
+}
+
+/// Put the board back as it stood after any move in the game's history, to play on from there. The
+/// computer players wait until someone moves or resumes. Whoever may undo may.
+#[route( "POST /api/games/{id}/back" , summary = "Go back to a move" , tag = "Games" , errors = [ 403 , 404 , 409 ] , mcp = "game_go_back" )]
+fn go_back( c: &Ctx , input: GoBackIn ) -> Result<GameOut> {
+	let ( by , name ) = who( c )?;
+	change( c , |tx| games::go_back( tx , &input.id , &by , &name , input.version ) )
 }
 
 /// Let the computer players go on after an undo. Anyone seated may.

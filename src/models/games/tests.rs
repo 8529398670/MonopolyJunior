@@ -166,3 +166,96 @@ fn messages_belong_to_their_author() {
 	store.write( |tx| messages::delete( tx , &id , 1 , &by( ann ) ) ).unwrap();
 	assert_eq!( store.read( |tx| messages::list( tx , &id ) ).unwrap()[ 0 ].text , "" );
 }
+
+#[test]
+fn a_restart_deals_afresh_and_can_be_undone() {
+	let ( _folder , store ) = store();
+	let [ ann , bob ] = [ "Ann" , "Bob" ].map( |name| account( &store , name , Role::User ).id );
+	let mut game = started( &store , ann , bob );
+	for _ in 0..4 {
+		let ( mover , action , version ) = ( on_turn( &game ) , any_action( &game ) , game.version() );
+		game = store.write( |tx| play( tx , &game.id , mover , version , action ) ).unwrap();
+	}
+	let old = game.state.clone().unwrap();
+	assert_eq!( status_of( store.write( |tx| restart( tx , &game.id , &by( bob ) , "Bob" ) ) ) , 403 );
+	let new = store.write( |tx| restart( tx , &game.id , &by( ann ) , "Ann" ) ).unwrap();
+	let state = new.state.as_ref().unwrap();
+	assert_eq!( ( state.version , state.round , state.phase ) , ( old.version + 1 , 1 , Phase::Roll ) );
+	assert!( state.owners.iter().all( Option::is_none ) && state.players.iter().all( |player| player.at == 0 ) );
+	let back = store.write( |tx| undo_move( tx , &game.id , &by( ann ) , "Ann" ) ).unwrap();
+	assert_eq!( back.state.unwrap().owners , old.owners );
+	store.write( |tx| end( tx , &game.id , &by( ann ) ) ).unwrap();
+	assert_eq!( store.write( |tx| restart( tx , &game.id , &by( ann ) , "Ann" ) ).unwrap().status , Status::Playing );
+	let lobby = store.write( |tx| create( tx , ann , new_game( "New" ) ) ).unwrap().id;
+	assert_eq!( status_of( store.write( |tx| restart( tx , &lobby , &by( ann ) , "Ann" ) ) ) , 409 );
+}
+
+#[test]
+fn a_game_goes_back_to_any_move() {
+	let ( _folder , store ) = store();
+	let [ ann , bob ] = [ "Ann" , "Bob" ].map( |name| account( &store , name , Role::User ).id );
+	let mut game = started( &store , ann , bob );
+	let mut spots = vec![];
+	let at = |game: &Game| game.state.as_ref().unwrap().players.iter().map( |player| ( player.at , player.cash ) ).collect::<Vec<_>>();
+	spots.push( at( &game ) );
+	for _ in 0..5 {
+		let ( mover , action , version ) = ( on_turn( &game ) , any_action( &game ) , game.version() );
+		game = store.write( |tx| play( tx , &game.id , mover , version , action ) ).unwrap();
+		spots.push( at( &game ) );
+	}
+	let go = |by_id: u64 , version: u64| store.write( |tx| go_back( tx , &game.id , &by( by_id ) , "Ann" , version ) );
+	assert_eq!( status_of( go( bob , 2 ) ) , 403 );
+	assert_eq!( status_of( go( ann , 99 ) ) , 404 );
+	assert_eq!( status_of( go( ann , 6 ) ) , 409 );
+	assert_eq!( at( &go( ann , 2 ).unwrap() ) , spots[ 1 ] );
+	for spot in &spots[ 2.. ] {
+		assert_eq!( &at( &store.write( |tx| redo_move( tx , &game.id , &by( ann ) , "Ann" ) ).unwrap() ) , spot );
+	}
+	// Version 7 is the going back itself, which is not on the line of moves.
+	let there = go( ann , 7 ).unwrap();
+	assert_eq!( at( &there ) , spots[ 1 ] );
+	assert!( !there.undo.can_redo() );
+	assert_eq!( at( &store.write( |tx| undo_move( tx , &game.id , &by( ann ) , "Ann" ) ).unwrap() ) , spots[ 5 ] );
+}
+
+#[test]
+fn a_host_removes_a_player_from_the_lobby() {
+	let ( _folder , store ) = store();
+	let [ ann , bob ] = [ "Ann" , "Bob" ].map( |name| account( &store , name , Role::User ).id );
+	let id = store.write( |tx| create( tx , ann , new_game( "Tea" ) ) ).unwrap().id;
+	store.write( |tx| join( tx , &id , bob , None ) ).unwrap();
+	assert_eq!( status_of( store.write( |tx| remove_player( tx , &id , &by( bob ) , ann ) ) ) , 403 );
+	assert_eq!( status_of( store.write( |tx| remove_player( tx , &id , &by( ann ) , ann ) ) ) , 409 );
+	let game = store.write( |tx| remove_player( tx , &id , &by( ann ) , bob ) ).unwrap();
+	assert_eq!( game.seats.len() , 1 );
+	assert_eq!( status_of( store.write( |tx| remove_player( tx , &id , &by( ann ) , bob ) ) ) , 404 );
+}
+
+#[test]
+fn a_watcher_takes_a_bot_seat_when_the_host_agrees() {
+	let ( _folder , store ) = store();
+	let [ ann , bob , cat ] = [ "Ann" , "Bob" , "Cat" ].map( |name| account( &store , name , Role::User ).id );
+	let id = store
+		.write( |tx| {
+			let game = create( tx , ann , new_game( "Tea" ) )?;
+			add_bot( tx , &game.id , &by( ann ) , "easy" )?;
+			start( tx , &game.id , &by( ann ) )?;
+			Ok( game.id )
+		} )
+		.unwrap();
+	assert_eq!( status_of( store.write( |tx| ask_seat( tx , &id , bob , 0 ) ) ) , 409 );
+	store.write( |tx| ask_seat( tx , &id , bob , 1 ) ).unwrap();
+	let game = store.write( |tx| ask_seat( tx , &id , cat , 1 ) ).unwrap();
+	assert_eq!( game.open_requests().len() , 2 );
+	assert_eq!( status_of( store.write( |tx| answer_seat( tx , &id , &by( bob ) , bob , true ) ) ) , 403 );
+	let game = store.write( |tx| answer_seat( tx , &id , &by( ann ) , bob , true ) ).unwrap();
+	let player = &game.state.as_ref().unwrap().players[ 1 ];
+	assert_eq!( ( game.seat_of( bob ) , player.user_id , player.name.as_str() , player.bot ) , ( Some( 1 ) , bob , "Bob" , false ) );
+	assert!( game.open_requests().is_empty() );
+	// Handed to the computer, the seat is kept for Bob.
+	store.write( |tx| set_seat_bot( tx , &id , &by( ann ) , 1 , true , "Ann" ) ).unwrap();
+	assert_eq!( status_of( store.write( |tx| ask_seat( tx , &id , cat , 1 ) ) ) , 409 );
+	store.write( |tx| ask_seat( tx , &id , bob , 1 ) ).unwrap();
+	let game = store.write( |tx| answer_seat( tx , &id , &by( ann ) , bob , false ) ).unwrap();
+	assert!( game.seat_of( bob ).is_none() && game.open_requests().is_empty() );
+}

@@ -57,8 +57,8 @@ pub struct LogEntry {
 	/// The seat that did it, or null for the table.
 	pub seat: Option<usize>,
 	/// started, rolled, moved, pocket_money, bought, too_dear, short, paid_rent, own_stall, no_signs, show, puddle,
-	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, seat_bot,
-	/// seat_person, auto_on or auto_off.
+	/// well, card, free_stall, card_void, again, broke, closing, finished, ended, undo, redo, back,
+	/// restarted, seat_bot, seat_person, seat_taken, auto_on or auto_off.
 	pub kind: String,
 	/// The details, by kind: amounts, spaces by their place in the park and seats.
 	pub args: Value,
@@ -198,6 +198,30 @@ impl State {
 			player.level = is.level;
 		}
 		self.note( None , kind , serde_json::json!( { "by": by } ) );
+		self.version += 1;
+	}
+
+	/// Starts over with the same players. The version and the log go on from
+	/// here, so the old game stays in the history and can be undone to.
+	pub fn restart( &mut self , dice: &mut dyn Dice , seats: &[ SeatInfo ] , by: &str ) {
+		let new = State::new( dice , seats , self.closing , self.park , self.rules );
+		let now = std::mem::replace( self , new );
+		( self.version , self.log_seq , self.log ) = ( now.version , now.log_seq , now.log );
+		for ( player , was ) in self.players.iter_mut().zip( now.players ) {
+			player.auto = was.auto;
+		}
+		self.note( None , "restarted" , serde_json::json!( { "by": by } ) );
+		self.note( Some( self.turn ) , "started" , Value::Null );
+		self.version += 1;
+	}
+
+	/// Gives a computer player's seat to a person who was not in the game.
+	pub fn take_seat( &mut self , seat: usize , user_id: u64 , name: &str ) {
+		let player = &mut self.players[ seat ];
+		let was = std::mem::replace( &mut player.name , name.to_string() );
+		( player.bot , player.auto , player.user_id ) = ( false , false , user_id );
+		player.level.clear();
+		self.note( Some( seat ) , "seat_taken" , serde_json::json!( { "was": was } ) );
 		self.version += 1;
 	}
 

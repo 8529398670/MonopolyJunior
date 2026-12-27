@@ -53,6 +53,7 @@
 					<button id="play-undo" type="button" class="btn app-icon-button" data-i18n-attr="aria-label:play.undo,title:play.undo"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
 					<button id="play-redo" type="button" class="btn app-icon-button" data-i18n-attr="aria-label:play.redo,title:play.redo"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
 				</div>
+				<div id="play-manage" class="d-none d-md-block flex-shrink-0" data-write></div>
 				<button id="play-panel-toggle" type="button" class="btn app-icon-button position-relative" aria-controls="play-side" data-i18n-attr="aria-label:play.panel,title:play.panel"><i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i><span id="play-panel-dot" class="news-dot" hidden></span></button>
 			</div>
 			<div id="app-nav" class="d-flex align-items-center gap-2" hidden>
@@ -397,6 +398,7 @@
 										<button id="replay-last" type="button" class="btn btn-outline-primary" data-i18n-attr="aria-label:replay.last,title:replay.last"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
 									</div>
 									<input id="replay-range" type="range" class="form-range replay-range" min="0" max="0" step="1" value="0" data-i18n-attr="aria-label:replay.scrub" />
+									<button id="replay-from-here" type="button" class="btn btn-outline-primary" data-write data-i18n="replay.from_here" hidden></button>
 									<button id="replay-exit" type="button" class="btn btn-outline-secondary" data-i18n="replay.exit"></button>
 								</div>
 							</div>
@@ -452,6 +454,7 @@
 												<button id="option-replay" type="button" class="btn btn-outline-primary" data-i18n="replay.watch" hidden></button>
 												<a href="/how-to-play" class="btn btn-outline-secondary" data-i18n="nav.rules"></a>
 												<button id="option-rename" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.rename" hidden></button>
+												<button id="option-restart" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.restart" hidden></button>
 												<button id="option-end" type="button" class="btn btn-outline-danger" data-write data-i18n="play.end" hidden></button>
 												<button id="option-delete" type="button" class="btn btn-outline-danger" data-write data-i18n="play.delete" hidden></button>
 											</div>

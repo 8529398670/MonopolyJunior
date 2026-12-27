@@ -44,6 +44,8 @@ const Play = {
 		Table.close();
 		Chat.close();
 		this.game = null;
+		this.managed = "";
+		Dom.get( "play-manage" ).replaceChildren();
 		this.showPlayers( false );
 		Dom.show( Dom.get( "table-lobby" ) , false );
 		Dom.show( Dom.get( "table-play" ) , false );
@@ -83,6 +85,7 @@ const Play = {
 		const game = out.game;
 		if ( Nav.current() !== "play" || game.id !== this.id() ) return;
 		if ( this.game && this.game.id === game.id && game.rev < this.game.rev ) return;
+		this.newRequests( game );
 		this.game = game;
 		Board.use( game.park );
 		Dom.get( "felt" ).setAttribute( "data-park" , game.park );
@@ -111,7 +114,31 @@ const Play = {
 		}
 	},
 
-	canManage() { return Boolean( this.game ) && ( this.game.host_id === this.me.id || App.isAdmin( this.me ) ); },
+	canManage() { return Boolean( this.game ) && Games.canManage( this.game ); },
+
+	// Tells whoever can answer that somebody new asked for a seat.
+	newRequests( game ) {
+		if ( !Games.canManage( game ) ) return;
+		const had = this.game && this.game.id === game.id ? this.game.requests : [];
+		game.requests.filter( ( request ) => !had.some( ( each ) => each.user_id === request.user_id && each.seat === request.seat ) ).forEach( ( request ) => {
+			Dom.toast( Words.fill( "play.request_toast" , { name: request.name , seat: game.seats[ request.seat ].name } ) , "ok" , { text: I18n.get( "play.request_accept" ) , run: () => this.answer( request , true ) } );
+		} );
+	},
+
+	answer( request , accept ) { return this.act( "seat-request/answer" , { user_id: request.user_id , accept: accept } ); },
+
+	// Its host's menu in the top bar, made again only when what it offers changes,
+	// so an open one stays open while the game goes on.
+	renderManage() {
+		const game = this.game;
+		const key = this.canManage() ? [ game.id , game.status , game.name ].join( "|" ) : "";
+		if ( key === this.managed ) return;
+		this.managed = key;
+		Dom.get( "play-manage" ).replaceChildren( ...( key ? [ Games.menu( game , () => this.load() ) ] : [] ) );
+		const toggle = Dom.get( "play-manage" ).querySelector( ".row-menu-toggle" );
+		if ( toggle ) toggle.className = "btn app-icon-button row-menu-toggle";
+	},
+
 	mySeat() { return this.game ? this.game.seats.find( ( seat ) => seat.user_id === this.me.id ) || null : null; },
 
 	// ---- the lobby -------------------------------------------------------------
@@ -139,7 +166,7 @@ const Play = {
 				Dom.el( "span" , { class: "small text-body-secondary" , text: seat.bot ? Words.fill( "games.bot_level" , { level: I18n.get( "games.levels." + seat.level ) } ) : I18n.get( "characters." + seat.character ) } ),
 			] } ),
 			seat.user_id === game.host_id && Dom.badge( I18n.get( "games.host_badge" ) , "secondary" ),
-			seat.bot && host && Dom.el( "button" , { class: "btn-close ms-auto" , attrs: { type: "button" , "data-write": "" , "aria-label": Words.fill( "lobby.remove_bot" , { name: seat.name } ) } , on: { click: () => this.act( "bots/remove" , { user_id: seat.user_id } ) } } ),
+			host && seat.user_id !== game.host_id && Dom.el( "button" , { class: "btn-close ms-auto" , attrs: { type: "button" , "data-write": "" , "aria-label": Words.fill( "lobby.remove" , { name: seat.name } ) } , on: { click: () => this.unseat( seat ) } } ),
 		].filter( Boolean ) } ) );
 		for ( let empty = game.seats.length; empty < game.max_players; empty += 1 ) {
 			seats.push( Dom.el( "li" , { class: "lobby-seat is-empty" , text: I18n.get( "lobby.empty_seat" ) } ) );
@@ -169,6 +196,11 @@ const Play = {
 			button.disabled = taken.includes( name );
 			return button;
 		} );
+	},
+
+	async unseat( seat ) {
+		if ( !seat.bot && !( await Dom.confirm( Words.fill( "lobby.remove_confirm" , { name: seat.name } ) ) ) ) return;
+		await this.act( seat.bot ? "bots/remove" : "players/remove" , { user_id: seat.user_id } );
 	},
 
 	async leave() {
@@ -222,6 +254,7 @@ const Play = {
 		Dom.show( Dom.get( "play-undo-group" ) , game.may_undo && !lobby );
 		Dom.get( "play-undo" ).disabled = !game.can_undo;
 		Dom.get( "play-redo" ).disabled = !game.can_redo;
+		this.renderManage();
 		this.renderPlayers();
 		this.renderLog();
 		this.renderOptions();
@@ -244,6 +277,16 @@ const Play = {
 			if ( manage && seat.user_id !== this.me.id && ( !seat.bot || seat.human ) ) {
 				swap = Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: I18n.get( seat.bot ? "play.seat_back" : "play.seat_bot" ) , attrs: { type: "button" , "data-write": "" } , on: { click: () => this.act( "seat-bot" , { seat: index , bot: !seat.bot } ) } } );
 			}
+			const small = ( label , run , look ) => Dom.el( "button" , { class: "btn btn-sm " + ( look || "btn-outline-secondary" ) , text: I18n.get( label ) , attrs: { type: "button" , "data-write": "" } , on: { click: run } } );
+			const asking = game.requests.filter( ( request ) => request.seat === index );
+			let ask = null;
+			if ( asking.some( ( request ) => request.user_id === this.me.id ) ) ask = small( "play.request_cancel" , () => this.act( "seat-request/cancel" ) );
+			else if ( game.status === "playing" && seat.bot && !this.mySeat() && ( seat.human == null || seat.human === this.me.id ) ) ask = small( game.host_id === this.me.id ? "play.request_take" : "play.request" , () => this.act( "seat-request" , { seat: index } ) );
+			const answers = manage ? asking.filter( ( request ) => request.user_id !== this.me.id ).map( ( request ) => Dom.el( "div" , { class: "seat-request" , children: [
+				Dom.el( "span" , { class: "small" , text: Words.fill( "play.request_line" , { name: request.name } ) } ),
+				small( "play.request_accept" , () => this.answer( request , true ) , "btn-primary" ),
+				small( "play.request_decline" , () => this.answer( request , false ) ),
+			] } ) ) : [];
 			return Dom.el( "li" , { class: "list-group-item px-0 d-flex gap-2" , children: [
 				Art.face( seat.character , "player-face" ),
 				Dom.el( "div" , { class: "min-w-0 flex-grow-1" , children: [
@@ -251,6 +294,8 @@ const Play = {
 					player && Dom.el( "div" , { class: "d-flex align-items-center gap-2" , children: [ Art.money( player.cash ) , Dom.el( "span" , { class: "small text-body-secondary" , text: Words.fill( player.signs === 1 ? "table.signs_one" : "table.signs" , { count: player.signs } ) } ) ] } ),
 					stalls.length > 0 && Dom.el( "div" , { class: "small text-body-secondary" , text: stalls.join( ", " ) } ),
 					swap,
+					ask,
+					...answers,
 				].filter( Boolean ) } ),
 			] } );
 		} ) );
@@ -289,10 +334,10 @@ const Play = {
 			this.closeSide();
 			return Replay.enter();
 		} );
-		Dom.onPress( Dom.get( "option-rename" ) , () => this.rename() );
-		Dom.onPress( Dom.get( "option-end" ) , async () => {
-			if ( await Dom.confirm( I18n.get( "play.end_confirm" ) ) ) await this.act( "end" );
-		} );
+		const reload = () => this.load();
+		Dom.onPress( Dom.get( "option-rename" ) , () => Games.rename( this.game , reload ) );
+		Dom.onPress( Dom.get( "option-restart" ) , () => Games.restart( this.game , reload ) );
+		Dom.onPress( Dom.get( "option-end" ) , () => Games.end( this.game , reload ) );
 		Dom.onPress( Dom.get( "option-delete" ) , async () => { if ( await Games.remove( this.game ) ) Nav.go( "/games" ); } );
 	},
 
@@ -311,15 +356,8 @@ const Play = {
 		Dom.show( Dom.get( "option-replay" ) , game.status !== "lobby" );
 		Dom.show( Dom.get( "option-rename" ) , manage );
 		Dom.show( Dom.get( "option-end" ) , manage && playing );
-		Dom.show( Dom.get( "option-delete" ) , manage && !playing );
-	},
-
-	async rename() {
-		await Dom.form( {
-			title: I18n.get( "play.rename" ),
-			fields: [ { name: "name" , label: I18n.get( "games.name_label" ) , value: this.game.name , required: true , maxLength: 60 } ],
-			save: async ( values ) => { this.take( await Api.gameDo( this.game.id , "rename" , { name: values.name } ) ); },
-		} );
+		Dom.show( Dom.get( "option-restart" ) , manage && game.status !== "lobby" );
+		Dom.show( Dom.get( "option-delete" ) , manage );
 	},
 
 	// Undo and redo at a table are the game's moves; anywhere else, the page's.

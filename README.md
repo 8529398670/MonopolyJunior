@@ -21,6 +21,9 @@ A table can be opened with the 1990 rules instead
 - Roll, walk, open stalls, and collect from visitors. A pair of stalls pays double.
 - The game ends when somebody runs out of money, or at the table's closing time. The richest player wins.
 - Tables have computer players at three levels, chat, a log, undo and redo, autoplay and a replay.
+- The host, or an admin, can rename, restart, end or delete a table at any time, from the ••• menu in the list or at the table. A deleted table can be put back for ten minutes.
+- The host can take a player out of the lobby, and take a game back to any move from its replay.
+- Someone watching can ask to take over a computer player's seat; the host answers.
 - Every action is also an API route and an MCP tool: see [config/api.md](config/api.md) and [config/mcp.md](config/mcp.md).
 
 What differs between the two:

@@ -95,8 +95,9 @@ const Table = {
 		this.running = false;
 		this.target = view;
 		this.shown = this.copy( view );
-		const last = view.log[ view.log.length - 1 ];
-		this.shown.line = last && last.kind !== "started" ? Words.line( last , view.players ) : "";
+		// Who goes first is already said by whose turn it is.
+		const last = view.log.filter( ( entry ) => entry.kind !== "started" ).pop();
+		this.shown.line = last ? Words.line( last , view.players ) : "";
 		const die = view.log.filter( ( entry ) => entry.kind === "rolled" ).pop();
 		this.face( die ? die.args.die : 1 );
 		this.hideCard();
@@ -133,8 +134,8 @@ const Table = {
 			const view = this.target;
 			const version = this.shown.version + 1;
 			const lines = view.log.filter( ( entry ) => entry.v === version );
-			// Undo and redo put a whole board back: there is nothing to walk.
-			if ( lines.some( ( entry ) => entry.kind === "undo" || entry.kind === "redo" ) ) {
+			// These put a whole board back: there is nothing to walk.
+			if ( lines.some( ( entry ) => [ "undo" , "redo" , "back" , "restarted" ].includes( entry.kind ) ) ) {
 				this.snap( view );
 				return;
 			}
@@ -484,6 +485,15 @@ const Table = {
 	roll() { return this.move( "roll" ); },
 	place( at ) { return this.move( "place" , at ); },
 
+	// The nth of the stalls being offered.
+	pick( n ) {
+		if ( Nav.current() !== "play" || !this.live || this.replaying || this.running ) return false;
+		const at = this.live.legal.place[ n ];
+		if ( at == null ) return false;
+		this.place( at );
+		return true;
+	},
+
 	// The move carries the version it answers, so a second press, or one made
 	// against an old board, is refused by the server rather than played.
 	async move( action , space ) {
@@ -550,4 +560,6 @@ const Table = {
 };
 
 Shortcuts.register( { id: "roll" , label: "shortcuts.roll" , keys: [ "Space" , "Enter" ] , run: ( event ) => Table.key( event ) } );
+Shortcuts.register( { id: "pick_1" , label: "shortcuts.pick_1" , keys: [ "1" ] , run: () => Table.pick( 0 ) } );
+Shortcuts.register( { id: "pick_2" , label: "shortcuts.pick_2" , keys: [ "2" ] , run: () => Table.pick( 1 ) } );
 Shortcuts.register( { id: "close_info" , label: "shortcuts.close_info" , keys: [ "Escape" ] , run: () => Table.closeInfo() } );

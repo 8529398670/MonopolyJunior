@@ -1,4 +1,4 @@
-//! Undo and redo. Each puts the board back as an earlier version had it, as
+//! Undo, redo and going back to any move. Each puts the board back as an earlier version had it, as
 //! one more version, so the history keeps everything. The host may, and
 //! everyone seated when the host has let them.
 
@@ -91,6 +91,32 @@ pub fn redo_move( tx: &Tx , id: &str , by: &By , by_name: &str ) -> Result<Game>
 		game.go_to( tx , version , "redo" , by_name )?;
 		game.undo.redo.pop();
 		game.undo.line.push( version );
+		Ok( () )
+	} )
+}
+
+/// Puts the board back as it stood after any move in the history. Redo walks
+/// forward again, unless that move had itself been undone.
+pub fn go_back( tx: &Tx , id: &str , by: &By , by_name: &str , version: u64 ) -> Result<Game> {
+	change( tx , id , |game| {
+		check( tx , game , by )?;
+		if game.undo.line.is_empty() {
+			return Err( conflict( "this game was ended, so it cannot go back" ).into() );
+		}
+		if version == game.version() {
+			return Err( conflict( "the game is at that move now" ).into() );
+		}
+		game.go_to( tx , version , "back" , by_name )?;
+		match game.undo.line.iter().position( |step| *step == version ) {
+			Some( at ) => {
+				let undone = game.undo.line.split_off( at + 1 );
+				game.undo.redo.extend( undone.into_iter().rev() );
+			}
+			None => {
+				game.undo.line.push( game.version() );
+				game.undo.redo.clear();
+			}
+		}
 		Ok( () )
 	} )
 }
