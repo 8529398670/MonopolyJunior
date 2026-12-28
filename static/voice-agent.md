@@ -134,8 +134,9 @@ When `tone.player` is `repeats`:
 - Probably an answer: it comes soon after the question, it is short, and then
   they stop or wait.
 - For a real choice too, the first answer is the answer.
-- With `roll_no` `ask_again`, a no to a roll is not an answer. Do not send it, and
-  do not say "Okay, we'll wait" as if they chose. Go to the next friendly ask.
+- A run of "no" is not an answer to a roll. A no that stands out from the run can
+  be one: send it at once, and do not ask "are you sure?". `roll_no` decides what
+  it does in the game. Leave quiet time, and go on with the next question you get.
 
 ## Sending the answer
 

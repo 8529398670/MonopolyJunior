@@ -301,7 +301,7 @@ mod tests {
 		for player in PlayerType::ALL {
 			let text = of( *player );
 			assert!( text.contains( "Bee" ) && !text.contains( [ '{' , '@' ] ) , "{player}: {text}" );
-			assert_eq!( text.contains( "It is never an answer to a roll" ) , *player == PlayerType::Repeats , "{player}" );
+			assert_eq!( text.contains( "is not an answer to a roll" ) , *player == PlayerType::Repeats , "{player}" );
 		}
 	}
 
@@ -309,7 +309,7 @@ mod tests {
 	fn an_answer_is_never_asked_for_again() {
 		assert!( GUIDE.contains( "an answer counts the first time" ) );
 		let text = [ GUIDE , STARTER ].join( "\n" ).replace( "\n  " , " " );
-		for old in [ "do not trust one word" , "same answer again." , "same one again" , "Ask again, or ask the helper" ] {
+		for old in [ "do not trust one word" , "same answer again." , "same one again" , "Ask again, or ask the helper" , "never an answer to a roll" , "Keep asking until they say yes" ] {
 			let said = text.replace( "Do not ask for the same answer again." , "" );
 			assert!( !said.contains( old ) , "{old}" );
 		}
