@@ -629,6 +629,15 @@
         ],
         "type": "object"
       },
+      "CallEnglish": {
+        "enum": [
+          "en-US",
+          "en-GB",
+          "en-AU",
+          "en-IN"
+        ],
+        "type": "string"
+      },
       "CallFilter": {
         "enum": [
           "everything",
@@ -636,6 +645,57 @@
           "calm"
         ],
         "type": "string"
+      },
+      "CallGeminiVoice": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/CallEnglish"
+          },
+          "thinking": {
+            "$ref": "#/components/schemas/CallLevel",
+            "description": "How long it thinks before it speaks. low answers fastest."
+          },
+          "voice": {
+            "description": "The id of a voice from GET /api/calls/voices.",
+            "type": "string"
+          },
+          "waits": {
+            "description": "Whether it is told never to speak while the player does, or left to Gemini's usual way.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "language",
+          "thinking",
+          "voice",
+          "waits"
+        ],
+        "type": "object"
+      },
+      "CallLevel": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "type": "string"
+      },
+      "CallOpenAiVoice": {
+        "properties": {
+          "eagerness": {
+            "$ref": "#/components/schemas/CallLevel",
+            "description": "How soon it speaks in a pause. low gives the player the most time."
+          },
+          "voice": {
+            "description": "The id of a voice from GET /api/calls/voices.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "eagerness",
+          "voice"
+        ],
+        "type": "object"
       },
       "CallProvider": {
         "enum": [
@@ -682,6 +742,46 @@
           "unsure"
         ],
         "type": "string"
+      },
+      "CallVoice": {
+        "properties": {
+          "about": {
+            "description": "What it sounds like, in the provider's words, or empty.",
+            "type": "string"
+          },
+          "accent": {
+            "description": "Its accent, such as British, or empty.",
+            "type": "string"
+          },
+          "featured": {
+            "description": "Whether the provider puts it before the others.",
+            "type": "boolean"
+          },
+          "gender": {
+            "description": "female, male, neutral, or empty when the provider does not say.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "language": {
+            "description": "The language it was made for, such as English, or empty.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "accent",
+          "featured",
+          "gender",
+          "id",
+          "language",
+          "name"
+        ],
+        "type": "object"
       },
       "Conversation": {
         "properties": {
@@ -12873,6 +12973,9 @@
                     "filter": {
                       "$ref": "#/components/schemas/CallFilter"
                     },
+                    "gemini": {
+                      "$ref": "#/components/schemas/CallGeminiVoice"
+                    },
                     "keep_clips": {
                       "description": "Whether clips are kept for a helper to mark. Unmarked ones go after 30 days.",
                       "type": "boolean"
@@ -12888,6 +12991,9 @@
                     "ok": {
                       "type": "boolean"
                     },
+                    "openai": {
+                      "$ref": "#/components/schemas/CallOpenAiVoice"
+                    },
                     "provider": {
                       "$ref": "#/components/schemas/CallProvider"
                     },
@@ -12897,10 +13003,12 @@
                   },
                   "required": [
                     "filter",
+                    "gemini",
                     "keep_clips",
                     "max_minutes",
                     "may_set_keys",
                     "ok",
+                    "openai",
                     "provider",
                     "ready"
                   ],
@@ -12934,7 +13042,7 @@
         ]
       },
       "post": {
-        "description": "Change your live call settings; what is left out stays. A new filter works at once, also during a call.",
+        "description": "Change your live call settings; what is left out stays. A new filter works at once, also during a call. A new voice and its options start with the next call.",
         "operationId": "post_api_calls",
         "requestBody": {
           "content": {
@@ -12949,6 +13057,10 @@
                   "filter": {
                     "$ref": "#/components/schemas/CallFilter"
                   },
+                  "gemini": {
+                    "$ref": "#/components/schemas/CallGeminiVoice",
+                    "description": "How a Gemini call sounds, all of it."
+                  },
                   "keep_clips": {
                     "type": "boolean"
                   },
@@ -12956,6 +13068,10 @@
                     "maximum": 120,
                     "minimum": 5,
                     "type": "integer"
+                  },
+                  "openai": {
+                    "$ref": "#/components/schemas/CallOpenAiVoice",
+                    "description": "How an OpenAI call sounds, all of it."
                   },
                   "provider": {
                     "$ref": "#/components/schemas/CallProvider"
@@ -12976,6 +13092,9 @@
                     "filter": {
                       "$ref": "#/components/schemas/CallFilter"
                     },
+                    "gemini": {
+                      "$ref": "#/components/schemas/CallGeminiVoice"
+                    },
                     "keep_clips": {
                       "description": "Whether clips are kept for a helper to mark. Unmarked ones go after 30 days.",
                       "type": "boolean"
@@ -12991,6 +13110,9 @@
                     "ok": {
                       "type": "boolean"
                     },
+                    "openai": {
+                      "$ref": "#/components/schemas/CallOpenAiVoice"
+                    },
                     "provider": {
                       "$ref": "#/components/schemas/CallProvider"
                     },
@@ -13000,10 +13122,12 @@
                   },
                   "required": [
                     "filter",
+                    "gemini",
                     "keep_clips",
                     "max_minutes",
                     "may_set_keys",
                     "ok",
+                    "openai",
                     "provider",
                     "ready"
                   ],
@@ -13417,6 +13541,169 @@
           "Live calls"
         ],
         "x-required-role": "owner"
+      }
+    },
+    "/api/calls/try": {
+      "post": {
+        "description": "Start a very short call that only says a line, to hear the voice in your settings. It has nothing to do with a game. The page ends it.",
+        "operationId": "post_api_calls_try",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "sdp": {
+                    "description": "The browser's WebRTC offer.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sdp"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "$ref": "#/components/schemas/CallProvider"
+                    },
+                    "sdp": {
+                      "description": "The provider's WebRTC answer.",
+                      "type": "string"
+                    },
+                    "usual_voice": {
+                      "description": "true when the provider did not take the voice or an option, so the call has the usual ones.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "provider",
+                    "sdp",
+                    "usual_voice"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Hear the voice for calls",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
+    "/api/calls/voices": {
+      "get": {
+        "description": "The voices a provider has for live calls. Gemini's come from Google, the English ones, and need its key; without it only the best known are listed.",
+        "operationId": "get_api_calls_voices",
+        "parameters": [
+          {
+            "description": "Left out: the one in your settings.",
+            "in": "query",
+            "name": "provider",
+            "schema": {
+              "$ref": "#/components/schemas/CallProvider"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "complete": {
+                      "description": "Whether these are all of them. false when the provider has more and could not be asked.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "voices": {
+                      "items": {
+                        "$ref": "#/components/schemas/CallVoice"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "complete",
+                    "ok",
+                    "voices"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List the voices for calls",
+        "tags": [
+          "Live calls"
+        ]
       }
     },
     "/api/changes": {
@@ -16238,12 +16525,17 @@
                     "sdp": {
                       "description": "The provider's WebRTC answer.",
                       "type": "string"
+                    },
+                    "usual_voice": {
+                      "description": "true when the provider did not take the voice or an option, so the call has the usual ones.",
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "ok",
                     "provider",
-                    "sdp"
+                    "sdp",
+                    "usual_voice"
                   ],
                   "type": "object"
                 }

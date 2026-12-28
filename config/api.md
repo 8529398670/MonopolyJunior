@@ -6264,6 +6264,8 @@ The disk, and each instance's share
 | POST | [`/api/calls/clips/{clip_id}/delete`](#post-apicallsclipsclip_iddelete) | Delete a clip | browser session only, anyone signed in |
 | POST | [`/api/calls/clips/{clip_id}/mark`](#post-apicallsclipsclip_idmark) | Mark a clip | browser session only, anyone signed in |
 | POST | [`/api/calls/keys`](#post-apicallskeys) | Set a provider's key | browser session only, the owner |
+| POST | [`/api/calls/try`](#post-apicallstry) | Hear the voice for calls | browser session only, anyone signed in |
+| GET | [`/api/calls/voices`](#get-apicallsvoices) | List the voices for calls | browser session only, anyone signed in |
 | POST | [`/api/games/{id}/call`](#post-apigamesidcall) | Start a live call | browser session only, anyone signed in |
 | POST | [`/api/games/{id}/clip`](#post-apigamesidclip) | Listen for a hidden answer | browser session only, anyone signed in |
 
@@ -6283,10 +6285,12 @@ Your live call settings, and which providers are ready.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `filter` | [`CallFilter`](#callfilter) | yes |  |  |
+| `gemini` | [`CallGeminiVoice`](#callgeminivoice) | yes |  |  |
 | `keep_clips` | boolean | yes |  | Whether clips are kept for a helper to mark. Unmarked ones go after 30 days. |
 | `max_minutes` | integer | yes |  | A call ends by itself after this long. |
 | `may_set_keys` | boolean | yes |  | Whether you may set the keys: only the owner. |
 | `ok` | boolean | yes |  |  |
+| `openai` | [`CallOpenAiVoice`](#callopenaivoice) | yes |  |  |
 | `provider` | [`CallProvider`](#callprovider) | yes |  |  |
 | `ready` | [`CallReady`](#callready) | yes |  |  |
 
@@ -6294,7 +6298,7 @@ Your live call settings, and which providers are ready.
 
 Change your call settings
 
-Change your live call settings; what is left out stays. A new filter works at once, also during a call.
+Change your live call settings; what is left out stays. A new filter works at once, also during a call. A new voice and its options start with the next call.
 
 |  |  |
 |---|---|
@@ -6307,8 +6311,10 @@ Change your live call settings; what is left out stays. A new filter works at on
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `filter` | [`CallFilter`](#callfilter) | no |  |  |
+| `gemini` | [`CallGeminiVoice`](#callgeminivoice) | no |  | How a Gemini call sounds, all of it. |
 | `keep_clips` | boolean | no |  |  |
 | `max_minutes` | integer | no | 5 to 120 |  |
+| `openai` | [`CallOpenAiVoice`](#callopenaivoice) | no |  | How an OpenAI call sounds, all of it. |
 | `provider` | [`CallProvider`](#callprovider) | no |  |  |
 
 **Reply 200**: Success
@@ -6316,10 +6322,12 @@ Change your live call settings; what is left out stays. A new filter works at on
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `filter` | [`CallFilter`](#callfilter) | yes |  |  |
+| `gemini` | [`CallGeminiVoice`](#callgeminivoice) | yes |  |  |
 | `keep_clips` | boolean | yes |  | Whether clips are kept for a helper to mark. Unmarked ones go after 30 days. |
 | `max_minutes` | integer | yes |  | A call ends by itself after this long. |
 | `may_set_keys` | boolean | yes |  | Whether you may set the keys: only the owner. |
 | `ok` | boolean | yes |  |  |
+| `openai` | [`CallOpenAiVoice`](#callopenaivoice) | yes |  |  |
 | `provider` | [`CallProvider`](#callprovider) | yes |  |  |
 | `ready` | [`CallReady`](#callready) | yes |  |  |
 
@@ -6447,6 +6455,58 @@ Set or remove a provider's key. The provider is asked whether it knows a new one
 | `ok` | boolean | yes |  |  |
 | `ready` | [`CallReady`](#callready) | yes |  |  |
 
+### POST /api/calls/try
+
+Hear the voice for calls
+
+Start a very short call that only says a line, to hear the voice in your settings. It has nothing to do with a game. The page ends it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `sdp` | string | yes |  | The browser's WebRTC offer. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `provider` | [`CallProvider`](#callprovider) | yes |  |  |
+| `sdp` | string | yes |  | The provider's WebRTC answer. |
+| `usual_voice` | boolean | yes |  | true when the provider did not take the voice or an option, so the call has the usual ones. |
+
+### GET /api/calls/voices
+
+List the voices for calls
+
+The voices a provider has for live calls. Gemini's come from Google, the English ones, and need its key; without it only the best known are listed.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `provider` | query | [`CallProvider`](#callprovider) | no |  | Left out: the one in your settings. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `complete` | boolean | yes |  | Whether these are all of them. false when the provider has more and could not be asked. |
+| `ok` | boolean | yes |  |  |
+| `voices` | array of [`CallVoice`](#callvoice) | yes |  |  |
+
 ### POST /api/games/{id}/call
 
 Start a live call
@@ -6478,6 +6538,7 @@ Start a live call for your seat at a table, with the provider in your settings. 
 | `ok` | boolean | yes |  |  |
 | `provider` | [`CallProvider`](#callprovider) | yes |  |  |
 | `sdp` | string | yes |  | The provider's WebRTC answer. |
+| `usual_voice` | boolean | yes |  | true when the provider did not take the voice or an option, so the call has the usual ones. |
 
 ### POST /api/games/{id}/clip
 
@@ -7795,9 +7856,33 @@ String.
 | `question` | string | yes |  | The question it came after. |
 | `verdict` | [`CallVerdict`](#callverdict) or null | yes |  | What was heard in it, or null when nobody listened. |
 
+### CallEnglish
+
+String.
+
 ### CallFilter
 
 String.
+
+### CallGeminiVoice
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `language` | [`CallEnglish`](#callenglish) | yes |  |  |
+| `thinking` | [`CallLevel`](#calllevel) | yes |  | How long it thinks before it speaks. low answers fastest. |
+| `voice` | string | yes |  | The id of a voice from GET /api/calls/voices. |
+| `waits` | boolean | yes |  | Whether it is told never to speak while the player does, or left to Gemini's usual way. |
+
+### CallLevel
+
+String.
+
+### CallOpenAiVoice
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `eagerness` | [`CallLevel`](#calllevel) | yes |  | How soon it speaks in a pause. low gives the player the most time. |
+| `voice` | string | yes |  | The id of a voice from GET /api/calls/voices. |
 
 ### CallProvider
 
@@ -7820,6 +7905,18 @@ String.
 ### CallVerdict
 
 String.
+
+### CallVoice
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `about` | string | yes |  | What it sounds like, in the provider's words, or empty. |
+| `accent` | string | yes |  | Its accent, such as British, or empty. |
+| `featured` | boolean | yes |  | Whether the provider puts it before the others. |
+| `gender` | string | yes |  | female, male, neutral, or empty when the provider does not say. |
+| `id` | string | yes |  |  |
+| `language` | string | yes |  | The language it was made for, such as English, or empty. |
+| `name` | string | yes |  |  |
 
 ### Conversation
 

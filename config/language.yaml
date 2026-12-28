@@ -1522,6 +1522,48 @@ call:
   key_removed: "The key is removed."
   key_remove_confirm: "Remove this key? Calls with it stop working until you enter one again."
   keys_help: "A key is kept encrypted on this server and never shown again. Every account in this instance can make calls with it, and you pay for them."
+  sound_heading: "How it sounds"
+  voice: "Voice:"
+  voice_help: "Changes start with the next call. How fast it speaks is Voice speed, on the How it talks tab."
+  voice_featured: "Suggested"
+  voice_group: "{language}, {accent}"
+  voice_about: "{name} ({about})"
+  voice_gender:
+    female: "female"
+    male: "male"
+    neutral: "neutral"
+  openai:
+    eagerness:
+      label: "Speaks in a pause:"
+      low: "Late"
+      medium: "Medium"
+      high: "Soon"
+      help: "Late gives the player the most time to finish."
+  gemini:
+    waits:
+      label: "While the player speaks:"
+      "true": "Always waits"
+      "false": "Gemini decides"
+      help: "Always waits never cuts in, also not in a pause."
+    thinking:
+      label: "Thinking:"
+      low: "Short"
+      medium: "Medium"
+      high: "Long"
+      help: "Short answers fastest."
+    language:
+      label: "English:"
+      en-US: "American"
+      en-GB: "British"
+      en-AU: "Australian"
+      en-IN: "Indian"
+      help: "Works best with a voice of the same accent."
+  try: "Hear it"
+  try_stop: "Stop"
+  try_help: "A very short call that says one line. It costs a little, like any call. The microphone stays off."
+  try_line: "Hi there! This is how I sound. I am so happy to play with you!"
+  try_failed: "The voice did not answer. Try again."
+  usual_voice: "The provider did not take this voice or one of its options, so this is the usual voice."
   filter: "Repeated words:"
   filters:
     everything: "Everything goes through"

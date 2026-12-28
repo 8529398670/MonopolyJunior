@@ -6,6 +6,7 @@
 //! may be hidden in repeated words (`calls/providers.rs`).
 
 pub mod providers;
+pub mod voices;
 
 use macros::schema;
 use serde::{ Deserialize , Serialize };
@@ -14,6 +15,7 @@ use crate::db::{ CALL_CLIPS , CALL_KEYS , CALL_SETTINGS , CALL_SOUNDS , SealedFi
 use crate::encryption;
 use crate::errors::{ Result , invalid , invalid_field , not_found };
 use crate::time::Time;
+use voices::{ GeminiVoice , OpenAiVoice };
 
 /// The field rotation re-seals (DATA-29).
 pub const SEALED_FIELD: SealedField = SealedField { bucket: CALL_KEYS , field: "key" , purpose: "calls" };
@@ -67,11 +69,20 @@ pub struct Settings {
 	pub filter: Filter,
 	pub keep_clips: bool,
 	pub max_minutes: u32,
+	pub openai: OpenAiVoice,
+	pub gemini: GeminiVoice,
 }
 
 impl Default for Settings {
 	fn default() -> Settings {
-		Settings { provider: Provider::OpenAi , filter: Filter::Gentle , keep_clips: true , max_minutes: 30 }
+		Settings {
+			provider: Provider::OpenAi,
+			filter: Filter::Gentle,
+			keep_clips: true,
+			max_minutes: 30,
+			openai: OpenAiVoice::default(),
+			gemini: GeminiVoice::default(),
+		}
 	}
 }
 

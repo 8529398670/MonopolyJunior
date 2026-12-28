@@ -128,6 +128,7 @@ const Call = {
 			if ( gone() ) return;
 			const out = await Api.startCall( id , line.localDescription.sdp );
 			if ( gone() ) return;
+			if ( out.usual_voice ) Dom.toast( I18n.get( "call.usual_voice" ) , "error" );
 			await line.setRemoteDescription( { type: "answer" , sdp: out.sdp } );
 			window.setTimeout( () => { if ( !gone() && this.state === "starting" ) this.end( "failed" ); } , 12000 );
 		} catch ( error ) {

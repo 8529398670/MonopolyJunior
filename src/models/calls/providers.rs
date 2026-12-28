@@ -11,19 +11,21 @@ use std::time::Duration;
 use reqwest::{ Method , Response };
 use serde_json::{ Value , json };
 
-use super::{ Provider , Verdict };
+use super::voices::{ self , Voice };
+use super::{ Provider , Settings , Verdict };
 use crate::encryption;
 use crate::errors::{ Refusal , Result , invalid_field , refuse };
 
 const OPENAI_MODEL: &str = "gpt-live-1.2";
-const OPENAI_VOICE: &str = "marin";
 const LISTENER_MODEL: &str = "gpt-6.3-astra";
 const GEMINI_MODEL: &str = "gemini-live-duplex-1";
-const GEMINI_VOICE: &str = "Fola";
 /// A call that has not started by then leaves the player waiting.
 const START_WAIT: Duration = Duration::from_secs( 15 );
 /// The game holds still while a clip is listened to.
 const LISTEN_WAIT: Duration = Duration::from_secs( 12 );
+/// The English that Google's voices are listed for, and how many pages are read.
+const GEMINI_ENGLISH: &[ &str ] = &[ "en-US" , "en-GB" , "en-AU" , "en-IN" , "en-IE" , "en-CA" , "en-NZ" , "en-ZA" ];
+const GEMINI_PAGES: usize = 6;
 const REPLY_BYTES: usize = 1 << 20;
 const HEARD_CHARS: usize = 300;
 
@@ -111,16 +113,64 @@ pub async fn knows( hosts: &Hosts , provider: Provider , key: &str ) -> Result<b
 	}
 }
 
+/// The English voices of Google's list, with the known ones first.
+pub async fn gemini_voices( hosts: &Hosts , key: &str ) -> Result<Vec<Voice>> {
+	let mut found = Vec::new();
+	let mut next = String::new();
+	for _ in 0..GEMINI_PAGES {
+		let mut url = reqwest::Url::parse( &format!( "{}/v1beta/voices" , hosts.gemini ) )?;
+		url.query_pairs_mut().append_pair( "type" , "prebuilt" ).append_pair( "page_size" , "500" );
+		for language in GEMINI_ENGLISH {
+			url.query_pairs_mut().append_pair( "language_code" , language );
+		}
+		if !next.is_empty() {
+			url.query_pairs_mut().append_pair( "page_token" , &next );
+		}
+		let page = ask( Provider::Gemini , Method::GET , url.as_str() , key , None , START_WAIT ).await?;
+		found.extend( voices::from_google( &page ) );
+		next = page[ "next_page_token" ].as_str().unwrap_or_default().to_string();
+		if next.is_empty() {
+			break;
+		}
+	}
+	Ok( voices::merged( found ) )
+}
+
+/// A call that has started.
+pub struct Started {
+	/// The provider's answer to the browser's offer.
+	pub sdp: String,
+	/// The provider did not take the voice or its options, so the call has the usual ones.
+	pub is_usual_voice: bool,
+}
+
 /// Starts a call: the browser's offer goes in, the provider's answer comes out.
-pub async fn start( hosts: &Hosts , provider: Provider , key: &str , instructions: &str , offer: &str ) -> Result<String> {
+/// A voice the provider does not take never stops a call.
+pub async fn start( hosts: &Hosts , settings: &Settings , key: &str , instructions: &str , offer: &str ) -> Result<Started> {
+	let usual = Settings { provider: settings.provider , ..Settings::default() };
+	let has_own = match settings.provider {
+		Provider::OpenAi => settings.openai != usual.openai,
+		Provider::Gemini => settings.gemini != usual.gemini,
+	};
+	match open( hosts , settings , key , instructions , offer ).await {
+		Ok( sdp ) => Ok( Started { sdp , is_usual_voice: false } ),
+		Err( err ) if has_own && [ "(400)" , "(422)" ].iter().any( |status| err.to_string().ends_with( status ) ) => {
+			Ok( Started { sdp: open( hosts , &usual , key , instructions , offer ).await? , is_usual_voice: true } )
+		}
+		Err( err ) => Err( err ),
+	}
+}
+
+async fn open( hosts: &Hosts , settings: &Settings , key: &str , instructions: &str , offer: &str ) -> Result<String> {
+	let provider = settings.provider;
 	let answer = match provider {
 		Provider::OpenAi => {
 			let body = json!( {
 				"session": {
 					"model": OPENAI_MODEL,
 					"instructions": instructions,
-					"audio": { "output": { "voice": OPENAI_VOICE } },
-					"speech_eagerness": "low",
+					"audio": { "output": { "voice": settings.openai.voice } },
+					"speech_eagerness": settings.openai.eagerness,
 					"delegation": { "type": "client" },
 					"store": false,
 				},
@@ -130,10 +180,12 @@ pub async fn start( hosts: &Hosts , provider: Provider , key: &str , instruction
 			ask( provider , Method::POST , &url , key , Some( &body ) , START_WAIT ).await?[ "transport" ][ "sdp" ].take()
 		}
 		Provider::Gemini => {
+			let sound = &settings.gemini;
+			let waits = if sound.waits { GEMINI_WAITS } else { "" };
 			let body = json!( {
 				"model": GEMINI_MODEL,
 				"store": false,
-				"system_instruction": format!( "{instructions}\n\n{GEMINI_LINES}" ),
+				"system_instruction": format!( "{instructions}\n\n{GEMINI_LINES}{waits}" ),
 				"tools": [ {
 					"type": "function",
 					"name": "what_now",
@@ -141,8 +193,8 @@ pub async fn start( hosts: &Hosts , provider: Provider , key: &str , instruction
 					"parameters": { "type": "object" , "properties": {} },
 				} ],
 				"generation_config": {
-					"thinking_level": "low",
-					"speech_config": [ { "voice": GEMINI_VOICE , "language": "en-US" } ],
+					"thinking_level": sound.thinking,
+					"speech_config": [ { "voice": sound.voice , "language": sound.language } ],
 				},
 			} );
 			let made = ask( provider , Method::POST , &format!( "{}/v1beta/interactions" , hosts.gemini ) , key , Some( &body ) , START_WAIT ).await?;
@@ -162,7 +214,10 @@ pub async fn start( hosts: &Hosts , provider: Provider , key: &str , instruction
 }
 
 /// Gemini takes no text during a call, so it fetches each line with a tool.
-const GEMINI_LINES: &str = "The game's lines come from the tool what_now. Call it as soon as the call starts. When it answers with a line, say the line, then call it again. When it answers with no line, say nothing and call it again. Never tell the player about the tool. Model interruption frequency: LOW.";
+const GEMINI_LINES: &str = "The game's lines come from the tool what_now. Call it as soon as the call starts. When it answers with a line, say the line, then call it again. When it answers with no line, say nothing and call it again. Never tell the player about the tool.";
+
+/// Google's own words for it: others work less well.
+const GEMINI_WAITS: &str = "\n\nModel interruption frequency: LOW.\n- Never interrupt the user mid-turn, finish their sentences, or chime in during pauses or stalls\u{2014}even if they state a factual error, planning contradiction, or safety hazard. Always wait until the user completely finishes their turn before responding (unless the user explicitly instructs you to interrupt or count down together).";
 
 /// An id that can stand in an address as it is.
 fn is_plain( id: &str ) -> bool {
@@ -239,6 +294,7 @@ mod tests {
 	use std::net::TcpListener;
 	use std::sync::mpsc;
 
+	use super::super::voices::{ English , GeminiVoice , Level };
 	use super::*;
 
 	const KEY: &str = "sk-test-0123456789abcdefghij";
@@ -271,10 +327,14 @@ mod tests {
 		( Hosts { openai: at.clone() , gemini: at } , told )
 	}
 
+	fn with( provider: Provider ) -> Settings {
+		Settings { provider , ..Settings::default() }
+	}
+
 	#[tokio::test]
 	async fn an_openai_call_starts_with_one_request() {
 		let ( hosts , told ) = provider( vec![ ( 201 , json!( { "session": { "id": "s" } , "transport": { "type": "webrtc" , "sdp": "v=0 answer" } } ) ) ] );
-		assert_eq!( start( &hosts , Provider::OpenAi , KEY , "Be kind." , "v=0 offer" ).await.unwrap() , "v=0 answer" );
+		assert_eq!( start( &hosts , &with( Provider::OpenAi ) , KEY , "Be kind." , "v=0 offer" ).await.unwrap().sdp , "v=0 answer" );
 		let sent = told.recv().unwrap();
 		assert!( sent.starts_with( "POST /v1/live/sessions " ) && sent.contains( &format!( "Bearer {KEY}" ) ) , "{sent}" );
 		assert!( sent.contains( "v=0 offer" ) && sent.contains( "Be kind." ) && sent.contains( "\"store\":false" ) );
@@ -283,7 +343,7 @@ mod tests {
 	#[tokio::test]
 	async fn a_gemini_call_starts_with_three() {
 		let ( hosts , told ) = provider( vec![ ( 200 , json!( { "id": "abc-1" } ) ) , ( 200 , json!( { "auth_token": "to/ken" } ) ) , ( 200 , json!( { "answer_sdp": "v=0 answer" } ) ) ] );
-		assert_eq!( start( &hosts , Provider::Gemini , KEY , "Be kind." , "v=0 offer" ).await.unwrap() , "v=0 answer" );
+		assert_eq!( start( &hosts , &with( Provider::Gemini ) , KEY , "Be kind." , "v=0 offer" ).await.unwrap().sdp , "v=0 answer" );
 		let sent: Vec<String> = told.iter().take( 3 ).collect();
 		assert!( sent[ 0 ].contains( "what_now" ) && sent[ 0 ].contains( "Be kind." ) );
 		assert!( sent[ 1 ].starts_with( "POST /v1beta/interactions/abc-1/auth_tokens " ) );
@@ -291,17 +351,54 @@ mod tests {
 	}
 
 	#[tokio::test]
+	async fn the_picked_voice_is_sent_and_a_refused_one_never_stops_a_call() {
+		let answer = json!( { "transport": { "sdp": "v=0 answer" } } );
+		let ( hosts , told ) = provider( vec![ ( 200 , answer.clone() ) , ( 400 , json!( {} ) ) , ( 200 , answer ) , ( 401 , json!( {} ) ) ] );
+		let mut settings = with( Provider::OpenAi );
+		settings.openai.voice = "halo".into();
+		settings.openai.eagerness = Level::High;
+		assert!( !start( &hosts , &settings , KEY , "" , "v=0" ).await.unwrap().is_usual_voice );
+		let sent = told.recv().unwrap();
+		assert!( sent.contains( "\"voice\":\"halo\"" ) && sent.contains( "\"speech_eagerness\":\"high\"" ) , "{sent}" );
+		assert!( start( &hosts , &settings , KEY , "" , "v=0" ).await.unwrap().is_usual_voice );
+		assert!( told.recv().unwrap().contains( "halo" ) && told.recv().unwrap().contains( "marin" ) );
+		assert!( start( &hosts , &settings , KEY , "" , "v=0" ).await.is_err() );
+	}
+
+	#[tokio::test]
+	async fn geminis_options_are_sent() {
+		let ( hosts , told ) = provider( vec![ ( 200 , json!( { "id": "a" } ) ) , ( 200 , json!( { "auth_token": "t" } ) ) , ( 200 , json!( { "answer_sdp": "v=0 answer" } ) ) ] );
+		let mut settings = with( Provider::Gemini );
+		settings.gemini = GeminiVoice { voice: "Leda".into() , language: English::British , waits: false , thinking: Level::Medium };
+		start( &hosts , &settings , KEY , "" , "v=0" ).await.unwrap();
+		let sent = told.recv().unwrap();
+		for part in [ "\"voice\":\"Leda\"" , "\"language\":\"en-GB\"" , "\"thinking_level\":\"medium\"" ] {
+			assert!( sent.contains( part ) , "{part} in {sent}" );
+		}
+		assert!( !sent.contains( "interruption frequency" ) );
+	}
+
+	#[tokio::test]
+	async fn every_page_of_googles_voices_is_read() {
+		let ( hosts , told ) = provider( vec![ ( 200 , json!( { "voices": [ { "id": "Ada" } ] , "next_page_token": "n/2" } ) ) , ( 200 , json!( { "voices": [ { "id": "Bo" } ] } ) ) ] );
+		let voices = gemini_voices( &hosts , KEY ).await.unwrap();
+		assert!( voices[ 0 ].id == "Fola" && [ "Ada" , "Bo" ].iter().all( |id| voices.iter().any( |voice| voice.id == *id ) ) );
+		assert!( told.recv().unwrap().contains( "language_code=en-GB" ) );
+		assert!( told.recv().unwrap().contains( "page_token=n%2F2" ) );
+	}
+
+	#[tokio::test]
 	async fn a_refused_key_is_said_without_the_providers_words() {
 		let leak = json!( { "error": { "message": format!( "Incorrect API key provided: {KEY}" ) } } );
 		let ( hosts , _told ) = provider( vec![ ( 401 , leak.clone() ) , ( 401 , leak ) , ( 500 , json!( {} ) ) , ( 400 , json!( { "reason": "API_KEY_INVALID" } ) ) ] );
-		let err = start( &hosts , Provider::OpenAi , KEY , "" , "v=0" ).await.unwrap_err().to_string();
+		let err = start( &hosts , &with( Provider::OpenAi ) , KEY , "" , "v=0" ).await.err().unwrap().to_string();
 		assert_eq!( err , "OpenAI refused the key" );
 		assert!( knows( &hosts , Provider::OpenAi , KEY ).await.is_err() );
 		// A provider that is down does not say that the key is wrong.
 		assert!( !knows( &hosts , Provider::OpenAi , KEY ).await.unwrap() );
 		assert!( knows( &hosts , Provider::Gemini , KEY ).await.is_err() );
 		let nobody = Hosts { openai: "http://127.0.0.1:1".into() , gemini: String::new() };
-		assert!( start( &nobody , Provider::OpenAi , KEY , "" , "v=0" ).await.unwrap_err().to_string().contains( "did not answer" ) );
+		assert!( start( &nobody , &with( Provider::OpenAi ) , KEY , "" , "v=0" ).await.err().unwrap().to_string().contains( "did not answer" ) );
 	}
 
 	#[tokio::test]

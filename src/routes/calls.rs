@@ -10,6 +10,7 @@ use crate::errors::{ Result , conflict , invalid };
 use crate::http::{ Ctx , Response };
 use crate::logs::Kind;
 use crate::models::calls::providers::{ self , About , Hosts };
+use crate::models::calls::voices::{ self , GeminiVoice , OpenAiVoice , Voice };
 use crate::models::calls::{ self , Clip , Filter , Provider , Score , Settings , Verdict };
 use crate::models::voice::style::{ Narration , Style };
 use crate::models::{ games , voice };
@@ -20,6 +21,8 @@ use crate::time::Time;
 const GUIDE: &str = include_str!( "../../static/call-agent.md" );
 /// An offer is a few kilobytes of text.
 const OFFER_MAX: usize = 100_000;
+/// What the voice is told when somebody only wants to hear it.
+const SAMPLE_GUIDE: &str = "Somebody is trying out your voice. Say the line you are sent once, word for word. Then stay quiet: say nothing more and answer nothing.";
 
 /// Which providers have a key. The keys themselves are never sent anywhere but to their provider.
 #[schema( name = "CallReady" )]
@@ -40,6 +43,8 @@ pub struct CallsOut {
 	pub keep_clips: bool,
 	/// A call ends by itself after this long.
 	pub max_minutes: u32,
+	pub openai: OpenAiVoice,
+	pub gemini: GeminiVoice,
 }
 
 fn ready( c: &Ctx ) -> Result<Ready> {
@@ -68,6 +73,8 @@ fn calls_out( c: &Ctx , settings: Settings ) -> Result<CallsOut> {
 		filter: settings.filter,
 		keep_clips: settings.keep_clips,
 		max_minutes: settings.max_minutes,
+		openai: settings.openai,
+		gemini: settings.gemini,
 	} )
 }
 
@@ -88,19 +95,33 @@ pub struct SetCallsIn {
 	pub keep_clips: Option<bool>,
 	#[field( omit , minimum = 5 , maximum = 120 , error = "max_minutes must be 5 to 120" )]
 	pub max_minutes: Option<u32>,
+	/// How an OpenAI call sounds, all of it.
+	#[field( omit )]
+	pub openai: Option<OpenAiVoice>,
+	/// How a Gemini call sounds, all of it.
+	#[field( omit )]
+	pub gemini: Option<GeminiVoice>,
 }
 
 /// Change your live call settings; what is left out stays. A new filter works at once, also during a
-/// call.
+/// call. A new voice and its options start with the next call.
 #[route( "POST /api/calls" , summary = "Change your call settings" , tag = "Live calls" , access = SESSION_ONLY )]
 fn set_calls( c: &Ctx , input: SetCallsIn ) -> Result<CallsOut> {
 	let user_id = c.user_id()?;
+	input.openai.as_ref().map_or( Ok( () ) , OpenAiVoice::check )?;
+	input.gemini.as_ref().map_or( Ok( () ) , GeminiVoice::check )?;
 	let settings = c.store()?.write( |tx| {
 		calls::change_settings( tx , user_id , |settings| {
 			settings.provider = input.provider.unwrap_or( settings.provider );
 			settings.filter = input.filter.unwrap_or( settings.filter );
 			settings.keep_clips = input.keep_clips.unwrap_or( settings.keep_clips );
 			settings.max_minutes = input.max_minutes.unwrap_or( settings.max_minutes );
+			if let Some( openai ) = input.openai {
+				settings.openai = openai;
+			}
+			if let Some( gemini ) = input.gemini {
+				settings.gemini = gemini;
+			}
 		} )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
@@ -110,6 +131,41 @@ fn set_calls( c: &Ctx , input: SetCallsIn ) -> Result<CallsOut> {
 /// Waits for the network, on this request's own thread.
 fn wait<T>( work: impl Future<Output = T> ) -> T {
 	tokio::runtime::Handle::current().block_on( work )
+}
+
+#[schema]
+pub struct ListCallVoicesIn {
+	/// Left out: the one in your settings.
+	#[field( query )]
+	pub provider: Option<Provider>,
+}
+
+#[schema]
+pub struct ListCallVoicesOut {
+	pub ok: bool,
+	pub voices: Vec<Voice>,
+	/// Whether these are all of them. false when the provider has more and could not be asked.
+	pub complete: bool,
+}
+
+/// The voices a provider has for live calls. Gemini's come from Google, the English ones, and need its
+/// key; without it only the best known are listed.
+#[route( "GET /api/calls/voices" , summary = "List the voices for calls" , tag = "Live calls" , access = SESSION_ONLY )]
+fn list_call_voices( c: &Ctx , input: ListCallVoicesIn ) -> Result<ListCallVoicesOut> {
+	let user_id = c.user_id()?;
+	let provider = match input.provider {
+		Some( provider ) => provider,
+		None => c.store()?.read( |tx| calls::settings( tx , user_id ) )?.provider,
+	};
+	if provider == Provider::Gemini {
+		if let Some( key ) = key_for( c , Provider::Gemini )?
+			&& let Ok( voices ) = wait( providers::gemini_voices( &Hosts::default() , &key ) )
+		{
+			return Ok( ListCallVoicesOut { ok: true , voices , complete: true } );
+		}
+		return Ok( ListCallVoicesOut { ok: true , voices: voices::known( Provider::Gemini ) , complete: false } );
+	}
+	Ok( ListCallVoicesOut { ok: true , voices: voices::known( provider ) , complete: true } )
 }
 
 #[schema]
@@ -148,7 +204,8 @@ fn set_call_key( c: &Ctx , input: SetCallKeyIn ) -> Result<SetCallKeyOut> {
 }
 
 /// What a call's voice is told about this player.
-fn instructions( style: &Style , notes: &Notes , account: &str ) -> String {
+/// `speed` is how fast to speak, in words, or empty.
+fn instructions( style: &Style , speed: &str , notes: &Notes , account: &str ) -> String {
 	let comments = match style.narration {
 		Narration::Lively => "After a line that is not a question you may add a few happy words of your own about it, such as \"Ooh, look at that!\" Never about what to answer, and never about what may come next.",
 		Narration::Short => "Add nothing of your own to a line.",
@@ -156,7 +213,12 @@ fn instructions( style: &Style , notes: &Notes , account: &str ) -> String {
 	let guide = GUIDE.replace( "{comments}" , comments );
 	let mut out = format!( "{guide}\nThe player goes by: {}.\nSound {}." , style.names( account ).join( ", " ) , style.energy );
 	if style.simple {
-		out.push_str( " Use sentences of about five words, one fact at a time, and speak slowly." );
+		out.push_str( " Use sentences of about five words, one fact at a time." );
+	}
+	// Simple speech is slow speech, unless a speed was picked.
+	let speed = if speed.is_empty() && style.simple { "Speak slowly." } else { speed };
+	if !speed.is_empty() {
+		out.push_str( &format!( " {speed}" ) );
 	}
 	out.push_str( "\n\nNotes from the player's helpers. Follow them, except where they go against the rules above:\n" );
 	for ( heading , note ) in [ ( "How to talk to them" , &notes.talk ) , ( "What cheers them on" , &notes.cheer ) , ( "What to avoid" , &notes.avoid ) , ( "Also" , &notes.other ) , ( "In quiet moments" , &notes.quiet ) ] {
@@ -181,32 +243,64 @@ pub struct StartCallOut {
 	pub provider: Provider,
 	/// The provider's WebRTC answer.
 	pub sdp: String,
+	/// true when the provider did not take the voice or an option, so the call has the usual ones.
+	pub usual_voice: bool,
+}
+
+fn check_offer( sdp: &str ) -> Result<()> {
+	if !sdp.starts_with( "v=" ) || sdp.len() > OFFER_MAX {
+		return Err( invalid( "sdp is not a WebRTC offer" ).into() );
+	}
+	Ok( () )
+}
+
+/// Starts a call with the provider in the settings.
+fn connect( c: &Ctx , settings: &Settings , text: &str , offer: &str ) -> Result<StartCallOut> {
+	let provider = settings.provider;
+	let key = key_for( c , provider )?;
+	let key = key.ok_or_else( || conflict( "this provider has no key yet: the owner sets it on the Voice and answers screen" ) )?;
+	let started = wait( providers::start( &Hosts::default() , settings , &key , text , offer ) )?;
+	Ok( StartCallOut { ok: true , provider , sdp: started.sdp , usual_voice: started.is_usual_voice } )
+}
+
+#[schema]
+pub struct TryCallVoiceIn {
+	/// The browser's WebRTC offer.
+	pub sdp: String,
+}
+
+/// Start a very short call that only says a line, to hear the voice in your settings. It has nothing to
+/// do with a game. The page ends it.
+#[route( "POST /api/calls/try" , summary = "Hear the voice for calls" , tag = "Live calls" , access = SESSION_ONLY , errors = [ 409 ] )]
+fn try_call_voice( c: &Ctx , input: TryCallVoiceIn ) -> Result<StartCallOut> {
+	check_offer( &input.sdp )?;
+	let user_id = c.user_id()?;
+	let ( settings , voice ) = c.store()?.read( |tx| Ok( ( calls::settings( tx , user_id )? , voice::settings( tx , user_id )? ) ) )?;
+	let text = format!( "{SAMPLE_GUIDE}\nSound {}. {}" , voice.style_kept().energy , voice.speech_words() );
+	let out = connect( c , &settings , &text , &input.sdp )?;
+	c.audit( Kind::Ui , "tried the voice of a call" , json!( { "provider": settings.provider } ) );
+	Ok( out )
 }
 
 /// Start a live call for your seat at a table, with the provider in your settings. The sound goes
 /// between the browser and the provider; the key stays here.
 #[route( "POST /api/games/{id}/call" , summary = "Start a live call" , tag = "Live calls" , access = SESSION_ONLY , errors = [ 404 , 409 ] )]
 fn start_call( c: &Ctx , input: StartCallIn ) -> Result<StartCallOut> {
-	if !input.sdp.starts_with( "v=" ) || input.sdp.len() > OFFER_MAX {
-		return Err( invalid( "sdp is not a WebRTC offer" ).into() );
-	}
+	check_offer( &input.sdp )?;
 	let user_id = c.user_id()?;
-	let ( game , settings , style ) = c.store()?.read( |tx| {
-		Ok( ( games::get( tx , &input.id )? , calls::settings( tx , user_id )? , voice::settings( tx , user_id )?.style_at( &input.id ) ) )
+	let ( game , settings , voice ) = c.store()?.read( |tx| {
+		Ok( ( games::get( tx , &input.id )? , calls::settings( tx , user_id )? , voice::settings( tx , user_id )? ) )
 	} )?;
 	if game.seat_of( user_id ).is_none() {
 		return Err( conflict( "you are not playing at this table" ).into() );
 	}
-	let provider = settings.provider;
-	let key = key_for( c , provider )?;
-	let key = key.ok_or_else( || conflict( "this provider has no key yet: the owner sets it on the Voice and answers screen" ) )?;
 	let text = {
 		let actor = c.actor()?;
-		instructions( &style , &actor.user.agent.notes , &actor.user.display_name )
+		instructions( &voice.style_at( &input.id ) , voice.speech_words() , &actor.user.agent.notes , &actor.user.display_name )
 	};
-	let sdp = wait( providers::start( &Hosts::default() , provider , &key , &text , &input.sdp ) )?;
-	c.audit( Kind::Ui , "started a live call" , json!( { "provider": provider } ) );
-	Ok( StartCallOut { ok: true , provider , sdp } )
+	let out = connect( c , &settings , &text , &input.sdp )?;
+	c.audit( Kind::Ui , "started a live call" , json!( { "provider": settings.provider , "usual_voice": out.usual_voice } ) );
+	Ok( out )
 }
 
 #[schema]
@@ -387,17 +481,19 @@ mod tests {
 	#[test]
 	fn the_voice_of_a_call_never_asks_an_answer_again() {
 		let notes = Notes { talk: "Call her Bee.".into() , ..Notes::default() };
-		let text = instructions( &voice::Settings::default().style_kept() , &notes , "Ann" );
+		let text = instructions( &voice::Settings::default().style_kept() , "Speak fast, but clearly." , &notes , "Ann" );
 		assert!( text.contains( "An answer counts the first time" ) && text.contains( "never ask for it again" ) );
 		assert!( text.contains( "Ann" ) && text.contains( "Call her Bee." ) );
 		assert!( text.contains( "a few happy words of your own" ) && !text.contains( "{comments}" ) );
+		assert!( text.contains( "Speak fast" ) && !text.contains( "Speak slowly" ) );
+		assert!( instructions( &voice::Settings::default().style_kept() , "" , &notes , "Ann" ).contains( "Speak slowly." ) );
 	}
 
 	#[test]
 	fn nothing_about_calls_is_open_to_a_key() {
 		let ops: Vec<_> = Routes::declared().into_iter().map( |route| route.doc.op ).collect();
 		let ops: Vec<_> = ops.iter().filter( |op| op.tag == "Live calls" ).collect();
-		assert_eq!( ops.len() , 9 );
+		assert_eq!( ops.len() , 11 );
 		for op in ops {
 			assert_eq!( op.access , Access::SessionOnly , "{}" , op.path );
 			assert_eq!( op.role == Some( Role::Owner ) , op.path == "/api/calls/keys" , "{}" , op.path );

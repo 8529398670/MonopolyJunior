@@ -105,6 +105,8 @@ const Api = {
 	// Live calls. A clip's body is its own bytes, as a picture's is.
 	calls()                      { return this.request( "/api/calls" ); },
 	setCalls( change )           { return this.post( "/api/calls" , change ); },
+	callVoices( provider )       { return this.request( "/api/calls/voices" + this.query( { provider: provider } ) ); },
+	tryCallVoice( sdp )          { return this.post( "/api/calls/try" , { sdp: sdp } ); },
 	setCallKey( provider , key ) { return this.post( "/api/calls/keys" , { provider: provider , key: key } ); },
 	startCall( id , sdp )        { return this.gameDo( id , "call" , { sdp: sdp } ); },
 	hearClip( id , about , wav ) {

@@ -29,6 +29,7 @@ const CallSettings = {
 			if ( minutes >= 5 && minutes <= 120 ) this.save( { max_minutes: minutes } );
 			else this.render();
 		} );
+		CallVoices.init();
 		[ "openai" , "gemini" ].forEach( ( provider ) => {
 			Dom.onSubmit( Dom.get( "call-key-" + provider + "-form" ) , ( event ) => this.saveKey( event , provider ) );
 			Dom.get( "call-key-" + provider + "-remove" ).addEventListener( "click" , () => this.removeKey( provider ) );
@@ -62,6 +63,8 @@ const CallSettings = {
 		try {
 			const out = await Api.setCallKey( provider , input.value );
 			input.value = "";
+			// With a key the provider may tell of more voices.
+			delete CallVoices.voices[ provider ];
 			Dom.toast( I18n.get( out.checked ? "call.key_saved" : "call.key_unchecked" ) , "ok" );
 		} catch ( error ) {
 			App.showError( error.message );
@@ -88,6 +91,7 @@ const CallSettings = {
 		if ( !settings ) return;
 		this.choices.forEach( ( [ id , field ] ) => VoiceSettings.mark( id , settings[ field ] ) );
 		VoiceSettings.mark( "call-device" , CallSound.speaker ? "speaker" : "headphones" );
+		CallVoices.render();
 		const isReady = settings.ready[ settings.provider ];
 		Dom.text( Dom.get( "call-provider-help" ) , I18n.get( !isReady ? ( settings.may_set_keys ? "call.provider_no_key" : "call.provider_ask_owner" ) : settings.ready.openai ? "call.provider_ready" : "call.provider_no_judge" ) );
 		Dom.text( Dom.get( "call-filter-help" ) , I18n.get( "call.filters_help." + settings.filter ) );
@@ -118,6 +122,7 @@ const CallSettings = {
 
 	async startCheck() {
 		if ( this.check || Call.state !== "off" ) return;
+		CallVoices.stop();
 		const check = { count: 0 , repeats: 0 , timer: null };
 		this.check = check;
 		const count = () => Dom.text( Dom.get( "call-check-count" ) , Words.fill( "call.check_count" , { count: check.count , repeats: check.repeats } ) );

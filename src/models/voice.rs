@@ -380,6 +380,22 @@ impl Settings {
 		self.ask_roll && self.mode_now() != Mode::Easy
 	}
 
+	/// How fast the voice speaks, as a browser counts it.
+	pub fn speech_rate( &self ) -> f64 {
+		SPEECH_RATES[ self.speech.min( SPEECH_RATES.len() - 1 ) ]
+	}
+
+	/// The same for a voice that is told in words. The middle one says nothing.
+	pub fn speech_words( &self ) -> &'static str {
+		match self.speech {
+			0 => "Speak very slowly, with a clear pause after each sentence.",
+			1 => "Speak slowly.",
+			SPEECH_NORMAL => "",
+			3 => "Speak a little faster than usual.",
+			_ => "Speak fast, but clearly.",
+		}
+	}
+
 	pub fn step_speech( &mut self , step: Step ) {
 		self.speech = match step {
 			Step::More => ( self.speech + 1 ).min( SPEECH_RATES.len() - 1 ),
@@ -446,7 +462,7 @@ impl Settings {
 		Pace {
 			wait_ms: self.wait_ms.filter( |_| set_today ).unwrap_or_else( || day.wait_ms() ),
 			asks: self.asks.filter( |_| set_today ).unwrap_or_else( || day.asks() ),
-			speech_rate: SPEECH_RATES[ self.speech.min( SPEECH_RATES.len() - 1 ) ],
+			speech_rate: self.speech_rate(),
 			mode: Mode::Usual,
 		}
 	}
