@@ -76,7 +76,26 @@ so that a late answer still counts.
 A late answer to the last two takes the default move back, as long as only
 computer players have moved since. After another person's move, or about rolling,
 it only makes the next wait longer. With no time limit, silence moves nothing:
-the question stays open until there is an answer.
+the question stays open until there is an answer, and the game goes on asking.
+
+What it does while nobody answers is one plan, on the **Silence** card of the
+same screen. The page, a live call and every agent follow it:
+
+| Part | At first |
+|---|---|
+| Steps, up to 8: a time, what to do (ask again, other words, cheer, check in, note for the helper), and words of your own | Other words after the usual time, a cheer after 15 s, a check-in after 20 s |
+| After the last step | It goes on every 25 s |
+| A long silence | After 5 minutes: it asks every 60 s and shows a note. It can also play on, or pause |
+| A sound holds the next ask back | For 15 s at most |
+| Ask from the game's page when the agent goes quiet | On |
+
+- Patient, Normal and Keep it moving are ready-made plans. Any change makes it your own. A helper can also tell the agent (`set_silence_plan`).
+- With a time limit (every mode but No time limit) the game still plays on after its number of asks.
+- An agent calls `wait_for_answer` after each question. It returns when somebody has answered, or when the next step is due, with the words to say.
+- If the agent has not come back 10 seconds after a step was due, the open game page asks out loud itself, and stops when the agent is back. The page must have been tapped once.
+- Instructions for quiet moments, on the same card, go to every agent and to the voice of a live call.
+- The card lists what happened in the day's silences, with the seconds.
+- `node scripts/check_silence.js` plays long silences, with and without noise, through the page's own code.
 
 The switches:
 
@@ -95,7 +114,7 @@ The switches:
 - The simplest way to set the keys is `calls.openai_key` and `calls.gemini_key` in `config.yaml`. They apply while the server runs, in every instance.
 - `manage set-call-key --provider openai` saves a key read from stdin, without signing in.
 - Calls need a provider's API key. The owner enters it on the Yes or no play screen; it is sealed in the database of that instance, never shown again, and every account there can use it. The page must be served over https (or from localhost), or the browser gives no microphone.
-- In a call an answer counts the first time: nothing confirms it or asks for it again. While the player makes sound, or a recording is being listened to, the game neither asks nor makes its default move. After a recording that may have held an answer it stays quiet for 20 seconds more, and the table says so for a helper.
+- In a call an answer counts the first time: nothing confirms it or asks for it again. While the player makes sound, or a recording is being listened to, the game neither asks nor makes its default move, for as long as the silence plan lets a sound hold it back. After a recording that may have held an answer it stays quiet for 20 seconds, once for each ask, and the table says so for a helper. A call does not end because of silence while a question is open, only at its longest time.
 - The call has two ways to hear an answer. A clear word after the question counts at once. Everything else goes, with nothing filtered out, to `gpt-6.3-astra`, which listens for an answer hidden in repeated words. That needs the OpenAI key with either voice.
 - The filter (`static/js/call_filter.js`) keeps close repeats from interrupting the voice. It compares the shape of the sounds and needs no speech recognition. It adds 0.6 seconds to what the voice hears. `node scripts/check_call_filter.js` checks it.
 - Another provider is one more file like `static/js/call_openai.js`, which names the parts it needs (`channel`, `open`, `say`, `hush`, `receive`, `close`), and one more case in `src/models/calls/providers.rs`. Moshi would fit there, but it takes no text and no tools, so the browser's voice would have to ask, and it needs a computer with a strong graphics card.
@@ -129,6 +148,7 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 |---|---|
 | `cargo test` | The rules, tables, history, undo, chat, direct messages and the server |
 | `scripts/arena.sh` | 1000 computer games for each set of rules, park and table size: that every game ends and the money adds up, and how often each seat wins |
+| `node scripts/check_silence.js` | That a long silence never ends the asking, with or without noise |
 | `scripts/api_docs.sh` | Rewrites the API reference after a route changes |
 
 ### Where things are
@@ -141,11 +161,11 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 | `src/models/games.rs`, `src/models/games/` | Tables, history and undo |
 | `src/routes/games.rs`, `src/routes/messages.rs` | The API |
 | `src/tables.rs` | Runs the computer players |
-| `src/models/voice.rs`, `src/models/voice/`, `src/models/games/asking.rs` | Yes or no play: the pace, the words, the questions and answers |
-| `src/routes/voice.rs`, `src/routes/agent.rs`, `src/speakers.rs` | Its API, the agent's instructions, which page speaks, and what the pages have shown |
+| `src/models/voice.rs`, `src/models/voice/`, `src/models/games/asking.rs` | Yes or no play: the pace, the silence plan, the words, the questions and answers |
+| `src/routes/voice.rs`, `src/routes/agent.rs`, `src/speakers.rs` | Its API, the agent's instructions, which page speaks, the open silences, and what the pages have shown |
 | `src/models/calls.rs`, `src/models/calls/providers.rs`, `src/routes/calls.rs`, `static/call-agent.md` | Live calls: settings, keys, recordings, what is sent to the providers, and what the voice is told |
 | `static/js/call.js`, `call_sound.js`, `call_filter.js`, `call_openai.js`, `call_gemini.js`, `call_settings.js` | A call at the table, its microphone and filter, each provider's events, and the settings cards |
-| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `shown.js` | The voice, the questions at the table, the settings screen, and what the page has shown |
+| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `silence_settings.js`, `shown.js` | The voice, the questions at the table, the settings screen and its Silence card, and what the page has shown |
 | `static/js/art.js` | The pictures drawn in code |
 | `static/js/board.js`, `table.js`, `steady.js`, `play.js` | The board, its animation, and the screen around it |
 | `config/language.yaml` | Every word on the screen, except the names in `layouts/` |

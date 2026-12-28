@@ -12,16 +12,19 @@ use crate::db::Tx;
 use crate::engine::{ Phase , State };
 use crate::errors::{ Result , conflict , invalid_field };
 use crate::http::Ctx;
+use crate::language::fill;
 use crate::logs::Kind;
 use crate::models::agent::{ self , May , Notes , Own , OwnNotes };
 use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
+use crate::models::voice::silence::{ self , After , Due , Limit , Plan , Prompts };
 use crate::models::voice::style::{ self , clean_names , Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
 use crate::models::voice::words::{ self , Ask };
-use crate::models::voice::{ self , Answer , Answerer , Day , Heard , How , Mode , Pace , Settings , Step , Summary };
+use crate::models::voice::{ self , Answer , Answerer , Day , Heard , How , Mode , Pace , Quiet , QuietEvent , Settings , Step , Summary };
 use crate::models::{ Role , users };
 use crate::speakers::{ Place , Screen , Shows };
 use crate::tables;
+use crate::time::Time;
 
 /// The change topic of yes or no play's settings.
 pub( super ) const TOPIC: &str = "voice";
@@ -33,6 +36,15 @@ const AGAIN_TIMES: u32 = 2;
 const TOOL_WAITS: u64 = 20;
 /// How much longer than a move should take the screen is waited for.
 const SCREEN_EXTRA: Duration = Duration::from_secs( 8 );
+/// How long the longest wait of an agent is, in seconds.
+const WAITS_MOST: u64 = 50;
+/// How long one word takes to say at the normal speed, in milliseconds.
+const WORD_MS: f64 = 400.0;
+const NORMAL_RATE: f64 = 0.9;
+/// An agent that has not come back this long after it should have is gone.
+const AGENT_EXTRA: Duration = Duration::from_secs( 10 );
+/// How many of today's silences the helpers see.
+const QUIET_SHOWN: usize = 30;
 
 /// One choice, to be answered with yes or no.
 #[schema( name = "VoiceQuestion" )]
@@ -124,6 +136,9 @@ pub struct QuestionsOut {
 	pub spoken_by: String,
 	pub pace: Pace,
 	pub tone: Tone,
+	/// For the game's own page: what to do while nobody answers.
+	#[field( omit )]
+	pub silence: Option<Prompts>,
 	/// The player's money, space and stalls, or null when they are not in the game.
 	pub you: Option<You>,
 	/// What the player's own screen shows.
@@ -224,6 +239,7 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 			player: style.player,
 			roll_no: style.roll_no,
 		},
+		silence: None,
 		you: None,
 		screen,
 	};
@@ -263,6 +279,12 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 	for action in open.moves {
 		let ( kind , at ) = parts( &action );
 		let asked = words::question( language , state , kind , at , style , &wordings( c , game , &now , kind ) );
+		if out.questions.is_empty() {
+			c.app.silences.open( &place , out.version , &action , Instant::now() );
+			if !is_tool {
+				out.silence = Some( words::prompts( language , state , kind , at , style , &asked , &settings.silence , out.pace.wait_ms ) );
+			}
+		}
 		let mut asks = asked.asks.into_iter();
 		let Some( first ) = asks.next() else { continue };
 		out.questions.push( Question {
@@ -300,10 +322,57 @@ fn you_of( state: &State , seat: usize ) -> You {
 	}
 }
 
+/// How long it takes to say a text.
+fn speech( text: &str , rate: f64 ) -> Duration {
+	Duration::from_millis( ( text.split_whitespace().count() as f64 * WORD_MS * NORMAL_RATE / rate ) as u64 )
+}
+
+/// The agent is here. A page that asked in its place stops.
+fn agent_is_back( c: &Ctx , place: &Place ) -> Result<()> {
+	c.app.silences.expect_agent( place , None );
+	if c.app.speakers.end_backup( place ) {
+		c.app.changes.publish( &c.scope()?.id , TOPIC );
+	}
+	Ok( () )
+}
+
+/// Notes by when the agent should be back after this reply: once it has said
+/// what is in it and has given the player time to answer.
+fn expect_agent( c: &Ctx , place: &Place , out: &QuestionsOut ) {
+	let now = Instant::now();
+	let rate = out.pace.speech_rate;
+	let shown = out.showing.iter().map( |showing| Duration::from_millis( showing.in_ms ) + speech( &showing.text , rate ) ).max().unwrap_or_default();
+	let said = now + shown + speech( &format!( "{} {} {}" , out.praise , out.said , out.happened ) , rate );
+	let due = match out.state {
+		Waiting::Over | Waiting::Paused => None,
+		Waiting::Wait | Waiting::Default => Some( said ),
+		Waiting::Ask => {
+			let ask = out.questions.first().map( |question| speech( &question.ask , rate ) ).unwrap_or_default();
+			let asked = said + ask + Duration::from_millis( out.ask_after_ms.into() );
+			c.app.silences.change( place , |open| open.latest = asked );
+			Some( asked + Duration::from_millis( out.pace.wait_ms.into() ) )
+		}
+	};
+	// While a page asks, the agent only listens.
+	c.app.silences.expect_agent( place , due.filter( |_| out.spoken_by == "you" ).map( |due| due + AGENT_EXTRA ) );
+}
+
+/// Waits as `look_on` does. While an agent is in here it is not missed.
+fn watch( c: &Ctx , id: &str , user_id: u64 , seconds: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
+	if !c.is_tool.get() {
+		return look_on( c , id , user_id , seconds , since );
+	}
+	let place = place( c , id , user_id )?;
+	agent_is_back( c , &place )?;
+	let out = look_on( c , id , user_id , seconds , since )?;
+	expect_agent( c , &place , &out );
+	Ok( out )
+}
+
 /// Waits up to `seconds` for something to ask, and for the screen to have
 /// shown what came before it. An agent hears of a move as soon as it is made,
 /// with the time until the screen shows it, so that it is not left silent.
-fn watch( c: &Ctx , id: &str , user_id: u64 , seconds: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
+fn look_on( c: &Ctx , id: &str , user_id: u64 , seconds: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
 	let scope = c.scope()?;
 	let place = place( c , id , user_id )?;
 	let until = Instant::now() + Duration::from_secs( seconds );
@@ -432,6 +501,7 @@ fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> 
 		Answer::Silence => None,
 		_ => input.ms.or_else( || c.app.speakers.since_asked( &place , Some( input.version ) , &input.action ) ),
 	};
+	let open_for = c.app.silences.since_first( &place , input.version , &input.action ).unwrap_or_default();
 	let mut by_game = None;
 	let mut praise = String::new();
 	let own = own_of( c )?;
@@ -450,6 +520,7 @@ fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> 
 			heard: input.heard.trim(),
 			prompted: input.prompted && answer == Answer::Yes,
 			how: input.how.filter( |_| answer != Answer::Silence ),
+			may_default: now.settings.silence.long_does == After::PlayOn && open_for >= long_of( &now.settings.silence ),
 		};
 		let done = asking::answer( tx , &input.id , user_id , reply )?;
 		by_game = done.by_game;
@@ -481,6 +552,219 @@ fn after( c: &Ctx , game: &Game , user_id: u64 , before: u64 , by_game: Option<S
 		out.said = words::by_game( &c.app.language , state , kind , at.unwrap_or( 0 ) );
 	}
 	Ok( out )
+}
+
+fn long_of( plan: &Plan ) -> Duration {
+	Duration::from_secs( u64::from( plan.long_minutes ) * 60 )
+}
+
+/// Keeps what was done in a silence, for the helpers.
+fn note_quiet( c: &Ctx , user_id: u64 , id: &str , action: &str , event: QuietEvent , does: Option<silence::Does> , seconds: u32 ) -> Result<()> {
+	let quiet = Quiet { at: Time::now() , game: id.to_string() , kind: parts( action ).0.to_string() , event , does , seconds };
+	c.store()?.write( |tx| voice::record_quiet( tx , user_id , quiet ) )
+}
+
+#[schema]
+pub struct WaitIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The version of the question you have just asked.
+	pub version: u64,
+	/// The move of that question.
+	#[field( rename = "move" )]
+	pub action: String,
+	/// Wait up to this many seconds, 0 to 50, and answer as soon as there is something to do. Left out
+	/// it is 50.
+	#[field( omit , nullable , minimum = 0 , maximum = 50 , error = "wait_seconds must be 0 to 50" )]
+	pub wait_seconds: Option<u64>,
+}
+
+/// What to do now, while the player has not answered you.
+#[schema( name = "SilenceState" )]
+pub enum Doing {
+	/// Say what is in say, then call wait_for_answer again.
+	Say,
+	/// Say nothing to the player. Tell the helper what is in tell_helper, then call wait_for_answer
+	/// again.
+	Tell,
+	/// Say nothing, and call wait_for_answer again.
+	Wait,
+	/// Somebody has answered or tapped, or the game played on by itself: go on with next.
+	Moved,
+	/// The game is paused. Wait for the helper.
+	Paused,
+}
+
+#[schema]
+pub struct WaitOut {
+	pub ok: bool,
+	pub state: Doing,
+	/// What to say to the player, or empty. It ends with the question that is open.
+	pub say: String,
+	/// Whether say has "say yes" in it. Send prompted with a yes that comes after it.
+	pub prompts_yes: bool,
+	/// What to tell the helper, quietly, or empty.
+	pub tell_helper: String,
+	/// How long the question has been open, in seconds.
+	pub open_seconds: u64,
+	/// With moved: what get_questions says now.
+	pub next: Option<QuestionsOut>,
+}
+
+/// Wait for the player's answer after you have asked. It comes back when somebody has answered or
+/// tapped, or when it is time to say something again, with the words. Call it after every question and
+/// after everything it has you say, until its state is moved or paused.
+#[route(
+	"POST /api/games/{id}/wait",
+	summary = "Wait for an answer",
+	tag = "Yes or no play",
+	errors = [ 404 , 409 ],
+	mcp = "wait_for_answer",
+	mcp_play,
+	mcp_note = "This is what keeps a silence from ending the game. As soon as you hear an answer, send it with answer_question and leave this. The times and the words come from the helpers' plan (set_silence_plan). Say the words in your own way, and keep the question at the end. If you do not come back, the game's page asks by itself.",
+)]
+fn wait_for_answer( c: &Ctx , input: WaitIn ) -> Result<WaitOut> {
+	let user_id = c.user_id()?;
+	let scope = c.scope()?;
+	let place = place( c , &input.id , user_id )?;
+	let own = own_of( c )?;
+	let until = Instant::now() + Duration::from_secs( input.wait_seconds.unwrap_or( WAITS_MOST ) );
+	let mut out = WaitOut { ok: true , state: Doing::Wait , say: String::new() , prompts_yes: false , tell_helper: String::new() , open_seconds: 0 , next: None };
+	agent_is_back( c , &place )?;
+	loop {
+		let ( game , now ) = scope.store.read( |tx| {
+			let game = games::get( tx , &input.id )?;
+			let now = now_at( tx , &game , user_id , own.as_ref() )?;
+			Ok( ( game , now ) )
+		} )?;
+		tables::kick( &c.app , &scope.id , &game );
+		if game.paused {
+			out.state = Doing::Paused;
+			return Ok( out );
+		}
+		let open = game.open_questions( user_id , now.settings.asks_roll() ).filter( |open| game.version() == input.version && open.moves.first() == Some( &input.action ) );
+		let ( Some( _ ) , Some( state ) ) = ( open , &now.state ) else {
+			out.state = Doing::Moved;
+			out.next = Some( watch( c , &input.id , user_id , 0 , None )? );
+			return Ok( out );
+		};
+		let at = Instant::now();
+		let open = c.app.silences.open( &place , input.version , &input.action , at );
+		out.open_seconds = open.first.elapsed().as_secs();
+		// A page that asks out loud keeps the time as well.
+		let is_mine = !c.app.speakers.is_spoken( &place );
+		let pace = now.settings.pace_in( &now.day , &now.style );
+		let ( kind , space ) = parts( &input.action );
+		let asked = words::question( &c.app.language , state , kind , space , &now.style , &wordings( c , &game , &now , kind ) );
+		let prompts = words::prompts( &c.app.language , state , kind , space , &now.style , &asked , &now.settings.silence , pace.wait_ms );
+		let limit = ( pace.mode != Mode::NoLimit ).then_some( Limit { asks: pace.asks , wait_ms: pace.wait_ms } );
+		let ( due_at , due ) = prompts.due( &open , limit.as_ref() );
+		if is_mine && at >= due_at {
+			let quiet = u32::try_from( at.saturating_duration_since( open.latest ).as_secs() ).unwrap_or( u32::MAX );
+			let note = |event: QuietEvent , does: Option<silence::Does>| note_quiet( c , user_id , &input.id , &input.action , event , does , quiet );
+			let minutes = now.settings.silence.long_minutes.to_string();
+			let long = fill( c.app.language.get( "voice.silence.long" ) , &[ ( "minutes" , &minutes ) ] );
+			match due {
+				Due::Say( prompt ) => {
+					let said = at + speech( &prompt.text , pace.speech_rate );
+					c.app.silences.change( &place , |open| {
+						open.done += 1;
+						open.latest = said;
+					} );
+					let next = prompts.next( open.done + 1 , open.is_long ).map_or( pace.wait_ms , |( _ , ms )| ms );
+					let next = if limit.is_some() { pace.wait_ms } else { next };
+					c.app.silences.expect_agent( &place , Some( said + Duration::from_millis( next.into() ) + AGENT_EXTRA ) );
+					note( QuietEvent::Asked , Some( prompt.does ) )?;
+					if prompt.does.asks() {
+						( out.state , out.say , out.prompts_yes ) = ( Doing::Say , prompt.text.clone() , prompt.prompts_yes );
+					} else {
+						( out.state , out.tell_helper ) = ( Doing::Tell , c.app.language.get( "voice.silence.note" ).to_string() );
+					}
+					return Ok( out );
+				}
+				Due::Long => {
+					c.app.silences.change( &place , |open| open.is_long = true );
+					note( QuietEvent::Long , None )?;
+					if now.settings.silence.long_does == After::KeepAsking {
+						c.app.silences.expect_agent( &place , Some( at + AGENT_EXTRA ) );
+						( out.state , out.tell_helper ) = ( Doing::Tell , long );
+						return Ok( out );
+					}
+				}
+				Due::Pause => {
+					note( QuietEvent::Paused , None )?;
+					changed( c , |tx| games::pause( tx , &input.id , user_id ) )?;
+					( out.state , out.tell_helper ) = ( Doing::Paused , long );
+					return Ok( out );
+				}
+				Due::PlayOn => {
+					if limit.is_none() {
+						note( QuietEvent::PlayedOn , None )?;
+						out.tell_helper = long;
+					}
+					let silent = AnswerQuestionIn {
+						id: input.id,
+						version: input.version,
+						action: input.action,
+						answer: "default".into(),
+						by: "game".into(),
+						ms: None,
+						heard: String::new(),
+						prompted: false,
+						how: None,
+						wait_seconds: Some( 0 ),
+					};
+					( out.state , out.next ) = ( Doing::Moved , Some( answer_question( c , silent )? ) );
+					return Ok( out );
+				}
+			}
+			continue;
+		}
+		if at >= until {
+			let due = is_mine.then( || due_at.max( at ) + AGENT_EXTRA );
+			c.app.silences.expect_agent( &place , due );
+			return Ok( out );
+		}
+		std::thread::sleep( LOOK_EVERY.min( until - at ) );
+	}
+}
+
+#[schema]
+pub struct QuietIn {
+	#[field( path , min_length = 1 , error = "invalid game id" )]
+	pub id: String,
+	/// The move of the question that is open.
+	#[field( rename = "move" )]
+	pub action: String,
+	pub event: QuietEvent,
+	#[field( omit , nullable )]
+	pub does: Option<silence::Does>,
+	/// How long the silence before it was, or how long a sound held, in seconds.
+	#[field( maximum = 86400 , error = "seconds must be at most 86400" )]
+	pub seconds: u32,
+}
+
+#[schema]
+pub struct QuietOut {
+	pub ok: bool,
+}
+
+/// Keep what the page did while nobody answered, for the player's helpers.
+#[route(
+	"POST /api/games/{id}/quiet",
+	summary = "Say what was done in a silence",
+	tag = "Yes or no play",
+	errors = [ 404 , 409 ],
+	mcp_http = "For the game's own page, which says what it did in a silence.",
+)]
+fn quiet( c: &Ctx , input: QuietIn ) -> Result<QuietOut> {
+	let user_id = c.user_id()?;
+	let game = c.store()?.read( |tx| games::get( tx , &input.id ) )?;
+	if game.seat_of( user_id ).is_none() || ![ "roll" , "buy" , "place" ].contains( &parts( &input.action ).0 ) {
+		return Err( conflict( "there is no such question for you" ).into() );
+	}
+	note_quiet( c , user_id , &input.id , &input.action , input.event , input.does , input.seconds )?;
+	Ok( QuietOut { ok: true } )
 }
 
 #[schema]
@@ -549,6 +833,10 @@ pub struct SpeakingIn {
 	pub page: String,
 	/// false lets another page speak.
 	pub on: bool,
+	/// true asks to stand in for an agent that has gone quiet. It is refused while there is none, or
+	/// while the agent is still in time.
+	#[field( default = false )]
+	pub backup: bool,
 	/// The page's distance from UTC, in minutes, so a day starts at the player's midnight.
 	#[field( omit , nullable )]
 	pub utc_offset_min: Option<i64>,
@@ -588,7 +876,16 @@ fn speaking( c: &Ctx , input: SpeakingIn ) -> Result<SpeakingOut> {
 	if let Some( minutes ) = input.utc_offset_min.filter( |minutes| settings.is_elsewhere( *minutes ) ) {
 		c.store()?.write( |tx| voice::change_settings( tx , user_id , |settings , _| settings.set_utc_offset( minutes ) ) )?;
 	}
-	Ok( SpeakingOut { ok: true , speaks: c.app.speakers.claim( place , &input.page , input.version.zip( input.action ) ) } )
+	let is_new = input.backup && !c.app.speakers.is_page( &place , &input.page );
+	let overdue = c.app.silences.overdue( &place , Instant::now() ).filter( |_| settings.on && settings.silence.backup );
+	if is_new && overdue.is_none() {
+		return Ok( SpeakingOut { ok: true , speaks: false } );
+	}
+	let speaks = c.app.speakers.claim( place , &input.page , input.version.zip( input.action.clone() ) , input.backup );
+	if let Some( late ) = overdue.filter( |_| is_new && speaks ) {
+		note_quiet( c , user_id , &input.id , input.action.as_deref().unwrap_or( "roll" ) , QuietEvent::AgentGone , None , ( late + AGENT_EXTRA ).as_secs() as u32 )?;
+	}
+	Ok( SpeakingOut { ok: true , speaks } )
 }
 
 #[schema]
@@ -656,6 +953,9 @@ pub struct VoiceOut {
 	/// What an agent may do.
 	#[field( omit )]
 	pub may: Option<May>,
+	/// What happens while nobody answers. set_silence_plan changes it.
+	#[field( omit )]
+	pub silence: Option<Plan>,
 	/// With game_id: how long each move stays up at that table, in milliseconds.
 	#[field( omit )]
 	pub game_pace_ms: Option<u32>,
@@ -684,11 +984,13 @@ fn voice_out( c: &Ctx , user_id: u64 , settings: &Settings ) -> Result<VoiceOut>
 		notes: None,
 		own_notes: None,
 		may: None,
+		silence: None,
 		game_pace_ms: None,
 	};
 	// A tool that changed one thing gets a short reply.
 	if !c.is_tool.get() {
 		out.style = Some( style );
+		out.silence = Some( settings.silence.clone() );
 		out.game_change = game_change( settings , own.as_ref() );
 	}
 	Ok( out )
@@ -705,6 +1007,7 @@ fn voice_all( c: &Ctx , user_id: u64 , game_id: Option<&str> ) -> Result<VoiceOu
 	let own = own_of( c )?;
 	out.style = Some( settings.style_for( own.as_ref() , None ) );
 	out.game_change = game_change( &settings , own.as_ref() );
+	out.silence = Some( settings.silence );
 	out.own_notes = own.map( |own| own.notes );
 	( out.notes , out.may , out.game_pace_ms ) = ( Some( agent.notes ) , Some( agent.may ) , pace_ms );
 	Ok( out )
@@ -828,6 +1131,40 @@ fn set_voice_mode( c: &Ctx , input: SetVoiceModeIn ) -> Result<VoiceOut> {
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
 	c.audit( Kind::Ui , "changed how yes or no play asks" , json!( { "mode": input.mode } ) );
 	voice_out( c , user_id , &settings )
+}
+
+#[schema]
+pub struct SetSilenceIn {
+	#[field( flatten )]
+	pub change: silence::Change,
+}
+
+#[schema]
+pub struct SilenceOut {
+	pub ok: bool,
+	pub silence: Plan,
+}
+
+/// Change what happens while nobody answers: how soon the question comes again and in which way, and
+/// what follows a long silence. It holds for the game's own page, live calls and every agent, from the
+/// next question on. What is left out stays.
+#[route(
+	"POST /api/voice/silence",
+	summary = "Change what happens in a silence",
+	tag = "Yes or no play",
+	mcp = "set_silence_plan",
+	mcp_play,
+	mcp_note = "For what an assistant says. \"Ask her sooner\" is preset moving; \"give her longer gaps\" is preset patient; \"pause it when she stops answering\" is long_does pause; \"play on without her after three minutes\" is long_does play_on with long_minutes 3. Its waits count in mode no_limit. The other modes have a time limit: there the pace settings say how long to wait and how often to ask. What the helpers want in quiet moments, in their own words, is the note quiet of save_notes.",
+)]
+fn set_silence( c: &Ctx , input: SetSilenceIn ) -> Result<SilenceOut> {
+	let user_id = c.user_id()?;
+	let settings = c.store()?.write( |tx| {
+		let plan = voice::settings( tx , user_id )?.silence.with( input.change )?;
+		voice::change_settings( tx , user_id , |settings , _| settings.silence = plan )
+	} )?;
+	c.app.changes.publish( &c.scope()?.id , TOPIC );
+	c.audit( Kind::Ui , "changed what happens in a silence" , json!( { "preset": settings.silence.preset } ) );
+	Ok( SilenceOut { ok: true , silence: settings.silence } )
 }
 
 /// Settles a change that held at one table only.
@@ -969,6 +1306,8 @@ pub struct DayOut {
 	pub day: Summary,
 	/// The latest answers with the words that were heard, or that came after "say yes". The newest last.
 	pub heard: Vec<Heard>,
+	/// What the game and the agents did in the latest silences, the newest last.
+	pub quiet: Vec<Quiet>,
 }
 
 /// The player's answers, silences and answer times today, in every game. For the player's assistants.
@@ -976,7 +1315,7 @@ pub struct DayOut {
 fn get_day( c: &Ctx ) -> Result<DayOut> {
 	let user_id = c.user_id()?;
 	let day = c.store()?.read( |tx| voice::today( tx , user_id , &voice::settings( tx , user_id )? ) )?;
-	Ok( DayOut { ok: true , day: day.summary() , heard: day.heard() } )
+	Ok( DayOut { ok: true , day: day.summary() , heard: day.heard() , quiet: day.quiet[ day.quiet.len().saturating_sub( QUIET_SHOWN ) .. ].to_vec() } )
 }
 
 #[schema( name = "PlayAccount" )]

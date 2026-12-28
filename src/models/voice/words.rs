@@ -6,6 +6,7 @@ use macros::schema;
 use serde_json::Value;
 
 use super::Day;
+use super::silence::{ Does , Plan , Prompt , Prompts , Step };
 use super::style::{ Encouragement , Energy , Manner , Style };
 use crate::engine::board::Kind;
 use crate::engine::{ LogEntry , Phase , State };
@@ -110,65 +111,149 @@ pub fn praise( language: &Language , style: &Style , name: &str ) -> String {
 	fill( if style.praise.is_empty() { own } else { &style.praise } , &[ ( "name" , name ) ] )
 }
 
+/// What stands in the braces of a question about one move.
+struct Filling( Vec<( &'static str , String )> );
+
+impl Filling {
+	fn of( language: &Language , state: &State , at: Option<usize> , style: &Style ) -> Filling {
+		let seat = state.turn;
+		let here = at.unwrap_or( state.players[ seat ].at );
+		let me = name( state , seat );
+		let hello = if style.hello.is_empty() { toned( language.get( "voice.hello" ) , style ) } else { style.hello.clone() };
+		let hello = fill( &hello , &[ ( "name" , me ) ] );
+		let turn = language.get( "voice.turn" );
+		// A hello of their own may already say whose turn it is.
+		let said = hello.to_lowercase().contains( turn.trim_end_matches( '!' ).to_lowercase().as_str() );
+		let turn = if said { String::new() } else { toned( turn , style ) };
+		let rival = state.owners[ here ].filter( |owner| *owner != seat );
+		Filling( vec![
+			( "name" , me.to_string() ),
+			( "hello" , hello ),
+			( "turn" , turn ),
+			( "space" , space( state , here ).to_string() ),
+			( "price" , state.park.price( here ).to_string() ),
+			( "cash" , state.players[ seat ].cash.to_string() ),
+			( "free" , next_free( state , here ).map_or( "" , |at| space( state , at ) ).to_string() ),
+			( "twin" , twin_of( state , here ).map_or( "" , |at| space( state , at ) ).to_string() ),
+			( "rival" , rival.map_or( "" , |seat| name( state , seat ) ).to_string() ),
+		] )
+	}
+
+	fn say( &self , text: &str ) -> String {
+		let params: Vec<( &str , &str )> = self.0.iter().map( |( name , value )| ( *name , value.as_str() ) ).collect();
+		fill( text , &params ).split_whitespace().collect::<Vec<_>>().join( " " )
+	}
+}
+
+/// The next stall nobody has that one roll can reach.
+fn next_free( state: &State , here: usize ) -> Option<usize> {
+	let around = state.park.spaces().len();
+	( 1..=6 ).map( |step| ( here + step ) % around ).find( |at| state.park.price( *at ) > 0 && state.owners[ *at ].is_none() )
+}
+
+fn is_prompt( language: &Language , text: &str ) -> bool {
+	text.to_lowercase().contains( language.get( "voice.say_yes" ) )
+}
+
+/// An assistant's own question for a kind of move, or empty.
+fn own_words<'a>( style: &'a Style , kind: &str ) -> &'a str {
+	match kind {
+		"roll" => &style.ask_roll_words,
+		"place" => &style.ask_place_words,
+		_ => "",
+	}
+}
+
 /// The question about one move, which is roll, buy or a space for a free
 /// stall. The names in `state` are the ones to say.
 pub fn question( language: &Language , state: &State , kind: &str , at: Option<usize> , style: &Style , order: &[ usize ] ) -> Asked {
 	let seat = state.turn;
 	let here = at.unwrap_or( state.players[ seat ].at );
-	let price = state.park.price( here );
-	let twin = twin_of( state , here );
-	let around = state.park.spaces().len();
-	let free = ( 1..=6 ).map( |step| ( here + step ) % around ).find( |at| state.park.price( *at ) > 0 && state.owners[ *at ].is_none() );
-	let rival = state.owners[ here ].filter( |owner| *owner != seat );
+	let is_pair = twin_of( state , here ).is_some_and( |twin| state.owners[ twin ] == Some( seat ) );
 	let why = match kind {
-		"roll" => if free.is_some() { "reason_free" } else { "reason" },
-		"buy" if price >= state.players[ seat ].cash => "reason_last",
-		"buy" if twin.is_some_and( |twin| state.owners[ twin ] == Some( seat ) ) => "reason_pair",
-		"place" if rival.is_some() => "reason_rival",
+		"roll" => if next_free( state , here ).is_some() { "reason_free" } else { "reason" },
+		"buy" if state.park.price( here ) >= state.players[ seat ].cash => "reason_last",
+		"buy" if is_pair => "reason_pair",
+		"place" if state.owners[ here ].is_some_and( |owner| owner != seat ) => "reason_rival",
 		_ => "reason",
 	};
-	let ( price , cash ) = ( price.to_string() , state.players[ seat ].cash.to_string() );
-	let name_only = [ ( "name" , name( state , seat ) ) ];
-	let hello = if style.hello.is_empty() {
-		toned( language.get( "voice.hello" ) , style )
-	} else {
-		style.hello.clone()
-	};
-	let hello = fill( &hello , &name_only );
-	let turn = language.get( "voice.turn" );
-	// A hello of their own may already say whose turn it is.
-	let said = hello.to_lowercase().contains( turn.trim_end_matches( '!' ).to_lowercase().as_str() );
-	let turn = if said { String::new() } else { toned( turn , style ) };
-	let params = [
-		name_only[ 0 ],
-		( "hello" , hello.as_str() ),
-		( "turn" , turn.as_str() ),
-		( "space" , space( state , here ) ),
-		( "price" , price.as_str() ),
-		( "cash" , cash.as_str() ),
-		( "free" , free.map_or( "" , |at| space( state , at ) ) ),
-		( "twin" , twin.map_or( "" , |at| space( state , at ) ) ),
-		( "rival" , rival.map_or( "" , |seat| name( state , seat ) ) ),
-	];
-	let say = |text: &str| fill( text , &params ).split_whitespace().collect::<Vec<_>>().join( " " );
-	let own = match kind {
-		"roll" => style.ask_roll_words.as_str(),
-		"place" => style.ask_place_words.as_str(),
-		_ => "",
-	};
+	let filling = Filling::of( language , state , at , style );
+	let own = own_words( style , kind );
 	let own = if own.is_empty() || own.contains( "{name}" ) || kind != "roll" { own.to_string() } else { format!( "{{hello}} {{turn}} {own}" ) };
 	let all = wordings( language , kind );
 	let mut asks: Vec<Ask> = Vec::new();
 	for ( manner , key ) in order.iter().filter_map( |n| all.get( n - 1 ) ) {
-		let text = if *manner == Manner::Ask && !own.is_empty() { say( &own ) } else { say( &toned( language.get( key ) , style ) ) };
+		let text = if *manner == Manner::Ask && !own.is_empty() { filling.say( &own ) } else { filling.say( &toned( language.get( key ) , style ) ) };
 		if asks.iter().all( |ask| ask.text != text ) {
-			let prompts_yes = text.to_lowercase().contains( language.get( "voice.say_yes" ) );
+			let prompts_yes = is_prompt( language , &text );
 			asks.push( Ask { text , style: *manner , prompts_yes } );
 		}
 	}
 	// Rolling needs no reason, and one more fact is one too many.
-	let reason = if style.simple && kind == "roll" { String::new() } else { say( &toned( language.get( &format!( "voice.{kind}.{why}" ) ) , style ) ) };
+	let reason = if style.simple && kind == "roll" { String::new() } else { filling.say( &toned( language.get( &format!( "voice.{kind}.{why}" ) ) , style ) ) };
 	Asked { asks , reason }
+}
+
+/// What to say while the question about one move stays without an answer.
+/// Every text ends with that question, so that a yes always means one thing.
+pub fn prompts( language: &Language , state: &State , kind: &str , at: Option<usize> , style: &Style , asked: &Asked , plan: &Plan , usual_ms: u32 ) -> Prompts {
+	let filling = Filling::of( language , state , at , style );
+	let is_roll = kind == "roll";
+	let own = own_words( style , kind );
+	let short = if own.is_empty() || own.contains( "{name}" ) { toned( language.get( &format!( "voice.check_in.{kind}" ) ) , style ) } else { own.to_string() };
+	let short = filling.say( &short );
+	// Where the answer is a real choice, nothing may lean toward one.
+	let cheers: Vec<String> = if !is_roll || style.encouragement == Encouragement::None || style.style == Manner::Ask {
+		Vec::new()
+	} else {
+		wordings( language , kind ).iter().filter( |( manner , _ )| *manner == Manner::Cheer ).map( |( _ , key )| filling.say( &toned( language.get( key ) , style ) ) ).collect()
+	};
+	let starts: Vec<String> = ( 1..=WORDINGS )
+		.map( |n| format!( "voice.check_in.start_{n}" ) )
+		.take_while( |key| !language.get( key ).is_empty() )
+		.map( |key| filling.say( &toned( language.get( &key ) , style ) ) )
+		.collect();
+	let pick = |among: &[ String ] , turn: usize| among.get( turn % among.len().max( 1 ) ).cloned();
+	let first = asked.asks.first().map_or( String::new() , |ask| ask.text.clone() );
+	let others: Vec<String> = asked.asks.iter().skip( 1 ).map( |ask| ask.text.clone() ).collect();
+	let ( mut other , mut cheer , mut check ) = ( 0 , 0 , 0 );
+	let mut next = |turn: &mut usize| {
+		*turn += 1;
+		*turn - 1
+	};
+	let mut text_of = |step: &Step| {
+		let words = filling.say( &step.words );
+		if step.does != Does::Note && !words.is_empty() && ( is_roll || !is_prompt( language , &words ) ) {
+			return if words.contains( '?' ) { words } else { format!( "{words} {short}" ) };
+		}
+		match step.does {
+			Does::Note => String::new(),
+			Does::Again => first.clone(),
+			Does::Cheer if !cheers.is_empty() => pick( &cheers , next( &mut cheer ) ).unwrap_or_default(),
+			Does::CheckIn => format!( "{} {short}" , pick( &starts , next( &mut check ) ).unwrap_or_default() ).trim().to_string(),
+			Does::OtherWords | Does::Cheer => pick( &others , next( &mut other ) ).unwrap_or_else( || first.clone() ),
+		}
+	};
+	let mut prompt = |step: &Step , after_ms: u32| {
+		let text = text_of( step );
+		Prompt { after_ms , does: step.does , prompts_yes: is_prompt( language , &text ) , text }
+	};
+	let mut steps: Vec<Prompt> = plan.steps.iter().map( |step| prompt( step , step.after_seconds.map_or( usual_ms , |after| after * 1_000 ) ) ).collect();
+	if let Some( first ) = steps.iter_mut().find( |prompt| prompt.does.asks() ).filter( |_| !asked.reason.is_empty() ) {
+		first.text = format!( "{} {}" , asked.reason , first.text );
+	}
+	// Three times round, each in other words where there are some.
+	let rounds = plan.rounds();
+	let repeat = ( 0..3 ).flat_map( |_| rounds.iter() ).map( |step| prompt( step , plan.repeat_seconds * 1_000 ) ).collect();
+	Prompts {
+		steps,
+		repeat,
+		long_ms: plan.long_minutes * 60_000,
+		long_every_ms: plan.long_every_seconds * 1_000,
+		long_does: plan.long_does,
+		hold_ms: plan.hold_seconds * 1_000,
+		backup: plan.backup,
+	}
 }
 
 fn twin_of( state: &State , at: usize ) -> Option<usize> {
@@ -413,6 +498,52 @@ mod tests {
 			}
 		}
 		assert_eq!( ask( &state , "roll" , None , &eager , 0 ).asks[ 0 ].style , Manner::Cheer );
+	}
+
+	fn quiet( state: &State , kind: &str , at: Option<usize> , style: &Style , plan: &Plan ) -> Prompts {
+		let language = language();
+		let asked = ask( state , kind , at , style , 0 );
+		prompts( &language , state , kind , at , style , &asked , plan , 6_000 )
+	}
+
+	#[test]
+	fn a_silence_is_filled_with_other_words_a_cheer_and_a_check_in() {
+		let state = game();
+		let style = style( Change::default() );
+		let said = quiet( &state , "roll" , None , &style , &Plan::default() );
+		assert_eq!( said.steps.iter().map( |prompt| ( prompt.after_ms , prompt.does ) ).collect::<Vec<_>>() , [ ( 6_000 , Does::OtherWords ) , ( 15_000 , Does::Cheer ) , ( 20_000 , Does::CheckIn ) ] );
+		assert!( said.steps[ 1 ].prompts_yes && said.steps[ 1 ].text.contains( "You can do it" ) , "{}" , said.steps[ 1 ].text );
+		assert_eq!( said.steps[ 2 ].text , "I'm still here, Bee! Let's keep playing. Want to roll?" );
+		assert_eq!( ( said.repeat.len() , said.repeat[ 0 ].after_ms ) , ( 6 , 25_000 ) );
+		assert_ne!( said.repeat[ 1 ].text , said.repeat[ 3 ].text , "a round is not the same as the one before" );
+	}
+
+	#[test]
+	fn a_check_in_ends_with_the_open_question_and_never_leans() {
+		let state = game();
+		let at = stall( &state );
+		let eager = style( Change { style: Some( Manner::Cheer ) , encouragement: Some( Encouragement::ALot ) , ..Change::default() } );
+		let step = |does: Does , words: &str| Step { after_seconds: None , does , words: words.into() };
+		let plan = Plan { steps: vec![ step( Does::Cheer , "Say yes, {name}!" ) , step( Does::CheckIn , "" ) , step( Does::Again , "Still with me, {name}." ) ] , ..Plan::default() };
+		for ( kind , at ) in [ ( "buy" , None ) , ( "place" , Some( at ) ) ] {
+			let said = quiet( &state , kind , at , &eager , &plan );
+			for prompt in said.steps.iter().chain( &said.repeat ) {
+				assert!( prompt.text.ends_with( '?' ) && !prompt.prompts_yes , "{}" , prompt.text );
+				assert!( prompt.text.contains( space( &state , at.unwrap_or( state.players[ 0 ].at ) ) ) , "{}" , prompt.text );
+			}
+		}
+		let said = quiet( &state , "roll" , None , &eager , &plan );
+		assert_eq!( said.steps[ 0 ].text , "Say yes, Bee! Want to roll?" );
+		assert_eq!( said.steps[ 2 ].text , "Still with me, Bee. Want to roll?" );
+	}
+
+	#[test]
+	fn a_note_says_nothing_and_a_plain_style_does_not_cheer() {
+		let plan = Plan { steps: vec![ Step { after_seconds: Some( 9 ) , does: Does::Note , words: "Look".into() } , Step { after_seconds: None , does: Does::Cheer , words: String::new() } ] , ..Plan::default() };
+		let plain = style( Change { style: Some( Manner::Ask ) , energy: Some( Energy::Calm ) , ..Change::default() } );
+		let said = quiet( &game() , "roll" , None , &plain , &plan );
+		assert_eq!( said.steps[ 0 ].text , "" );
+		assert!( !said.steps[ 1 ].prompts_yes && !said.steps[ 1 ].text.contains( '!' ) , "{}" , said.steps[ 1 ].text );
 	}
 
 	#[test]

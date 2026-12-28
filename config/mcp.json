@@ -68,6 +68,10 @@
       "route": "POST /api/files/{file_id}/chunks/{index}"
     },
     {
+      "reason": "For the game's own page, which says what it did in a silence.",
+      "route": "POST /api/games/{id}/quiet"
+    },
+    {
       "reason": "For the game's own page, which says what it shows.",
       "route": "POST /api/games/{id}/shown"
     },
@@ -4475,7 +4479,7 @@
         "readOnlyHint": false,
         "title": "Save notes about the player"
       },
-      "description": "Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.",
+      "description": "Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, what to avoid, and what to do in quiet moments. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4507,6 +4511,11 @@
           "other": {
             "description": "Anything else.",
             "maxLength": 2000,
+            "type": "string"
+          },
+          "quiet": {
+            "description": "What to do in quiet moments, while the player does not answer.",
+            "maxLength": 1000,
             "type": "string"
           },
           "replace": {
@@ -4927,6 +4936,108 @@
       "play": false,
       "route": "POST /api/account/shortcuts",
       "title": "Change your keyboard shortcuts"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change what happens in a silence"
+      },
+      "description": "Change what happens while nobody answers: how soon the question comes again and in which way, and what follows a long silence. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays. For what an assistant says. \"Ask her sooner\" is preset moving; \"give her longer gaps\" is preset patient; \"pause it when she stops answering\" is long_does pause; \"play on without her after three minutes\" is long_does play_on with long_minutes 3. Its waits count in mode no_limit. The other modes have a time limit: there the pace settings say how long to wait and how often to ask. What the helpers want in quiet moments, in their own words, is the note quiet of save_notes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "backup": {
+            "description": "Whether the open game page asks by itself when the agent has gone quiet.",
+            "type": "boolean"
+          },
+          "hold_seconds": {
+            "description": "Seconds a sound may hold back the next ask, 3 to 60.",
+            "maximum": 60,
+            "minimum": 3,
+            "type": "integer"
+          },
+          "long_does": {
+            "enum": [
+              "keep_asking",
+              "play_on",
+              "pause"
+            ],
+            "type": "string"
+          },
+          "long_every_seconds": {
+            "description": "Seconds between the asks in a long silence, 10 to 600.",
+            "maximum": 600,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "long_minutes": {
+            "description": "Minutes until it is a long silence, 1 to 60.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "preset": {
+            "description": "patient, normal or moving: sets the steps and the gaps. It comes first, so that anything sent with it still counts.",
+            "enum": [
+              "patient",
+              "normal",
+              "moving",
+              "own"
+            ],
+            "type": "string"
+          },
+          "repeat_seconds": {
+            "description": "Seconds between the asks after the last step, 5 to 300.",
+            "maximum": 300,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "steps": {
+            "description": "The whole list of steps, 1 to 8. At least one of them asks.",
+            "items": {
+              "properties": {
+                "after_seconds": {
+                  "description": "How long the silence lasts before it, in seconds, 3 to 300. Null is the usual time to answer.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "does": {
+                  "enum": [
+                    "again",
+                    "other_words",
+                    "cheer",
+                    "check_in",
+                    "note"
+                  ],
+                  "type": "string"
+                },
+                "words": {
+                  "description": "What to say in place of the game's own words, up to 160 characters, or empty. {name} is the player. Without a question in it, the open question follows.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "after_seconds",
+                "does",
+                "words"
+              ],
+              "type": "object"
+            },
+            "maxItems": 8,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "set_silence_plan",
+      "play": true,
+      "route": "POST /api/voice/silence",
+      "title": "Change what happens in a silence"
     },
     {
       "adminOnly": false,
@@ -5519,6 +5630,52 @@
       "play": true,
       "route": "POST /api/games/{id}/late-answer",
       "title": "Take a late answer"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Wait for an answer"
+      },
+      "description": "Wait for the player's answer after you have asked. It comes back when somebody has answered or tapped, or when it is time to say something again, with the words. Call it after every question and after everything it has you say, until its state is moved or paused. This is what keeps a silence from ending the game. As soon as you hear an answer, send it with answer_question and leave this. The times and the words come from the helpers' plan (set_silence_plan). Say the words in your own way, and keep the question at the end. If you do not come back, the game's page asks by itself.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "move": {
+            "description": "The move of that question.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of the question you have just asked.",
+            "type": "integer"
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds, 0 to 50, and answer as soon as there is something to do. Left out it is 50.",
+            "maximum": 50,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "move",
+          "version"
+        ],
+        "type": "object"
+      },
+      "name": "wait_for_answer",
+      "play": true,
+      "route": "POST /api/games/{id}/wait",
+      "title": "Wait for an answer"
     },
     {
       "adminOnly": false,

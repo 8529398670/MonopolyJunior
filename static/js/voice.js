@@ -1,11 +1,13 @@
 // Yes or no play at the table: one question at a time, out loud and with two
-// large buttons. After silence it asks once more, then has the game make its
-// default move, and goes on.
+// large buttons. After silence it goes on as the helpers' plan says: it asks
+// again, cheers, checks in, and never just stops. With a time limit the game
+// makes its default move in the end.
 //
 // The server has the questions, their words and the pace. This file asks them
 // and keeps the time. Only a page with "Ask out loud on this device" on does
 // that, and only one at a time (Api.speaking); any other page shows the
-// buttons and waits.
+// buttons and waits. When an agent does the asking and goes quiet, an open page
+// stands in for it until it is back.
 const Voice = {
 	me: null,
 	settings: null,
@@ -16,6 +18,8 @@ const Voice = {
 	speaks: false,
 	// A live call has ended by itself: this page speaks in its place.
 	standIn: false,
+	// This page speaks because the agent has gone quiet.
+	isBackup: false,
 	// Goes up to stop whatever is being asked.
 	run: 0,
 	// The table's id, version and rev last looked at, and the question they gave.
@@ -29,6 +33,10 @@ const Voice = {
 	// When the open question was first asked, from its first word to its last, and
 	// when its latest ask ended.
 	asking: null,
+	// The question on the screen, whoever asks it, and since when.
+	opened: null,
+	// What the helper should know about the silence, or empty.
+	note: "",
 	// Whether the question asked last had "say yes" in it.
 	prompted: false,
 	sending: false,
@@ -38,8 +46,10 @@ const Voice = {
 	renewMs: 8000,
 	// Between two sentences, in simple speech.
 	pauseMs: 600,
-	// With no time limit the quiet between two asks grows up to this.
-	quietMs: 60000,
+	// After a sound there is this much quiet before the next ask.
+	settleMs: 4000,
+	// A sound that held an ask back for this long is worth telling the helpers.
+	heldMs: 3000,
 	// Everything said goes one after the other.
 	saying: Promise.resolve(),
 
@@ -67,6 +77,7 @@ const Voice = {
 		this.settings = await Api.voice();
 		VoiceSettings.render();
 		if ( !was || was.on !== this.settings.on || this.asksRoll( was ) !== this.asksRoll( this.settings ) ) this.again();
+		else if ( this.isBackup ) this.renew();
 	},
 
 	asksRoll( settings ) { return settings.ask_roll && settings.pace.mode !== "easy"; },
@@ -180,11 +191,17 @@ const Voice = {
 		const question = out.questions[ 0 ];
 		if ( this.asking && !( question && this.asking.game === Table.game.id && this.asking.version === out.version && this.asking.move === question.move ) ) this.asking = null;
 		if ( out.state === "ask" ) this.late = null;
+		const signature = question ? [ Table.game.id , out.version , question.move ].join( "|" ) : "";
+		if ( !this.opened || this.opened.signature !== signature ) this.opened = question ? { signature: signature , at: Date.now() } : null;
+		this.note = "";
 		this.render();
+		const wasBackup = this.isBackup;
 		if ( !( await this.claim() ) || gone() ) return;
+		// The agent has told the news before it went quiet: only the question is open.
+		const stepsIn = this.isBackup && !wasBackup && out.state === "ask";
 		const waits = out.state === "wait" || out.state === "over";
 		// Opening a table somebody else is on turn at starts with their next move.
-		const happened = first && waits ? "" : out.happened;
+		const happened = stepsIn || ( first && waits ) ? "" : out.happened;
 		// Heard from its first word on: an answer cuts it short, and it is not
 		// said again.
 		await this.say( happened , gone , () => { this.heard = out.version; } );
@@ -194,43 +211,118 @@ const Voice = {
 		if ( out.state === "default" ) await this.send( "default" , out.default );
 		if ( out.state !== "ask" ) return;
 
-		await this.listen( out.ask_after_ms , gone );
-		const asks = [ { text: question.ask , prompts_yes: question.prompts_yes } , ...question.other_asks ];
-		// A helper may take the time limit away while a question is open.
-		const forever = () => this.settings.pace.mode === "no_limit";
-		for ( let count = 0; forever() || count < ( out.pace.asks || 2 ); count += 1 ) {
-			if ( gone() ) return;
-			const ask = asks[ count % asks.length ];
-			await Call.quiet( gone );
-			if ( gone() ) return;
-			this.point( question );
-			if ( !this.asking ) {
-				this.asking = { game: Table.game.id , version: out.version , move: question.move , began: Date.now() , ended: 0 };
-				CallSound.fresh();
-			}
-			await this.say( ( count === 1 ? question.reason + " " : "" ) + ask.text , gone );
-			if ( gone() ) return;
-			this.prompted = ask.prompts_yes;
-			this.askedAt = Date.now();
-			if ( !this.asking.ended ) this.asking.ended = this.askedAt;
-			this.asking.latest = this.askedAt;
-			this.claim( question );
-			await this.listen( forever() ? Math.min( out.pace.wait_ms * Math.pow( 1.5 , count ) , Math.max( this.quietMs , out.pace.wait_ms ) ) : out.pace.wait_ms , gone );
+		const plan = out.silence;
+		const from = Date.now();
+		await this.listen( () => from + out.ask_after_ms , plan.hold_ms , gone );
+		if ( gone() ) return;
+		if ( !this.asking ) {
+			this.asking = { game: Table.game.id , version: out.version , move: question.move , began: Date.now() , ended: 0 , done: 0 , isLong: false };
+			CallSound.fresh();
 		}
-		if ( !gone() ) await this.send( "default" , question.move );
+		const asking = this.asking;
+		await this.ask( question , question.ask , question.prompts_yes , gone );
+		while ( !gone() ) {
+			// Looked up again and again: a helper may change the mode meanwhile.
+			const held = await this.listen( () => this.next( out , asking ).at , plan.hold_ms , gone );
+			if ( gone() ) return;
+			const next = this.next( out , asking );
+			const seconds = Math.round( ( Date.now() - asking.latest ) / 1000 );
+			if ( held > this.heldMs ) this.tell( question , "held" , null , Math.round( held / 1000 ) );
+			if ( next.does === "long" ) {
+				asking.isLong = true;
+				this.tell( question , "long" , null , seconds );
+				continue;
+			}
+			if ( next.does === "pause" ) {
+				this.tell( question , "paused" , null , seconds );
+				await this.pause();
+				return;
+			}
+			if ( next.does === "play_on" ) {
+				if ( asking.isLong ) this.tell( question , "played_on" , null , seconds );
+				await this.send( "default" , question.move );
+				return;
+			}
+			asking.done += 1;
+			this.tell( question , "asked" , next.prompt.does , seconds );
+			if ( next.prompt.does === "note" ) {
+				this.note = I18n.get( "voice.silence.note" );
+				asking.latest = Date.now();
+				Call.render();
+			} else {
+				await this.ask( question , next.prompt.text , next.prompt.prompts_yes , gone );
+			}
+		}
+	},
+
+	// Says a question, and notes when its last word was over.
+	async ask( question , text , promptsYes , gone ) {
+		this.point( question );
+		const asking = this.asking;
+		await this.say( text , gone );
+		if ( gone() ) return;
+		this.note = "";
+		this.prompted = promptsYes;
+		this.askedAt = Date.now();
+		if ( !asking.ended ) asking.ended = this.askedAt;
+		asking.latest = this.askedAt;
+		this.claim( question );
+	},
+
+	// What comes next in the silence, and when, as Prompts::due in
+	// src/models/voice/silence.rs has it for an agent. With a time limit it is so
+	// many asks with the same wait, and then the default move.
+	next( out , asking ) {
+		const plan = out.silence;
+		const pace = this.settings.pace.mode === out.pace.mode ? out.pace : this.settings.pace;
+		if ( pace.mode !== "no_limit" ) {
+			const prompt = plan.steps.concat( plan.repeat ).filter( ( one ) => one.does !== "note" )[ asking.done ];
+			const does = prompt && asking.done + 1 < pace.asks ? "say" : "play_on";
+			return { at: asking.latest + pace.wait_ms , does: does , prompt: prompt };
+		}
+		if ( asking.isLong && plan.long_does !== "keep_asking" ) return { at: asking.latest , does: plan.long_does };
+		const over = asking.done - plan.steps.length;
+		const prompt = over < 0 ? plan.steps[ asking.done ] : plan.repeat[ over % plan.repeat.length ];
+		const at = asking.latest + ( asking.isLong ? Math.max( prompt.after_ms , plan.long_every_ms ) : prompt.after_ms );
+		const longAt = asking.began + plan.long_ms;
+		return asking.isLong || at < longAt ? { at: at , does: "say" , prompt: prompt } : { at: longAt , does: "long" };
+	},
+
+	// Keeps for the helpers what was done in a silence.
+	tell( question , event , does , seconds ) {
+		Api.gameDo( Table.game.id , "quiet" , { move: question.move , event: event , does: does , seconds: seconds } ).catch( () => { /* only a note */ } );
+	},
+
+	async pause() {
+		try { await Api.gameDo( Table.game.id , "pause" , { paused: true } ); } catch ( error ) { if ( error.status !== 409 ) App.showError( error.message ); }
+		await this.catchUp();
+	},
+
+	// How long the question on the screen has been open, for the helper, once
+	// that is long.
+	longNote() {
+		const plan = this.settings && this.settings.silence;
+		if ( !plan || !this.opened || !this.out || this.out.state !== "ask" || !this.shows() ) return "";
+		const minutes = Math.floor( ( Date.now() - this.opened.at ) / 60000 );
+		return minutes >= plan.long_minutes ? Words.fill( "voice.silence.long" , { minutes: minutes } ) : "";
 	},
 
 	wait( ms ) { return new Promise( ( resolve ) => window.setTimeout( resolve , ms ) ); },
 
-	// Gives the player time. During a call it does not pass while there is sound or
-	// something is being listened to, and some quiet always comes after that.
-	async listen( ms , gone ) {
-		let left = ms;
-		while ( !gone() && ( left > 0 || Call.holds() ) ) {
-			const step = Call.live() || Call.holds() ? 100 : left;
-			await this.wait( step );
-			left = Call.holds() ? Math.max( left , Math.min( ms , 4000 ) ) : left - step;
+	// Gives the player time, until the moment at() gives. During a call a sound that
+	// may be the player's holds that back, with some quiet after it, but for no
+	// longer than most: a noise in the room must not end the asking. Gives how long
+	// it was held.
+	async listen( at , most , gone ) {
+		let settled = 0;
+		while ( !gone() ) {
+			const now = Date.now();
+			const due = at();
+			if ( Call.holds() ) settled = now + this.settleMs;
+			if ( now >= due && ( now >= settled || now >= Math.max( due + most , Call.unsureUntil ) ) ) return now - due;
+			await this.wait( Math.min( 100 , Math.max( 10 , Math.max( due , settled ) - now ) ) );
 		}
+		return 0;
 	},
 
 	// The question the player may be answering now, for js/call.js.
@@ -260,7 +352,7 @@ const Voice = {
 			if ( gone && gone() ) return;
 			if ( started ) started();
 			if ( Call.live() ) {
-				await Call.quiet( gone || ( () => false ) );
+				await Call.quiet( gone || ( () => false ) , Call.gapMs );
 				if ( gone && gone() ) return;
 				await Call.say( text.trim() , this.settings.pace.speech_rate );
 				return;
@@ -284,33 +376,43 @@ const Voice = {
 
 	// Asks to be the page that speaks; asked is a question just finished.
 	async claim( asked ) {
-		const canSpeak = Call.live() || ( ( this.aloud || this.standIn ) && Speech.supported() && Speech.unlocked );
-		if ( !canSpeak || !this.active() ) {
+		const canSay = Speech.supported() && Speech.unlocked;
+		const isOwn = Call.live() || ( ( this.aloud || this.standIn ) && canSay );
+		if ( !( isOwn || ( canSay && this.settings.silence.backup ) ) || !this.active() ) {
 			this.release();
 			return false;
 		}
-		const body = { page: this.page , on: true , utc_offset_min: -new Date().getTimezoneOffset() };
+		// Without a voice of its own the page only stands in, when the server says so.
+		const body = { page: this.page , on: true , backup: !isOwn , utc_offset_min: -new Date().getTimezoneOffset() };
 		if ( asked ) Object.assign( body , { version: this.out.version , move: asked.move } );
 		try {
 			const out = await Api.gameDo( Table.game.id , "speaking" , body );
 			this.claimed = Table.game ? Table.game.id : null;
 			this.speaks = out.speaks;
+			this.isBackup = out.speaks && !isOwn;
 		} catch ( error ) {
-			this.speaks = false;
+			// A request that got lost does not end the asking.
 		}
 		return this.speaks;
 	},
 
-	// Keeps the voice, or takes it over from a page that has gone.
+	// Keeps the voice, or takes it over from a page or an agent that has gone. Lets
+	// go of it when the agent is back.
 	async renew() {
-		if ( this.sending || !( this.aloud || this.standIn || Call.live() ) || !this.active() ) return;
+		if ( this.sending || !this.active() ) return;
 		const had = this.speaks;
-		if ( await this.claim() && !had ) this.again();
+		const has = await this.claim();
+		if ( has && !had ) this.again();
+		if ( !has && had ) {
+			this.run += 1;
+			this.hush();
+			this.render();
+		}
 	},
 
 	release() {
 		if ( !this.speaks ) return;
-		this.speaks = false;
+		this.speaks = this.isBackup = false;
 		Api.gameDo( this.claimed , "speaking" , { page: this.page , on: false } ).catch( () => { /* it lapses by itself */ } );
 	},
 
@@ -355,7 +457,7 @@ const Voice = {
 		this.late = question ? { question: question , askedAt: askedAt , asking: asking } : null;
 		const late = this.late;
 		if ( late ) window.setTimeout( async () => {
-			await Call.quiet( () => this.late !== late );
+			await Call.quiet( () => this.late !== late , this.settings.silence.hold_seconds * 1000 );
 			if ( this.late !== late ) return;
 			this.late = null;
 			this.render();

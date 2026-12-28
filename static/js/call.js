@@ -6,8 +6,9 @@
 // The rules, which everything here follows:
 //   1. An answer counts the first time. Nothing confirms it or asks for it again.
 //   2. Unsure means that nobody says anything about it to the player.
-//   3. While there is sound, or a clip is being listened to, the game does not
-//      ask and does not make its default move (holds).
+//   3. While there is sound that may be the player's, or a clip is being listened
+//      to, the game does not ask and does not make its default move (holds). That
+//      has a limit (Voice.listen): a noise must never end the asking.
 //   4. The filter decides what may interrupt the voice, not what gets heard.
 //   5. Silence is never a yes.
 const Call = {
@@ -26,7 +27,6 @@ const Call = {
 	hasLevel: false,
 	// The player's sound: whether there is some now, the burst it is in, and the one before.
 	sound: false,
-	soundAt: 0,
 	burst: null,
 	last: null,
 	// The bursts being listened to.
@@ -34,6 +34,8 @@ const Call = {
 	order: Promise.resolve(),
 	// Until when a clip that may have been an answer keeps the game quiet.
 	unsureUntil: 0,
+	// The ask it was for: more of the same sound does not make it longer.
+	unsureOf: 0,
 	note: "",
 	busyAt: 0,
 	awayAt: 0,
@@ -45,8 +47,8 @@ const Call = {
 	// The voice has this long to begin, or the page's own voice says the line.
 	beginMs: 5000,
 	mostMisses: 3,
-	// Sound without a break for this long is not the player: asking goes on.
-	unbrokenMs: 60000,
+	// A line waits this long at most for a gap in the sound.
+	gapMs: 3000,
 	idleMs: 10 * 60 * 1000,
 	awayMs: 2 * 60 * 1000,
 
@@ -79,14 +81,19 @@ const Call = {
 	possible() { return Boolean( this.settings && this.settings.ready[ this.settings.provider ] && CallSound.supported() ); },
 
 	// Whether the game has to leave the player in peace right now.
-	holds() { return this.sound || this.checks() || Date.now() < this.unsureUntil || ( this.live() && this.speaks() ); },
+	holds() { return this.hasSound() || this.checks() || Date.now() < this.unsureUntil || ( this.live() && this.speaks() ); },
+
+	// Whether there is sound that may be the player's. What began while the voice was
+	// speaking may be its echo, and what was listened to and was no answer is none.
+	hasSound() { return this.sound && !( this.burst && ( this.burst.isEcho || this.burst.isNothing ) ); },
 
 	// Whether a clip is being listened to that the open question waits for.
-	checks() { return [ ...this.checking ].some( ( burst ) => !burst.isSettled && this.open( burst ) ); },
+	checks() { return [ ...this.checking ].some( ( burst ) => !burst.isSettled && !burst.isEcho && this.open( burst ) ); },
 
-	// Waits until it may ask.
-	async quiet( gone ) {
-		while ( !gone() && this.holds() && !( this.sound && Date.now() - this.soundAt > this.unbrokenMs ) ) await Voice.wait( 100 );
+	// Waits for a moment to speak, for no longer than most.
+	async quiet( gone , most ) {
+		const end = Date.now() + most;
+		while ( !gone() && this.holds() && Date.now() < end ) await Voice.wait( 100 );
 	},
 
 	// ------------------------------------------------------------------ the line
@@ -210,12 +217,18 @@ const Call = {
 
 	// Ten times a second: is the voice speaking, and has the call been forgotten?
 	tick() {
-		if ( !this.live() ) return;
+		if ( !this.live() ) {
+			// The helper's note about a long silence comes without a call too.
+			if ( Voice.active() ) this.render();
+			return;
+		}
 		const now = Date.now();
 		if ( CallSound.level( this.remote ) > 0.004 ) {
 			this.hasLevel = true;
 			this.voiceAt = now;
 		}
+		// While a question is open the call stays, however quiet it is.
+		if ( Voice.out && Voice.out.state === "ask" ) this.busyAt = now;
 		if ( Voice.active() ) this.awayAt = 0;
 		else if ( !this.awayAt ) this.awayAt = now;
 		if ( now - this.startedAt > this.settings.max_minutes * 60000 ) this.end( "long" );
@@ -286,9 +299,9 @@ const Call = {
 	hears( message ) {
 		const now = Date.now();
 		if ( message.type === "sound" && message.on ) {
-			this.busyAt = this.soundAt = now;
+			this.busyAt = now;
 			this.sound = true;
-			this.burst = { began: now , words: "" , isOver: false , isSettled: false , repeats: 0 , asked: this.live() ? Voice.asked() : null };
+			this.burst = { began: now , words: "" , isOver: false , isSettled: false , repeats: 0 , isEcho: this.live() && this.speaks() , isNothing: false , asked: this.live() ? Voice.asked() : null };
 		}
 		if ( message.type === "sound" && !message.on ) this.sound = false;
 		if ( message.type === "clip" && this.burst ) {
@@ -368,8 +381,10 @@ const Call = {
 			if ( burst.clips === 0 ) this.checking.delete( burst );
 			if ( out && !burst.isSettled && this.open( burst ) ) {
 				if ( out.verdict === "yes" || out.verdict === "no" ) this.settle( burst , asked , out.verdict , "hidden" , out.heard || burst.words );
+				burst.isNothing = out.verdict === "not_an_answer";
 				if ( out.verdict === "unsure" ) {
-					this.unsureUntil = Date.now() + this.unsureMs;
+					if ( this.unsureOf !== asked.latest ) this.unsureUntil = Date.now() + this.unsureMs;
+					this.unsureOf = asked.latest;
 					this.note = I18n.get( "call.maybe" );
 				}
 			}
@@ -396,13 +411,15 @@ const Call = {
 	render() {
 		const on = this.state !== "off";
 		const button = Dom.get( "call-toggle" );
-		Dom.show( Dom.get( "call-bar" ) , on || ( Voice.active() && this.possible() ) );
+		Dom.show( Dom.get( "call-bar" ) , on || Voice.active() );
+		Dom.show( button , on || this.possible() );
 		button.classList.toggle( "btn-danger" , on );
 		button.classList.toggle( "btn-light" , !on );
 		const label = I18n.get( on ? "call.stop" : "call.start" );
 		if ( Dom.get( "call-label" ).textContent !== label ) Dom.text( Dom.get( "call-label" ) , label );
 		if ( Date.now() > this.unsureUntil ) this.note = "";
-		const status = this.state === "starting" ? I18n.get( "call.starting" ) : !on ? "" : this.checks() ? I18n.get( "call.checking" ) : this.note || I18n.get( this.sound ? "call.hearing" : "call.on" );
+		// Only what a helper can act on: a text for every sound would flash all the time.
+		const status = this.state === "starting" ? I18n.get( "call.starting" ) : this.note || Voice.longNote() || Voice.note;
 		if ( Dom.get( "call-status" ).textContent !== status ) Dom.text( Dom.get( "call-status" ) , status );
 	},
 };

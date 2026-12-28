@@ -1,4 +1,4 @@
-version 5
+version 6
 # How to speak and listen
 
 (Starter instructions, version {version}. The game's server has the newest one.)
@@ -54,6 +54,7 @@ Only for Monopoly Junior:
 
 - Start with the tool start_play, and follow the guide it gives you.
 - The game's tool tells you what a move did before the screen shows it. Talk while the screen moves, such as "The die is rolling!", and say each result when its time comes. Never give it away early.
+- After every question, call `wait_for_answer`, do what it says, and call it again until there is an answer. A silence never ends your turn. Never stop with only "I'll wait".
 @clear,sounds - A no to a roll is a real no. Wait a moment, and ask again in a friendly way.
 @repeats - For a roll, a "yes" is enough. Roll, and be happy with them.
 @repeats - A run of "no" is not an answer to a roll. A "no" that stands out from the run can be one. Send it at once. The first answer counts.

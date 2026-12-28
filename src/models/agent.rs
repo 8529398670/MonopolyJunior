@@ -33,6 +33,8 @@ pub struct Notes {
 	pub avoid: String,
 	/// Anything else.
 	pub other: String,
+	/// What to do in quiet moments, while the player does not answer.
+	pub quiet: String,
 }
 
 /// What an agent may do. The game refuses the rest. Sending the player's answers is always allowed.
@@ -133,7 +135,7 @@ impl May {
 		}
 		let Some( rest ) = path.strip_prefix( "/api/games/{id}/" ) else { return true };
 		match rest.split( '/' ).next().unwrap_or_default() {
-			"answer" | "late-answer" | "speaking" | "shown" => true,
+			"answer" | "late-answer" | "wait" | "speaking" | "shown" | "quiet" => true,
 			"pause" | "resume" => self.pause,
 			"undo" | "redo" | "back" => self.undo,
 			"move" | "autoplay" | "seat-bot" => self.moves,
@@ -189,6 +191,7 @@ mod tests {
 			( "/api/voice/mode" , May { modes: true , ..NOTHING } ),
 			( "/api/voice/notes" , May { notes: true , ..NOTHING } ),
 			( "/api/voice/style" , May { pace: true , ..NOTHING } ),
+			( "/api/voice/silence" , May { pace: true , ..NOTHING } ),
 			( "/api/voice" , May { pace: true , ..NOTHING } ),
 			( "/api/games/{id}/pause" , May { pause: true , ..NOTHING } ),
 			( "/api/games/{id}/resume" , May { pause: true , ..NOTHING } ),
@@ -212,7 +215,7 @@ mod tests {
 
 	#[test]
 	fn the_players_answers_and_reading_always_work() {
-		for path in [ "/api/games/{id}/answer" , "/api/games/{id}/late-answer" , "/api/files" , "/api/account/theme" ] {
+		for path in [ "/api/games/{id}/answer" , "/api/games/{id}/late-answer" , "/api/games/{id}/wait" , "/api/files" , "/api/account/theme" ] {
 			assert!( NOTHING.allows( "POST" , path ) , "{path}" );
 		}
 		for path in [ "/api/games" , "/api/games/{id}/questions" , "/api/voice" ] {

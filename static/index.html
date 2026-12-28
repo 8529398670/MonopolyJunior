@@ -784,6 +784,56 @@
 									<p class="form-text mb-0" data-i18n="voice.pace_help"></p>
 								</div>
 							</details>
+							<!-- What happens while nobody answers (js/silence_settings.js). -->
+							<details class="card card-collapse" id="silence-card" open>
+								<summary class="card-header"><h3 class="card-title" data-i18n="voice.silence.heading"></h3></summary>
+								<div class="card-body d-flex flex-column gap-3">
+									<p class="mb-0" data-i18n="voice.silence.intro"></p>
+									<div id="silence-limit" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="status" hidden>
+										<span id="silence-limit-text"></span>
+										<button id="silence-open" type="button" class="btn btn-sm btn-primary" data-i18n="voice.silence.limit_off" data-write></button>
+									</div>
+									<div>
+										<div class="voice-pace"><span id="silence-preset-label" data-i18n="voice.silence.preset"></span><div id="silence-preset" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="silence-preset-label" aria-describedby="silence-preset-help" data-write></div></div>
+										<div id="silence-preset-help" class="form-text"></div>
+									</div>
+									<div role="group" aria-labelledby="silence-steps-label" aria-describedby="silence-steps-help" data-write>
+										<div id="silence-steps-label" class="mb-1" data-i18n="voice.silence.steps"></div>
+										<ol id="silence-steps" class="list-unstyled d-flex flex-column gap-2 mb-2"></ol>
+										<button id="silence-add" type="button" class="btn btn-sm btn-outline-primary" data-i18n="voice.silence.step_add"></button>
+										<div id="silence-steps-help" class="form-text" data-i18n="voice.silence.steps_help"></div>
+									</div>
+									<div class="voice-pace"><label for="silence-repeat" data-i18n="voice.silence.repeat"></label><input id="silence-repeat" class="form-control voice-seconds" type="number" min="5" max="300" step="1" inputmode="numeric" data-write /></div>
+									<div class="voice-pace"><label for="silence-long" data-i18n="voice.silence.long_after"></label><input id="silence-long" class="form-control voice-seconds" type="number" min="1" max="60" step="1" inputmode="numeric" data-write /></div>
+									<div>
+										<div class="voice-pace"><span id="silence-after-label" data-i18n="voice.silence.after"></span><div id="silence-after" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="silence-after-label" aria-describedby="silence-after-help" data-write></div></div>
+										<div id="silence-after-help" class="form-text"></div>
+									</div>
+									<div class="voice-pace"><label for="silence-long-every" data-i18n="voice.silence.long_every"></label><input id="silence-long-every" class="form-control voice-seconds" type="number" min="10" max="600" step="5" inputmode="numeric" data-write /></div>
+									<div>
+										<div class="voice-pace"><label for="silence-hold" data-i18n="voice.silence.hold"></label><input id="silence-hold" class="form-control voice-seconds" type="number" min="3" max="60" step="1" inputmode="numeric" aria-describedby="silence-hold-help" data-write /></div>
+										<div id="silence-hold-help" class="form-text" data-i18n="voice.silence.hold_help"></div>
+									</div>
+									<div class="form-check form-switch" data-write>
+										<input id="silence-backup" class="form-check-input" type="checkbox" role="switch" aria-describedby="silence-backup-help" />
+										<label for="silence-backup" class="form-check-label" data-i18n="voice.silence.backup"></label>
+										<div id="silence-backup-help" class="form-text" data-i18n="voice.silence.backup_help"></div>
+									</div>
+									<form id="silence-form" autocomplete="off" data-write>
+										<label for="agent-quiet" class="form-label" data-i18n="voice.silence.instructions"></label>
+										<textarea id="agent-quiet" class="form-control" rows="3" maxlength="1000" aria-describedby="agent-quiet-help" data-i18n-attr="placeholder:voice.silence.instructions_example"></textarea>
+										<div id="agent-quiet-help" class="form-text" data-i18n="voice.silence.instructions_help"></div>
+										<button type="submit" class="btn btn-primary mt-2" data-i18n="voice.silence.instructions_save"></button>
+									</form>
+									<details class="card card-collapse">
+										<summary class="card-header"><h4 class="card-title" data-i18n="voice.silence.happened"></h4></summary>
+										<div class="card-body">
+											<p id="silence-none" class="mb-0" data-i18n="voice.silence.happened_none"></p>
+											<ul id="silence-happened" class="list-unstyled mb-0 d-flex flex-column gap-1"></ul>
+										</div>
+									</details>
+								</div>
+							</details>
 							<details class="card card-collapse" open>
 								<summary class="card-header"><h3 class="card-title" data-i18n="voice.day_heading"></h3></summary>
 								<div class="card-body d-flex flex-column gap-3">
@@ -2140,6 +2190,7 @@
 	<script src="/js/chat.js"></script>
 	<script src="/js/direct.js"></script>
 	<script src="/js/play.js"></script>
+	<script src="/js/silence_settings.js"></script>
 	<script src="/js/voice_settings.js"></script>
 	<script src="/js/call_sound.js"></script>
 	<script src="/js/call_openai.js"></script>

@@ -81,6 +81,7 @@ const VoiceSettings = {
 				on: { click: () => this.pace( { [ name ]: step } ) } ,
 			} ) ) );
 		} );
+		SilenceSettings.init();
 		Dom.show( Dom.get( "voice-settings-panel" ) , true );
 		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.refresh(); } );
 		Changes.watch( "voice" , { screen: "voice" , refresh: () => this.refresh() } );
@@ -276,6 +277,8 @@ const VoiceSettings = {
 			await Voice.load();
 			this.renderDay( today.day , today.heard || [] );
 			this.renderAgent( agent );
+			SilenceSettings.renderNote( agent.notes );
+			SilenceSettings.renderQuiet( today.quiet || [] );
 			this.renderOwn( own.agents );
 			await this.loadStarter();
 		} catch ( error ) {
@@ -321,6 +324,7 @@ const VoiceSettings = {
 		const settings = Voice.settings;
 		if ( !settings ) return;
 		this.renderStyle( settings );
+		SilenceSettings.render( force );
 		const seconds = Dom.get( "voice-wait-seconds" );
 		if ( force || document.activeElement !== seconds ) seconds.value = settings.pace.wait_ms ? String( Math.round( settings.pace.wait_ms / 1000 ) ) : "";
 		Dom.get( "voice-on" ).checked = settings.on;

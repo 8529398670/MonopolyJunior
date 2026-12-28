@@ -132,6 +132,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_play_settings`](#set_play_settings) | [`POST /api/account/play`](api.md#post-apiaccountplay) | any key | Change your board settings |
 | [`set_seat_bot`](#set_seat_bot) | [`POST /api/games/{id}/seat-bot`](api.md#post-apigamesidseat-bot) | any key | Hand a seat to the computer |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
+| [`set_silence_plan`](#set_silence_plan) | [`POST /api/voice/silence`](api.md#post-apivoicesilence) | any key | Change what happens in a silence |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
 | [`set_voice_mode`](#set_voice_mode) | [`POST /api/voice/mode`](api.md#post-apivoicemode) | any key | Change how it asks right now |
@@ -141,6 +142,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`start_game`](#start_game) | [`POST /api/games/{id}/start`](api.md#post-apigamesidstart) | any key | Start the game |
 | [`start_play`](#start_play) | [`GET /api/voice/start`](api.md#get-apivoicestart) | any key | Start playing |
 | [`take_late_answer`](#take_late_answer) | [`POST /api/games/{id}/late-answer`](api.md#post-apigamesidlate-answer) | any key | Take a late answer |
+| [`wait_for_answer`](#wait_for_answer) | [`POST /api/games/{id}/wait`](api.md#post-apigamesidwait) | any key | Wait for an answer |
 | [`whoami`](#whoami) | [`GET /api/whoami`](api.md#get-apiwhoami) | any key | Who am I, in short |
 
 ## add_bot
@@ -2092,7 +2094,7 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 
 ## save_notes
 
-Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.
+Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, what to avoid, and what to do in quiet moments. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.
 
 |  |  |
 |---|---|
@@ -2110,6 +2112,7 @@ Write a note for the next time. Without for_everyone it is your own, which no ot
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
+| `quiet` | string | no | at most 1000 characters | What to do in quiet moments, while the player does not answer. |
 | `replace` | boolean | no | default `false` | true puts the text in place of the note. Otherwise it goes on a new line under what is there. |
 | `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
 
@@ -2285,6 +2288,32 @@ Replace your changed keyboard shortcuts: action name to binding, such as "search
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `shortcuts` | map of string | yes |  | Action name to binding, such as "search": "Mod+K". Mod is Cmd on a Mac and Ctrl elsewhere. Only changed shortcuts are listed; an empty binding switches that key off. Replaces the whole set; {} puts every key back to its default. |
+
+## set_silence_plan
+
+Change what happens while nobody answers: how soon the question comes again and in which way, and what follows a long silence. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays. For what an assistant says. "Ask her sooner" is preset moving; "give her longer gaps" is preset patient; "pause it when she stops answering" is long_does pause; "play on without her after three minutes" is long_does play_on with long_minutes 3. Its waits count in mode no_limit. The other modes have a time limit: there the pace settings say how long to wait and how often to ask. What the helpers want in quiet moments, in their own words, is the note quiet of save_notes.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/silence`](api.md#post-apivoicesilence) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | no |  | Whether the open game page asks by itself when the agent has gone quiet. |
+| `hold_seconds` | integer | no | 3 to 60 | Seconds a sound may hold back the next ask, 3 to 60. |
+| `long_does` | string | no | one of `keep_asking`, `play_on`, `pause` |  |
+| `long_every_seconds` | integer | no | 10 to 600 | Seconds between the asks in a long silence, 10 to 600. |
+| `long_minutes` | integer | no | 1 to 60 | Minutes until it is a long silence, 1 to 60. |
+| `preset` | string | no | one of `patient`, `normal`, `moving`, `own` | patient, normal or moving: sets the steps and the gaps. It comes first, so that anything sent with it still counts. |
+| `repeat_seconds` | integer | no | 5 to 300 | Seconds between the asks after the last step, 5 to 300. |
+| `steps` | array of object | no |  | The whole list of steps, 1 to 8. At least one of them asks. |
+| `steps[].after_seconds` | integer or null | yes |  | How long the silence lasts before it, in seconds, 3 to 300. Null is the usual time to answer. |
+| `steps[].does` | string | yes | one of `again`, `other_words`, `cheer`, `check_in`, `note` |  |
+| `steps[].words` | string | yes |  | What to say in place of the game's own words, up to 160 characters, or empty. {name} is the player. Without a question in it, the open question follows. |
 
 ## set_theme
 
@@ -2481,6 +2510,25 @@ Use an answer that came after the game had made the default move. The game goes 
 | `id` | string | yes | at least 1 characters |  |
 | `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
 
+## wait_for_answer
+
+Wait for the player's answer after you have asked. It comes back when somebody has answered or tapped, or when it is time to say something again, with the words. Call it after every question and after everything it has you say, until its state is moved or paused. This is what keeps a silence from ending the game. As soon as you hear an answer, send it with answer_question and leave this. The times and the words come from the helpers' plan (set_silence_plan). Say the words in your own way, and keep the question at the end. If you do not come back, the game's page asks by itself.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/games/{id}/wait`](api.md#post-apigamesidwait) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `id` | string | yes | at least 1 characters |  |
+| `move` | string | yes |  | The move of that question. |
+| `version` | integer | yes |  | The version of the question you have just asked. |
+| `wait_seconds` | integer or null | no | 0 to 50 | Wait up to this many seconds, 0 to 50, and answer as soon as there is something to do. Left out it is 50. |
+
 ## whoami
 
 The account you are signed in to: its id, name and role.
@@ -2519,6 +2567,7 @@ Routes an API key may call that have no tool, and why.
 | [`POST /api/admin/users/{user_id}/import`](api.md#post-apiadminusersuser_idimport) | a transfer bundle is a binary stream |
 | [`POST /api/admin/users/{user_id}/keys`](api.md#post-apiadminusersuser_idkeys) | Makes an API key, which no MCP tool does. |
 | [`POST /api/files/{file_id}/chunks/{index}`](api.md#post-apifilesfile_idchunksindex) | File bytes: MCP messages are JSON, and clients cap their size. files_start_upload says where to send each piece, with the same key. |
+| [`POST /api/games/{id}/quiet`](api.md#post-apigamesidquiet) | For the game's own page, which says what it did in a silence. |
 | [`POST /api/games/{id}/shown`](api.md#post-apigamesidshown) | For the game's own page, which says what it shows. |
 | [`POST /api/games/{id}/speaking`](api.md#post-apigamesidspeaking) | For the game's own page, which says that it speaks. |
 | [`POST /api/keys/self/revoke`](api.md#post-apikeysselfrevoke) | Revokes the calling key: over MCP it would end the connection's own key. |

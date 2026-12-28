@@ -17,6 +17,8 @@ pub type Place = ( String , String , u64 );
 
 struct Speaker {
 	page: String,
+	/// It speaks only because the agent has gone quiet.
+	is_backup: bool,
 	until: Instant,
 	/// The question it finished asking last, and when.
 	asked: Option<( u64 , String , Instant )>,
@@ -32,15 +34,16 @@ impl Speakers {
 
 	/// Makes `page` the one that speaks, unless another one does. `asked` is a
 	/// question it has just finished asking.
-	pub fn claim( &self , place: Place , page: &str , asked: Option<( u64 , String )> ) -> bool {
+	pub fn claim( &self , place: Place , page: &str , asked: Option<( u64 , String )> , is_backup: bool ) -> bool {
 		let now = Instant::now();
 		let mut all = self.all();
 		all.retain( |_ , speaker| speaker.until > now );
 		if all.get( &place ).is_some_and( |speaker| speaker.page != page ) {
 			return false;
 		}
-		let speaker = all.entry( place ).or_insert_with( || Speaker { page: page.to_string() , until: now , asked: None } );
+		let speaker = all.entry( place ).or_insert_with( || Speaker { page: page.to_string() , is_backup , until: now , asked: None } );
 		speaker.until = now + HOLDS;
+		speaker.is_backup = is_backup;
 		if let Some( ( version , question ) ) = asked {
 			speaker.asked = Some( ( version , question , now ) );
 		}
@@ -52,6 +55,22 @@ impl Speakers {
 		if all.get( place ).is_some_and( |speaker| speaker.page == page ) {
 			all.remove( place );
 		}
+	}
+
+	/// Whether this page is the one that speaks.
+	pub fn is_page( &self , place: &Place , page: &str ) -> bool {
+		self.all().get( place ).is_some_and( |speaker| speaker.page == page && speaker.until > Instant::now() )
+	}
+
+	/// The agent is back: a page that only stood in for it stops. Says whether
+	/// there was one.
+	pub fn end_backup( &self , place: &Place ) -> bool {
+		let mut all = self.all();
+		let is_backup = all.get( place ).is_some_and( |speaker| speaker.is_backup );
+		if is_backup {
+			all.remove( place );
+		}
+		is_backup
 	}
 
 	pub fn is_spoken( &self , place: &Place ) -> bool {
@@ -200,6 +219,86 @@ impl Told {
 	}
 }
 
+/// An agent that has been away for this long has left the game: the page does
+/// not begin to speak in its place.
+const LEFT_AFTER: Duration = Duration::from_secs( 30 * 60 );
+/// What is known of a place is dropped after this long without news.
+const FORGET_AFTER: Duration = Duration::from_secs( 6 * 60 * 60 );
+
+/// A question that is open, and how far the asking has come.
+#[derive( Clone , Copy , PartialEq , Eq , Debug )]
+pub struct Open {
+	pub first: Instant,
+	/// When the last ask was over, or will be.
+	pub latest: Instant,
+	/// How many prompts came after the first ask.
+	pub done: usize,
+	/// Whether the helper was told that it has become a long silence.
+	pub is_long: bool,
+}
+
+struct Silence {
+	version: u64,
+	question: String,
+	open: Open,
+	/// By when the agent should have come back.
+	due: Option<Instant>,
+	seen: Instant,
+}
+
+/// How long each open question has been without an answer, and whether the
+/// agent that asks it has gone. Kept in memory.
+#[derive( Default )]
+pub struct Silences( Mutex<HashMap<Place , Silence>> );
+
+impl Silences {
+	fn all( &self ) -> MutexGuard<'_ , HashMap<Place , Silence>> {
+		self.0.lock().unwrap_or_else( |poisoned| poisoned.into_inner() )
+	}
+
+	/// The question that is open now. A new one starts from nothing.
+	pub fn open( &self , place: &Place , version: u64 , question: &str , now: Instant ) -> Open {
+		let mut all = self.all();
+		all.retain( |_ , silence| silence.seen + FORGET_AFTER > now );
+		let fresh = Open { first: now , latest: now , done: 0 , is_long: false };
+		let silence = all.entry( place.clone() ).or_insert_with( || Silence { version , question: question.to_string() , open: fresh , due: None , seen: now } );
+		silence.seen = now;
+		if ( silence.version , silence.question.as_str() ) != ( version , question ) {
+			( silence.version , silence.question , silence.open ) = ( version , question.to_string() , fresh );
+		}
+		silence.open
+	}
+
+	/// How long this question has been open, if it is the one that is.
+	pub fn since_first( &self , place: &Place , version: u64 , question: &str ) -> Option<Duration> {
+		let all = self.all();
+		let silence = all.get( place ).filter( |silence| ( silence.version , silence.question.as_str() ) == ( version , question ) )?;
+		Some( silence.open.first.elapsed() )
+	}
+
+	/// Changes how far the asking of the open question has come.
+	pub fn change( &self , place: &Place , change: impl FnOnce( &mut Open ) ) {
+		if let Some( silence ) = self.all().get_mut( place ) {
+			change( &mut silence.open );
+		}
+	}
+
+	/// The agent is here, or with a time, should be back by then.
+	pub fn expect_agent( &self , place: &Place , due: Option<Instant> ) {
+		let now = Instant::now();
+		let fresh = Open { first: now , latest: now , done: 0 , is_long: false };
+		let mut all = self.all();
+		let silence = all.entry( place.clone() ).or_insert_with( || Silence { version: 0 , question: String::new() , open: fresh , due: None , seen: now } );
+		( silence.due , silence.seen ) = ( due , now );
+	}
+
+	/// How long the agent has been overdue, when the page may stand in for it.
+	pub fn overdue( &self , place: &Place , now: Instant ) -> Option<Duration> {
+		let due = self.all().get( place )?.due?;
+		now.checked_duration_since( due ).filter( |late| !late.is_zero() && *late < LEFT_AFTER )
+	}
+}
+
 #[cfg( test )]
 mod tests {
 	use super::*;
@@ -209,15 +308,51 @@ mod tests {
 		let speakers = Speakers::default();
 		let place = ( "home".to_string() , "g".to_string() , 1 );
 		assert!( !speakers.is_spoken( &place ) );
-		assert!( speakers.claim( place.clone() , "a" , None ) );
-		assert!( !speakers.claim( place.clone() , "b" , None ) );
-		assert!( speakers.claim( place.clone() , "a" , Some( ( 3 , "roll".into() ) ) ) );
+		assert!( speakers.claim( place.clone() , "a" , None , false ) );
+		assert!( !speakers.claim( place.clone() , "b" , None , false ) );
+		assert!( speakers.claim( place.clone() , "a" , Some( ( 3 , "roll".into() ) ) , false ) );
 		assert!( speakers.since_asked( &place , Some( 3 ) , "roll" ).is_some() );
 		assert!( speakers.since_asked( &place , Some( 4 ) , "roll" ).is_none() );
 		speakers.release( &place , "b" );
 		assert!( speakers.is_spoken( &place ) );
 		speakers.release( &place , "a" );
-		assert!( speakers.claim( place , "b" , None ) );
+		assert!( speakers.claim( place , "b" , None , false ) );
+	}
+
+	#[test]
+	fn a_page_that_stands_in_stops_when_the_agent_is_back() {
+		let speakers = Speakers::default();
+		let place = ( "home".to_string() , "g".to_string() , 1 );
+		assert!( speakers.claim( place.clone() , "a" , None , false ) && !speakers.end_backup( &place ) );
+		assert!( speakers.claim( place.clone() , "a" , None , true ) && speakers.is_page( &place , "a" ) );
+		assert!( speakers.end_backup( &place ) && !speakers.is_spoken( &place ) );
+	}
+
+	#[test]
+	fn an_open_question_keeps_its_time_and_a_new_one_starts_over() {
+		let silences = Silences::default();
+		let place = ( "home".to_string() , "g".to_string() , 1 );
+		let start = Instant::now();
+		let later = start + Duration::from_secs( 40 );
+		silences.open( &place , 3 , "roll" , start );
+		silences.change( &place , |open| open.done = 2 );
+		let same = silences.open( &place , 3 , "roll" , later );
+		assert_eq!( ( same.first , same.done ) , ( start , 2 ) );
+		let new = silences.open( &place , 4 , "roll" , later );
+		assert_eq!( ( new.first , new.done ) , ( later , 0 ) );
+	}
+
+	#[test]
+	fn an_agent_is_overdue_until_it_has_left_or_is_back() {
+		let silences = Silences::default();
+		let place = ( "home".to_string() , "g".to_string() , 1 );
+		let start = Instant::now();
+		let at = |seconds: u64| silences.overdue( &place , start + Duration::from_secs( seconds ) ).is_some();
+		assert!( !at( 60 ) , "no agent was ever here" );
+		silences.expect_agent( &place , Some( start + Duration::from_secs( 20 ) ) );
+		assert_eq!( ( at( 10 ) , at( 21 ) , at( 40 * 60 ) ) , ( false , true , false ) );
+		silences.expect_agent( &place , None );
+		assert!( !at( 21 ) );
 	}
 
 	#[test]

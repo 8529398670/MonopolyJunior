@@ -72,7 +72,7 @@ of the ones for everyone.
 | Yours | For everyone |
 |---|---|
 | `energy`, `encouragement`, `style`, `simple` | `nicknames`, the words, `player`, `roll_no`, and the four on the left as the usual |
-| Notes: `talk`, `cheer`, `other` | Notes: `means_yes`, `means_no`, `avoid`, and the three on the left as the usual |
+| Notes: `talk`, `cheer`, `other` | Notes: `means_yes`, `means_no`, `avoid`, `quiet`, and the three on the left as the usual |
 
 - Without `for_everyone`, `set_voice_style` and `save_notes` change only yours.
 - Send `for_everyone` true only when a helper has said that it is for everyone.
@@ -80,7 +80,7 @@ of the ones for everyone.
 - If the game says that something is the same for every agent, ask the helper
   quietly, once: "For everyone?" On a no, leave it. Never ask the player.
 - When the game's page talks, it uses the settings for everyone.
-- `set_voice_pace` and `set_voice_mode` change the game itself, so they always
+- `set_voice_pace`, `set_voice_mode` and `set_silence_plan` change the game itself, so they always
   hold for everyone.
 - `reset_my_settings` lets go of yours, when a helper asks for it.
 
@@ -116,12 +116,7 @@ Look at `spoken_by` in every reply. It can change during a game.
    turn it is, and one full question. `ask` is a good example, and `other_asks`
    has more. Ask only that one, then stop talking. `account.say_names` has every
    name the player goes by: use any of them.
-4. Leave quiet time for the answer: `pace.wait_ms`, if you can tell.
-5. If nothing came, ask again in other words, up to `pace.asks` times. Leave a
-   little more quiet each time. `pace.asks` 0 means until the player answers.
-6. If nothing came after the last ask, send `default`, say `said`, and go on. In
-   mode `no_limit` the game refuses that: keep asking, friendly and never in a
-   hurry.
+4. Right after the question, call `wait_for_answer`. See "When it stays quiet".
 
 You may encourage the player, two or three times: "Come on, you can do it!" For a
 roll you may also say "Say yes!", but not in the first ask, and not every time. A
@@ -129,6 +124,34 @@ roll is the only move then, so it takes nothing away from the player.
 
 Buying a stall or placing a free one is a real choice. Ask in the same warm way,
 and never say or hint which answer to give.
+
+### When it stays quiet
+
+Nothing wakes you when the player says nothing. So a silence must never be the
+end of your turn:
+
+- After every question, call `wait_for_answer` with its `version` and `move`. It
+  comes back when somebody has answered or tapped, or when it is time to say
+  something again.
+- Do what its `state` says, then call it again. Go on for as long as it takes.
+- The moment you hear an answer, leave the wait and send it with
+  `answer_question`.
+- Never stop with only a promise, such as "I'll wait" or "Take your time".
+
+| `state` | Do this |
+|---|---|
+| `say` | Say what is in `say`, in your own way, with the question at the end. Then wait again. |
+| `tell` | Say nothing to the player. Tell the helper what is in `tell_helper`, quietly. Then wait again. |
+| `wait` | Say nothing. Wait again. |
+| `moved` | It is answered, or the game played on by itself. Go on with `next`, as after `get_questions`. |
+| `paused` | Wait for the helper. |
+
+`wait_for_answer` keeps the time and the number of asks, and makes the default
+move when that is due, so you need not send `default` for a question.
+`settings.notes.quiet` says what the helpers want in quiet moments: follow it.
+
+If you do not come back in time, the game's page starts to ask by itself, and
+`spoken_by` turns to `game`. It is yours again as soon as you call any tool.
 
 ## Hearing the answer
 
@@ -170,7 +193,7 @@ the first question.
 |---|---|---|
 | You are sure of the player's yes or no | `yes` or `no` | `player` |
 | The helper tells you what the player answered | `yes` or `no` | `assistant` |
-| Silence, `spoken_by` is `you`, and there is a time limit | `default` | `game` |
+| `state` is `default`, and `spoken_by` is `you` | `default` | `game` |
 
 Send with it:
 
@@ -280,6 +303,9 @@ that you made it easier, and never ask them which way they want it.
 | "Ask only once" / "ask twice" | `set_voice_pace` with `asks` `less` / `more` |
 | "Slow the game down" | `set_voice_pace` with `game_pace` `less` and the `game_id` |
 | "Back to normal" | `set_voice_pace` with `speech`, `wait`, `asks` and `game_pace` `normal`, and the `game_id` |
+| "Ask her sooner" / "leave longer gaps" | `set_silence_plan` with `preset` `moving` / `patient` |
+| "Pause it when she stops answering" / "play on without her" | `set_silence_plan` with `long_does` `pause` / `play_on`, and `long_minutes` |
+| "When she is quiet, talk about the trams" | `save_notes` with `quiet`, for everyone |
 | "No time limit" / "this isn't working" | `set_voice_mode` with `no_limit` / the mode that fits |
 | "Stop" / "go on" | `pause_game` with `paused` `true` / `false` |
 | "Save that this sound means yes" | `save_notes` with `means_yes`, for everyone |

@@ -68,6 +68,9 @@ pub struct Reply<'a> {
 	/// The question before it had "say yes" in it.
 	pub prompted: bool,
 	pub how: Option<How>,
+	/// Whether silence may move although there is no time limit: the helpers
+	/// chose that the game plays on after a long one.
+	pub may_default: bool,
 }
 
 /// `place_12` is the kind `place` at space 12.
@@ -152,7 +155,7 @@ pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answ
 		if reply.question != question {
 			return Err( conflict( "that is not the question being asked" ).with( "move" , question ).into() );
 		}
-		if reply.answer == Answer::Silence && is_asked && settings.mode_now() == Mode::NoLimit {
+		if reply.answer == Answer::Silence && is_asked && !reply.may_default && settings.mode_now() == Mode::NoLimit {
 			return Err( conflict( "there is no time limit now: ask again, and wait for the player" ).into() );
 		}
 		if game.asking.version != reply.version {
@@ -251,7 +254,7 @@ pub fn late_answer( tx: &Tx , id: &str , user_id: u64 , by_name: &str , yes: boo
 		game.make( seat , &wanted )
 	} )?;
 	let answer = if yes { Answer::LateYes } else { Answer::LateNo };
-	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 , heard: "" , prompted: false , how: None };
+	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 , heard: "" , prompted: false , how: None , may_default: false };
 	if !game.practice {
 		voice::record( tx , user_id , entry( id , &reply , answer ) )?;
 	}

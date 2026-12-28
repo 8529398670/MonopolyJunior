@@ -6759,8 +6759,10 @@ Text, as `image/png`.
 | POST | [`/api/games/{id}/late-answer`](#post-apigamesidlate-answer) | Take a late answer | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/pause`](#post-apigamesidpause) | Pause the game | browser session or API key, anyone signed in |
 | GET | [`/api/games/{id}/questions`](#get-apigamesidquestions) | Get the yes or no questions | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/quiet`](#post-apigamesidquiet) | Say what was done in a silence | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/shown`](#post-apigamesidshown) | Say what the screen shows | browser session or API key, anyone signed in |
 | POST | [`/api/games/{id}/speaking`](#post-apigamesidspeaking) | Speak the questions here | browser session or API key, anyone signed in |
+| POST | [`/api/games/{id}/wait`](#post-apigamesidwait) | Wait for an answer | browser session or API key, anyone signed in |
 | GET | [`/api/voice`](#get-apivoice) | See your yes or no settings | browser session or API key, anyone signed in |
 | POST | [`/api/voice`](#post-apivoice) | Change your yes or no settings | browser session or API key, anyone signed in |
 | GET | [`/api/voice/agent`](#get-apivoiceagent) | Get the agent instructions | browser session or API key, anyone signed in |
@@ -6771,6 +6773,7 @@ Text, as `image/png`.
 | POST | [`/api/voice/mode`](#post-apivoicemode) | Change how it asks right now | browser session or API key, anyone signed in |
 | POST | [`/api/voice/notes`](#post-apivoicenotes) | Save notes about the player | browser session or API key, anyone signed in |
 | POST | [`/api/voice/pace`](#post-apivoicepace) | Change the pace | browser session or API key, anyone signed in |
+| POST | [`/api/voice/silence`](#post-apivoicesilence) | Change what happens in a silence | browser session or API key, anyone signed in |
 | GET | [`/api/voice/start`](#get-apivoicestart) | Start playing | browser session or API key, anyone signed in |
 | GET | [`/api/voice/starter`](#get-apivoicestarter) | Get the starter instructions | browser session or API key, anyone signed in |
 | POST | [`/api/voice/style`](#post-apivoicestyle) | Change how the game speaks | browser session or API key, anyone signed in |
@@ -6826,6 +6829,7 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
+| `silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -6877,6 +6881,7 @@ Use an answer that came after the game had made the default move. The game goes 
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
+| `silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -6962,11 +6967,46 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
+| `silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
 | `version` | integer | yes |  | Send it back with the answer. |
 | `you` | [`VoiceYou`](#voiceyou) or null | yes |  | The player's money, space and stalls, or null when they are not in the game. |
+
+### POST /api/games/{id}/quiet
+
+Say what was done in a silence
+
+Keep what the page did while nobody answered, for the player's helpers.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: For the game's own page, which says what it did in a silence. |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `does` | [`SilenceDoes`](#silencedoes) or null | no |  |  |
+| `event` | [`SilenceEvent`](#silenceevent) | yes |  |  |
+| `move` | string | yes |  | The move of the question that is open. |
+| `seconds` | integer | yes | at most 86400 | How long the silence before it was, or how long a sound held, in seconds. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
 
 ### POST /api/games/{id}/shown
 
@@ -7024,6 +7064,7 @@ Say that this page speaks the questions of a table. It holds for 20 seconds.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `backup` | boolean | no | default `false` | true asks to stand in for an agent that has gone quiet. It is refused while there is none, or while the agent is still in time. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `move` | string or null | no |  |  |
 | `on` | boolean | yes |  | false lets another page speak. |
@@ -7037,6 +7078,65 @@ Say that this page speaks the questions of a table. It holds for 20 seconds.
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 | `speaks` | boolean | yes |  | Whether this page is the one that speaks. Another one may be. |
+
+### POST /api/games/{id}/wait
+
+Wait for an answer
+
+Wait for the player's answer after you have asked. It comes back when somebody has answered or tapped, or when it is time to say something again, with the words. Call it after every question and after everything it has you say, until its state is moved or paused.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`wait_for_answer`](mcp.md#wait_for_answer) |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `move` | string | yes |  | The move of that question. |
+| `version` | integer | yes |  | The version of the question you have just asked. |
+| `wait_seconds` | integer or null | no | 0 to 50 | Wait up to this many seconds, 0 to 50, and answer as soon as there is something to do. Left out it is 50. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | object or null | yes |  | With moved: what get_questions says now. |
+| `next.ask_after_ms` | integer | yes |  | How long to leave the player in peace before asking, in milliseconds. Above 0 after a no to rolling. |
+| `next.changed` | boolean | yes |  | With answer_question and take_late_answer: whether the board changed. |
+| `next.default` | string or null | yes |  | The move made after silence, or null. |
+| `next.happened` | string | yes |  | What is new since your last call and already on the player's screen. Say it before the question. |
+| `next.instructions_version` | integer | yes |  | When it is not the one you read, call get_agent_instructions again. |
+| `next.late_move` | string or null | yes |  | The question the game last answered by itself, while take_late_answer can still reach it, or null. |
+| `next.ok` | boolean | yes |  |  |
+| `next.pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `next.praise` | string | yes |  | What to say to a yes or no just sent, or empty. |
+| `next.questions` | array of [`VoiceQuestion`](#voicequestion) | yes |  | The choices, the most obvious move first. Ask only the first; a no brings the next. |
+| `next.recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
+| `next.said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
+| `next.screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `next.showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
+| `next.silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
+| `next.spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
+| `next.state` | [`VoiceState`](#voicestate) | yes |  |  |
+| `next.tone` | [`VoiceTone`](#voicetone) | yes |  |  |
+| `next.version` | integer | yes |  | Send it back with the answer. |
+| `next.you` | [`VoiceYou`](#voiceyou) or null | yes |  | The player's money, space and stalls, or null when they are not in the game. |
+| `ok` | boolean | yes |  |  |
+| `open_seconds` | integer | yes |  | How long the question has been open, in seconds. |
+| `prompts_yes` | boolean | yes |  | Whether say has "say yes" in it. Send prompted with a yes that comes after it. |
+| `say` | string | yes |  | What to say to the player, or empty. It ends with the question that is open. |
+| `state` | [`SilenceState`](#silencestate) | yes |  |  |
+| `tell_helper` | string | yes |  | What to tell the helper, quietly, or empty. |
 
 ### GET /api/voice
 
@@ -7069,6 +7169,7 @@ Every yes or no setting of your account in one reply: the pace today, how the ga
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### POST /api/voice
@@ -7104,6 +7205,7 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### GET /api/voice/agent
@@ -7159,6 +7261,7 @@ Change the notes and the switches; what is left out stays. Only a person signed 
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
+| `quiet` | string | no | at most 1000 characters | What to do in quiet moments, while the player does not answer. |
 | `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
 
 **Reply 200**: Success
@@ -7235,6 +7338,7 @@ The player's answers, silences and answer times today, in every game. For the pl
 | `day` | [`VoiceDay`](#voiceday) | yes |  |  |
 | `heard` | array of [`VoiceHeard`](#voiceheard) | yes |  | The latest answers with the words that were heard, or that came after "say yes". The newest last. |
 | `ok` | boolean | yes |  |  |
+| `quiet` | array of [`SilenceEntry`](#silenceentry) | yes |  | What the game and the agents did in the latest silences, the newest last. |
 
 ### POST /api/voice/mode
 
@@ -7268,13 +7372,14 @@ Change how the game asks, right now: when it is not working, or when the player 
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### POST /api/voice/notes
 
 Save notes about the player
 
-Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays.
+Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, what to avoid, and what to do in quiet moments. What is left out stays.
 
 |  |  |
 |---|---|
@@ -7293,6 +7398,7 @@ Write a note for the next time. Without for_everyone it is your own, which no ot
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
+| `quiet` | string | no | at most 1000 characters | What to do in quiet moments, while the player does not answer. |
 | `replace` | boolean | no | default `false` | true puts the text in place of the note. Otherwise it goes on a new line under what is there. |
 | `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
 
@@ -7342,7 +7448,41 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
+
+### POST /api/voice/silence
+
+Change what happens in a silence
+
+Change what happens while nobody answers: how soon the question comes again and in which way, and what follows a long silence. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_silence_plan`](mcp.md#set_silence_plan) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | no |  | Whether the open game page asks by itself when the agent has gone quiet. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `hold_seconds` | integer | no | 3 to 60 | Seconds a sound may hold back the next ask, 3 to 60. |
+| `long_does` | [`SilenceAfter`](#silenceafter) | no |  |  |
+| `long_every_seconds` | integer | no | 10 to 600 | Seconds between the asks in a long silence, 10 to 600. |
+| `long_minutes` | integer | no | 1 to 60 | Minutes until it is a long silence, 1 to 60. |
+| `preset` | [`SilencePreset`](#silencepreset) | no |  | patient, normal or moving: sets the steps and the gaps. It comes first, so that anything sent with it still counts. |
+| `repeat_seconds` | integer | no | 5 to 300 | Seconds between the asks after the last step, 5 to 300. |
+| `steps` | array of [`SilenceStep`](#silencestep) | no |  | The whole list of steps, 1 to 8. At least one of them asks. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `silence` | [`SilencePlan`](#silenceplan) | yes |  |  |
 
 ### GET /api/voice/start
 
@@ -7379,6 +7519,7 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `questions.said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `questions.screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
 | `questions.showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
+| `questions.silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `questions.spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `questions.state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `questions.tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -7394,6 +7535,7 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `settings.on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `settings.own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `settings.pace` | [`VoicePace`](#voicepace) | yes |  |  |
+| `settings.silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
 | `settings.style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 | `starter_version` | integer | yes |  | The newest version of the starter instructions. When yours has a lower number, tell the assistant that get_starter_instructions has a newer text. |
 | `tables` | array of [`PlayTable`](#playtable) | yes |  | The games being played with the player in them. With more than one, ask the assistant which. |
@@ -7547,6 +7689,7 @@ The shapes the routes above refer to by name.
 | `means_no` | string | yes |  | The sounds, words or signs that mean no. |
 | `means_yes` | string | yes |  | The sounds, words or signs that mean yes. |
 | `other` | string | yes |  | Anything else. |
+| `quiet` | string | yes |  | What to do in quiet moments, while the player does not answer. |
 | `talk` | string | yes |  | What to call the player, and how to talk to them. |
 
 ### AgentOwn
@@ -8262,6 +8405,79 @@ One of these:
 |---|---|---|---|---|
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
+
+### SilenceAfter
+
+String.
+
+### SilenceDoes
+
+String.
+
+### SilenceEntry
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `does` | [`SilenceDoes`](#silencedoes) or null | yes |  |  |
+| `event` | [`SilenceEvent`](#silenceevent) | yes |  |  |
+| `game` | string | yes |  | The table. |
+| `kind` | string | yes |  | roll, buy or place. |
+| `seconds` | integer | yes |  | How long the silence before it was, or how long the sound held, in seconds. |
+
+### SilenceEvent
+
+String.
+
+### SilencePlan
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | yes |  | Whether the open game page asks by itself when the agent has gone quiet. |
+| `hold_seconds` | integer | yes |  | How many seconds a sound may hold back the next ask. |
+| `long_does` | [`SilenceAfter`](#silenceafter) | yes |  |  |
+| `long_every_seconds` | integer | yes |  | How many seconds apart the asks are in a long silence. |
+| `long_minutes` | integer | yes |  | After this many minutes it is a long silence, and the helper sees a note. |
+| `preset` | [`SilencePreset`](#silencepreset) | yes |  |  |
+| `repeat_seconds` | integer | yes |  | After the last step, the steps from the second one on come round again, this many seconds apart. |
+| `steps` | array of [`SilenceStep`](#silencestep) | yes |  | What it does, one after the other. |
+
+### SilencePreset
+
+String.
+
+### SilencePrompt
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `after_ms` | integer | yes |  | How long the silence lasts before it, in milliseconds. |
+| `does` | [`SilenceDoes`](#silencedoes) | yes |  |  |
+| `prompts_yes` | boolean | yes |  |  |
+| `text` | string | yes |  | What to say, or empty for a note. |
+
+### SilencePrompts
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | yes |  |  |
+| `hold_ms` | integer | yes |  |  |
+| `long_does` | [`SilenceAfter`](#silenceafter) | yes |  |  |
+| `long_every_ms` | integer | yes |  |  |
+| `long_ms` | integer | yes |  |  |
+| `repeat` | array of [`SilencePrompt`](#silenceprompt) | yes |  | These come round after the steps. |
+| `steps` | array of [`SilencePrompt`](#silenceprompt) | yes |  |  |
+
+### SilenceState
+
+String.
+
+### SilenceStep
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `after_seconds` | integer or null | yes |  | How long the silence lasts before it, in seconds, 3 to 300. Null is the usual time to answer. |
+| `does` | [`SilenceDoes`](#silencedoes) | yes |  |  |
+| `words` | string | yes |  | What to say in place of the game's own words, up to 160 characters, or empty. {name} is the player. Without a question in it, the open question follows. |
 
 ### Theme
 

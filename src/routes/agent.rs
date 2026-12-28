@@ -80,6 +80,9 @@ pub struct SetAgentIn {
 	/// Anything else.
 	#[field( omit , max_length = 2000 , error = "other must be at most 2000 characters" )]
 	pub other: Option<String>,
+	/// What to do in quiet moments, while the player does not answer.
+	#[field( omit , max_length = 1000 , error = "quiet must be at most 1000 characters" )]
+	pub quiet: Option<String>,
 	/// Whether an agent may change the pace and the yes or no settings.
 	#[field( omit )]
 	pub may_pace: Option<bool>,
@@ -127,6 +130,7 @@ fn set_agent( c: &Ctx , input: SetAgentIn ) -> Result<AgentOut> {
 				( &mut notes.cheer , &input.cheer ),
 				( &mut notes.avoid , &input.avoid ),
 				( &mut notes.other , &input.other ),
+				( &mut notes.quiet , &input.quiet ),
 			] {
 				if let Some( sent ) = sent {
 					*note = sent.trim().to_string();
@@ -172,6 +176,9 @@ pub struct SaveNotesIn {
 	/// Anything else.
 	#[field( omit , max_length = 2000 , error = "other must be at most 2000 characters" )]
 	pub other: Option<String>,
+	/// What to do in quiet moments, while the player does not answer.
+	#[field( omit , max_length = 1000 , error = "quiet must be at most 1000 characters" )]
+	pub quiet: Option<String>,
 	/// true puts the text in place of the note. Otherwise it goes on a new line under what is there.
 	#[field( default = false )]
 	pub replace: bool,
@@ -201,8 +208,8 @@ fn with_line( now: &str , line: &str ) -> String {
 }
 
 /// Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk,
-/// cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is
-/// left out stays.
+/// cheer and other. The notes for everyone also say what means yes and no, what to avoid,
+/// and what to do in quiet moments. What is left out stays.
 #[route(
 	"POST /api/voice/notes",
 	summary = "Save notes about the player",
@@ -226,7 +233,7 @@ fn save_notes( c: &Ctx , input: SaveNotesIn ) -> Result<NotesOut> {
 		};
 		let ( mut settings , mut own ) = ( c.actor()?.user.agent.clone() , own_of( c )? );
 		if let Some( key ) = &key {
-			let shared = [ ( "means_yes" , &input.means_yes ) , ( "means_no" , &input.means_no ) , ( "avoid" , &input.avoid ) ];
+			let shared = [ ( "means_yes" , &input.means_yes ) , ( "means_no" , &input.means_no ) , ( "avoid" , &input.avoid ) , ( "quiet" , &input.quiet ) ];
 			if let Some( ( field , _ ) ) = shared.into_iter().find( |( _ , sent )| sent.is_some() ) {
 				return Err( is_shared( field ).into() );
 			}
@@ -244,6 +251,7 @@ fn save_notes( c: &Ctx , input: SaveNotesIn ) -> Result<NotesOut> {
 				write( "cheer" , &mut notes.cheer , &input.cheer , 500 );
 				write( "avoid" , &mut notes.avoid , &input.avoid , 500 );
 				write( "other" , &mut notes.other , &input.other , 2000 );
+				write( "quiet" , &mut notes.quiet , &input.quiet , 1000 );
 			} )?;
 		}
 		// An error undoes all of it.

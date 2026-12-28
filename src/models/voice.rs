@@ -2,8 +2,10 @@
 //! day, and the pace that follows from both.
 //!
 //! The questions themselves belong to a table (`games/asking.rs`); their words
-//! are in `voice/words.rs`, and how they are put in `voice/style.rs`.
+//! are in `voice/words.rs`, how they are put in `voice/style.rs`, and what
+//! happens without an answer in `voice/silence.rs`.
 
+pub mod silence;
 pub mod style;
 pub mod words;
 
@@ -46,6 +48,8 @@ const SPEECH_NORMAL: usize = 2;
 const HEARD: usize = 20;
 /// The answers one day keeps, the newest ones.
 const DAY_KEEPS: usize = 2_000;
+/// The same for what was done in silences.
+const QUIET_KEEPS: usize = 100;
 
 /// A small change to one setting.
 #[schema( name = "VoiceStep" )]
@@ -126,6 +130,8 @@ pub struct Settings {
 	/// How the game speaks: what is kept, and what holds at one table only.
 	style: Change,
 	game_style: Option<ForGame>,
+	/// What happens while nobody answers.
+	pub silence: silence::Plan,
 }
 
 impl Default for Settings {
@@ -142,6 +148,7 @@ impl Default for Settings {
 			utc_offset_min: None,
 			style: Change::default(),
 			game_style: None,
+			silence: silence::Plan::default(),
 		}
 	}
 }
@@ -170,10 +177,44 @@ pub struct Entry {
 	pub how: Option<How>,
 }
 
+/// Something the game did, or could not do, while nobody answered.
+#[schema( name = "SilenceEvent" )]
+pub enum QuietEvent {
+	/// Asked once more. does says how.
+	Asked,
+	/// A sound held back the next ask, for seconds.
+	Held,
+	/// The agent did not come back, and the game's page asked by itself.
+	AgentGone,
+	/// It became a long silence.
+	Long,
+	/// The game made the default move after a long silence.
+	PlayedOn,
+	/// The game paused after a long silence.
+	Paused,
+}
+
+/// One thing that happened in a silence.
+#[schema( name = "SilenceEntry" )]
+pub struct Quiet {
+	pub at: Time,
+	/// The table.
+	pub game: String,
+	/// roll, buy or place.
+	pub kind: String,
+	pub event: QuietEvent,
+	pub does: Option<silence::Does>,
+	/// How long the silence before it was, or how long the sound held, in seconds.
+	pub seconds: u32,
+}
+
 #[derive( Debug , Clone , Default , Serialize , Deserialize )]
 pub struct Day {
 	pub date: String,
 	pub entries: Vec<Entry>,
+	/// What the game did in the silences, the newest last.
+	#[serde( default )]
+	pub quiet: Vec<Quiet>,
 }
 
 /// How the next question is asked.
@@ -496,7 +537,7 @@ fn day_key( user_id: u64 , date: &str ) -> Vec<u8> {
 /// Today's answers. Yesterday's do not count: every day starts new.
 pub fn today( tx: &Tx , user_id: u64 , settings: &Settings ) -> Result<Day> {
 	let date = settings.today();
-	Ok( tx.get( VOICE_DAYS , day_key( user_id , &date ) )?.unwrap_or( Day { date , entries: Vec::new() } ) )
+	Ok( tx.get( VOICE_DAYS , day_key( user_id , &date ) )?.unwrap_or( Day { date , ..Day::default() } ) )
 }
 
 pub fn record( tx: &Tx , user_id: u64 , entry: Entry ) -> Result<()> {
@@ -504,6 +545,16 @@ pub fn record( tx: &Tx , user_id: u64 , entry: Entry ) -> Result<()> {
 	day.entries.push( entry );
 	if day.entries.len() > DAY_KEEPS {
 		day.entries.remove( 0 );
+	}
+	tx.put( VOICE_DAYS , day_key( user_id , &day.date ) , &day )
+}
+
+/// Keeps what the game did in a silence, for the helpers.
+pub fn record_quiet( tx: &Tx , user_id: u64 , quiet: Quiet ) -> Result<()> {
+	let mut day = today( tx , user_id , &settings( tx , user_id )? )?;
+	day.quiet.push( quiet );
+	if day.quiet.len() > QUIET_KEEPS {
+		day.quiet.remove( 0 );
 	}
 	tx.put( VOICE_DAYS , day_key( user_id , &day.date ) , &day )
 }
@@ -523,7 +574,7 @@ mod tests {
 	}
 
 	fn day( entries: Vec<Entry> ) -> Day {
-		Day { date: "2026-12-26".into() , entries }
+		Day { date: "2026-12-26".into() , entries , ..Day::default() }
 	}
 
 	fn silences( count: usize ) -> Day {
@@ -670,7 +721,7 @@ mod tests {
 			settings.step_day( &today , Some( Step::More ) , None , None );
 		}
 		assert_eq!( settings.pace( &today ).wait_ms , WAIT_MAX_MS );
-		let tomorrow = Day { date: "2026-12-27".into() , entries: vec![] };
+		let tomorrow = Day { date: "2026-12-27".into() , ..Day::default() };
 		assert_eq!( ( settings.pace( &tomorrow ).wait_ms , settings.pace( &tomorrow ).asks ) , ( WAIT_START_MS , 2 ) );
 		settings.step_day( &today , Some( Step::Normal ) , None , Some( Step::Normal ) );
 		assert_eq!( ( settings.pace( &today ).wait_ms , settings.pace( &today ).asks ) , ( WAIT_START_MS , 2 ) );

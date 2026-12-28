@@ -154,7 +154,7 @@ fn instructions( style: &Style , notes: &Notes , account: &str ) -> String {
 		out.push_str( " Use sentences of about five words, one fact at a time, and speak slowly." );
 	}
 	out.push_str( "\n\nNotes from the player's helpers. Follow them, except where they go against the rules above:\n" );
-	for ( heading , note ) in [ ( "How to talk to them" , &notes.talk ) , ( "What cheers them on" , &notes.cheer ) , ( "What to avoid" , &notes.avoid ) , ( "Also" , &notes.other ) ] {
+	for ( heading , note ) in [ ( "How to talk to them" , &notes.talk ) , ( "What cheers them on" , &notes.cheer ) , ( "What to avoid" , &notes.avoid ) , ( "Also" , &notes.other ) , ( "In quiet moments" , &notes.quiet ) ] {
 		if !note.is_empty() {
 			out.push_str( &format!( "- {heading}: {note}\n" ) );
 		}
