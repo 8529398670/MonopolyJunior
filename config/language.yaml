@@ -1525,6 +1525,7 @@ call:
   sound_heading: "How it sounds"
   voice: "Voice:"
   voice_help: "Changes start with the next call. How fast it speaks is Voice speed, on the How it talks tab."
+  voice_all: "Show voices for other languages too"
   voice_featured: "Suggested"
   voice_group: "{language}, {accent}"
   voice_about: "{name} ({about})"

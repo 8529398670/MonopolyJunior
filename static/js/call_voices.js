@@ -11,6 +11,8 @@ const CallVoices = {
 	loading: "",
 	// The provider whose list was cut short.
 	short: "",
+	// Whether voices made for other languages are listed too, until the page is loaded again.
+	isAll: false,
 	shown: "",
 	sample: null,
 
@@ -20,6 +22,10 @@ const CallVoices = {
 
 	init() {
 		Dom.get( "call-voice" ).addEventListener( "change" , ( event ) => this.save( "voice" , event.target.value ) );
+		Dom.get( "call-voice-all" ).addEventListener( "change" , ( event ) => {
+			this.isAll = event.target.checked;
+			this.render();
+		} );
 		Object.entries( this.options ).forEach( ( [ provider , options ] ) => {
 			Dom.get( "call-options-" + provider ).replaceChildren( ...options.map( ( [ field , values ] ) => this.row( provider , field , values ) ) );
 		} );
@@ -69,12 +75,16 @@ const CallVoices = {
 	},
 
 	renderVoices( provider , picked ) {
-		const voices = this.voices[ provider ];
+		const voices = this.voices[ provider ] || [];
 		const select = Dom.get( "call-voice" );
-		// A list somebody has open is not built again without need.
-		if ( this.shown !== provider + ( voices ? "+" : "" ) ) {
-			select.replaceChildren( ...this.groups( voices || [] ) );
-			this.shown = provider + ( voices ? "+" : "" );
+		const isEnglish = ( voice ) => !voice.language || voice.language === "English";
+		Dom.show( Dom.get( "call-voice-all-box" ) , !voices.every( isEnglish ) );
+		// The picked voice is always there. A list somebody has open is not built again without need.
+		const listed = voices.filter( ( voice ) => this.isAll || isEnglish( voice ) || voice.id === picked );
+		const shown = provider + " " + listed.map( ( voice ) => voice.id ).join();
+		if ( this.shown !== shown ) {
+			select.replaceChildren( ...this.groups( listed ) );
+			this.shown = shown;
 		}
 		if ( ![ ...select.options ].some( ( option ) => option.value === picked ) ) select.prepend( Dom.el( "option" , { text: picked , attrs: { value: picked } } ) );
 		select.value = picked;
@@ -111,7 +121,6 @@ const CallVoices = {
 		} finally {
 			if ( this.loading === provider ) this.loading = "";
 		}
-		this.shown = "";
 		this.render();
 	},
 
@@ -151,11 +160,19 @@ const CallVoices = {
 			if ( isGone() ) return;
 			let news;
 			try { news = JSON.parse( typeof event.data === "string" ? event.data : new TextDecoder().decode( event.data ) ); } catch ( error ) { return; }
-			provider.receive( news );
+			// What went wrong, in the provider's words, is more use than our own guess.
+			if ( news.type === "error" || news.event_type === "error" ) failed( news.error && news.error.message );
+			else provider.receive( news );
 		} );
 		channel.addEventListener( "open" , () => { if ( !isGone() && provider === CallGemini ) sample.call.ready(); } );
-		// The microphone stays off: the voice hears silence.
+		// The microphone stays off, so the voice hears silence. It has to be sent all
+		// the same: without a source the browser sends nothing, and the voice waits
+		// for sound before it says a word.
 		const silence = context.createMediaStreamDestination();
+		const source = context.createConstantSource();
+		source.offset.value = 0;
+		source.connect( silence );
+		source.start();
 		line.addTrack( silence.stream.getAudioTracks()[ 0 ] , silence.stream );
 		line.addEventListener( "track" , ( event ) => { if ( !isGone() ) this.listen( sample , event.streams[ 0 ] || new MediaStream( [ event.track ] ) ); } );
 		sample.timers.push( window.setTimeout( () => { if ( sample.heardAt ) this.stop(); else failed(); } , this.sampleMs ) );
