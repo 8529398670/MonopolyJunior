@@ -1690,6 +1690,7 @@ voice:
   call_2: "Set its tools to \"Always allow\", so that no question stops the game."
   call_3: "Open the table on the player's screen, so that the voice waits for the moves."
   # The notes. Each has an example in its empty box.
+  notes_heading: "Notes about the player"
   notes:
     means_yes: "What means yes"
     means_yes_example: "For example: \"Buh\", a hum, a thumb up"
@@ -1771,6 +1772,7 @@ voice:
     changed_keep: "Keep from now on"
     changed_drop: "Drop"
     words_help: "Leave a box empty and the game uses its own words. {name} says one of the player's names."
+    words_heading: "Nicknames and words"
     names: "Nicknames"
     names_help: "Other names the player goes by. The game takes turns with them and the account's name. Change one in its box, and it saves when you leave the box."
     name_one: "Nickname"
@@ -1814,7 +1816,7 @@ voice:
     player_help:
       clear: "The player says a yes or a no and means it."
       repeats: "The player says words many times over, so a word is often no answer. A no to rolling then means nothing, and the game asks again."
-      sounds: "The player answers with sounds, signs or taps. Write what they mean in the notes below."
+      sounds: "The player answers with sounds, signs or taps. Write what they mean in the notes under Agent Instructions."
     roll_no: "A no to rolling:"
     roll_no_ask_again: "Ask again"
     roll_no_pause: "Pause the game"
