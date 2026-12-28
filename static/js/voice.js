@@ -52,6 +52,10 @@ const Voice = {
 	settleMs: 4000,
 	// A sound that held an ask back for this long is worth telling the helpers.
 	heldMs: 3000,
+	// After an "I hear you" there is none for this long.
+	heardYouMs: 45000,
+	heardYou: 0,
+	heardYouAt: 0,
 	// Everything said goes one after the other.
 	saying: Promise.resolve(),
 
@@ -225,8 +229,16 @@ const Voice = {
 		await this.ask( question , question.ask , question.prompts_yes , gone );
 		while ( !gone() ) {
 			// Looked up again and again: a helper may change the mode meanwhile.
-			const held = await this.listen( () => this.next( out , asking ).at , plan.hold_ms , gone );
+			const held = await this.listen( () => asking.isRepeated ? Math.min( asking.repeatedAt , this.next( out , asking ).at ) : this.next( out , asking ).at , plan.hold_ms , gone );
 			if ( gone() ) return;
+			// Not counted as one of the plan's asks: those go on after it.
+			if ( asking.isRepeated ) {
+				asking.isRepeated = false;
+				this.heardYouAt = Date.now();
+				this.tell( question , "asked" , "again" , Math.round( ( Date.now() - asking.latest ) / 1000 ) );
+				await this.ask( question , plan.heard[ this.heardYou++ % plan.heard.length ] , false , gone );
+				continue;
+			}
 			const next = this.next( out , asking );
 			const seconds = Math.round( ( Date.now() - asking.latest ) / 1000 );
 			if ( held > this.heldMs ) this.tell( question , "held" , null , Math.round( held / 1000 ) );
@@ -255,6 +267,17 @@ const Voice = {
 				await this.ask( question , next.prompt.text , next.prompt.prompts_yes , gone );
 			}
 		}
+	},
+
+	// Repeated words came after the open question, and there was no answer in them:
+	// now and then the player hears that somebody listens, and the question again,
+	// once it is quiet. Not for an unsure clip, which may have been the answer.
+	repeated( burst ) {
+		const asking = this.asking;
+		if ( !asking || burst.asked !== asking || !asking.latest || burst.ended < asking.latest ) return;
+		if ( !this.out || !this.out.silence.heard.length || Date.now() < Math.max( Call.unsureUntil , this.heardYouAt + this.heardYouMs ) ) return;
+		asking.isRepeated = true;
+		asking.repeatedAt = Date.now();
 	},
 
 	// Says a question, and notes when its last word was over.

@@ -14,11 +14,12 @@ const prompt = ( after_ms , does ) => ( { after_ms: after_ms , does: does , text
 const plan = () => ( {
 	steps: [ prompt( 6000 , "other_words" ) , prompt( 15000 , "cheer" ) , prompt( 20000 , "check_in" ) ],
 	repeat: [ prompt( 25000 , "cheer" ) , prompt( 25000 , "check_in" ) ],
+	heard: [ "hear_1" , "hear_2" ],
 	long_ms: 300000 , long_every_ms: 60000 , long_does: "keep_asking" , hold_ms: 15000 , backup: true,
 } );
 
 // Plays one silence of so many minutes. noise( world ) may make sound.
-async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" , call = true , noise = () => {} } ) {
+async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" , call = true , noise = () => {} , verdict = "unsure" , heard = "" } ) {
 	let now = 1000000;
 	const start = now;
 	const timers = [];
@@ -40,7 +41,7 @@ async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" ,
 		Speech: { supported: () => true , unlocked: true , stop() {} , say: async ( text ) => { said.push( [ ( now - start ) / 1000 , text ] ); await new Promise( ( done ) => later( done , 2000 ) ); } },
 		Table: { game: { id: "g" , rev: 1 , status: "playing" } , live: { you: 0 , version: 3 , players: [ { at: 1 } ] } , running: false , replaying: false , renderPrompt() {} },
 		Api: {
-			hearClip: async () => { clips += 1; return { verdict: "unsure" , heard: "" }; },
+			hearClip: async () => { clips += 1; return { verdict: verdict , heard: heard }; },
 			gameDo: async ( id , what , body ) => {
 				if ( what === "quiet" ) sent.push( [ ( now - start ) / 1000 , body.event , body.seconds ] );
 				if ( what === "answer" || what === "pause" ) sent.push( [ ( now - start ) / 1000 , what , body.answer || "" ] );
@@ -117,6 +118,26 @@ const longest = ( said , end ) => said.map( ( [ at ] ) => at ).concat( end ).red
 	};
 	const talking = await play( { minutes: 12 , noise: babble } );
 	check( "12 minutes of sounds that may be answers: it goes on asking" , talking.clips > 200 && longest( talking.said , 720 ) <= 85 && talking.live , talking );
+
+	const hears = ( result ) => result.said.filter( ( [ , text ] ) => text.startsWith( "hear_" ) );
+	check( "what may have been an answer gets no I hear you" , hears( talking ).length === 0 , talking.said );
+
+	// Repeated words for two seconds, once a minute.
+	const repeats = ( Call , second ) => {
+		const part = Math.round( second * 10 ) % 600;
+		if ( part === 30 ) Call.hears( { type: "sound" , on: true } );
+		if ( part !== 50 ) return;
+		Call.hears( { type: "clip" , over: true , repeats: 3 , samples: [] , rate: 16000 } );
+		Call.hears( { type: "sound" , on: false } );
+	};
+	const repeated = await play( { minutes: 4 , noise: repeats , verdict: "not_an_answer" , heard: "tram tram tram" } );
+	check( "repeated words get an I hear you, once it is quiet" , hears( repeated ).length >= 2 && hears( repeated )[ 0 ][ 0 ] >= 9 && hears( repeated )[ 0 ][ 0 ] < 12 && hears( repeated )[ 0 ][ 1 ] !== hears( repeated )[ 1 ][ 1 ] , repeated.said );
+	const often = await play( { minutes: 4 , noise: babble , verdict: "not_an_answer" , heard: "tram tram tram" } );
+	check( "and only now and then" , hears( often ).length >= 1 && hears( often ).length <= 5 , often.said );
+	const room = await play( { minutes: 4 , noise: repeats , verdict: "not_an_answer" , heard: "" } );
+	check( "a noise in the room gets none" , hears( room ).length === 0 , room.said );
+	const answered = await play( { minutes: 1 , noise: repeats , verdict: "yes" , heard: "tram tram yes" } );
+	check( "an answer in them counts at once" , hears( answered ).length === 0 && answered.sent.some( ( [ , what , answer ] ) => what === "answer" && answer === "yes" ) , answered );
 
 	const device = await play( { minutes: 12 , call: false } );
 	check( "the device's own voice does the same" , longest( device.said , 720 ) <= 64 , device.said );

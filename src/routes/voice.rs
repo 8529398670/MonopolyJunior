@@ -560,7 +560,8 @@ fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> 
 			&& answer != Answer::Silence
 			&& !is_nothing
 		{
-			praise = words::praise( &c.app.language , &now.style , &state.players[ seat ].name );
+			let yes = ( answer == Answer::Yes ).then_some( ( kind , input.version ) );
+			praise = words::praise( &c.app.language , &now.style , &state.players[ seat ].name , yes );
 		}
 		Ok( done.game )
 	} )?;

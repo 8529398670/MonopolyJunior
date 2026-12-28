@@ -102,10 +102,23 @@ fn toned( text: &str , style: &Style ) -> String {
 	if style.energy == Energy::Calm { text.replace( '!' , "." ) } else { text.to_string() }
 }
 
-/// What the game says to an answer, or nothing when it is not to praise.
-pub fn praise( language: &Language , style: &Style , name: &str ) -> String {
+/// The texts `{prefix}_1` to `{prefix}_5` that there are.
+fn numbered<'a>( language: &'a Language , prefix: &str ) -> Vec<&'a str> {
+	( 1..=WORDINGS ).map( |n| language.get( &format!( "{prefix}_{n}" ) ) ).take_while( |text| !text.is_empty() ).collect()
+}
+
+/// What the game says to an answer, or nothing when it is not to praise. A yes
+/// has its kind of question and the game's version, which picks the words.
+pub fn praise( language: &Language , style: &Style , name: &str , yes: Option<( &str , u64 )> ) -> String {
 	if style.encouragement == Encouragement::None {
 		return String::new();
+	}
+	if let Some( ( kind , version ) ) = yes.filter( |_| style.praise.is_empty() ) {
+		let pick = |texts: Vec<&str>| texts.get( version as usize % texts.len().max( 1 ) ).copied().unwrap_or_default().to_string();
+		let hooray = pick( numbered( language , &format!( "voice.hooray.{}" , style.energy ) ) );
+		let roll = if kind == "roll" { pick( numbered( language , "voice.hooray.roll" ) ) } else { String::new() };
+		let text = fill( &toned( &format!( "{hooray} {roll}" ) , style ) , &[ ( "name" , name ) ] );
+		return text.trim().to_string();
 	}
 	let own = language.get( &format!( "voice.praise.{}" , style.energy ) );
 	fill( if style.praise.is_empty() { own } else { &style.praise } , &[ ( "name" , name ) ] )
@@ -208,11 +221,9 @@ pub fn prompts( language: &Language , state: &State , kind: &str , at: Option<us
 	} else {
 		wordings( language , kind ).iter().filter( |( manner , _ )| *manner == Manner::Cheer ).map( |( _ , key )| filling.say( &toned( language.get( key ) , style ) ) ).collect()
 	};
-	let starts: Vec<String> = ( 1..=WORDINGS )
-		.map( |n| format!( "voice.check_in.start_{n}" ) )
-		.take_while( |key| !language.get( key ).is_empty() )
-		.map( |key| filling.say( &toned( language.get( &key ) , style ) ) )
-		.collect();
+	let starts_of = |prefix: &str| -> Vec<String> { numbered( language , prefix ).into_iter().map( |text| filling.say( &toned( text , style ) ) ).collect() };
+	let starts = starts_of( "voice.check_in.start" );
+	let heard = starts_of( "voice.check_in.hear" ).into_iter().map( |start| format!( "{start} {short}" ) ).collect();
 	let pick = |among: &[ String ] , turn: usize| among.get( turn % among.len().max( 1 ) ).cloned();
 	let first = asked.asks.first().map_or( String::new() , |ask| ask.text.clone() );
 	let others: Vec<String> = asked.asks.iter().skip( 1 ).map( |ask| ask.text.clone() ).collect();
@@ -248,6 +259,7 @@ pub fn prompts( language: &Language , state: &State , kind: &str , at: Option<us
 	Prompts {
 		steps,
 		repeat,
+		heard,
 		long_ms: plan.long_minutes * 60_000,
 		long_every_ms: plan.long_every_seconds * 1_000,
 		long_does: plan.long_does,
@@ -501,10 +513,10 @@ mod tests {
 	#[test]
 	fn the_first_question_has_a_hello_the_turn_and_one_question() {
 		let asked = ask( &game() , "roll" , None , &style( Change::default() ) , 0 );
-		assert_eq!( asked.asks[ 0 ].text , "Hey Bee! Your turn! Want to roll?" );
+		assert_eq!( asked.asks[ 0 ].text , "Hey Bee! Your turn! Do you want to roll? Want to roll the dice, Bee?" );
 		assert_eq!( asked.reason , "" );
 		let calm = ask( &game() , "roll" , None , &style( Change { energy: Some( Energy::Calm ) , ..Change::default() } ) , 0 );
-		assert_eq!( calm.asks[ 0 ].text , "Hey Bee. Your turn. Want to roll?" );
+		assert_eq!( calm.asks[ 0 ].text , "Hey Bee. Your turn. Do you want to roll? Want to roll the dice, Bee?" );
 	}
 
 	#[test]
@@ -548,6 +560,7 @@ mod tests {
 		assert_eq!( said.steps.iter().map( |prompt| ( prompt.after_ms , prompt.does ) ).collect::<Vec<_>>() , [ ( 6_000 , Does::OtherWords ) , ( 15_000 , Does::Cheer ) , ( 20_000 , Does::CheckIn ) ] );
 		assert!( said.steps[ 1 ].prompts_yes && said.steps[ 1 ].text.contains( "You can do it" ) , "{}" , said.steps[ 1 ].text );
 		assert_eq!( said.steps[ 2 ].text , "I'm still here, Bee! Let's keep playing. Want to roll?" );
+		assert_eq!( said.heard[ 0 ] , "I hear you, Bee! Want to roll?" );
 		assert_eq!( ( said.repeat.len() , said.repeat[ 0 ].after_ms ) , ( 6 , 25_000 ) );
 		assert_ne!( said.repeat[ 1 ].text , said.repeat[ 3 ].text , "a round is not the same as the one before" );
 	}
@@ -587,7 +600,33 @@ mod tests {
 		assert_eq!( ask( &state , "roll" , None , &own , 0 ).asks[ 0 ].text , "Hey Bee, it's your turn! Shall we roll?" );
 		let at = stall( &state );
 		assert_eq!( ask( &state , "place" , Some( at ) , &own , 0 ).asks[ 0 ].text , format!( "The {}, Bee?" , space( &state , at ) ) );
-		assert_eq!( praise( &language() , &own , "Bee" ) , "I heard you!" );
+		assert_eq!( praise( &language() , &own , "Bee" , None ) , "I heard you!" );
+	}
+
+	#[test]
+	fn rolling_is_asked_twice_in_one_go() {
+		let own = style( Change { style: Some( Manner::Lead ) , ..Change::default() } );
+		for asked in 0..6 {
+			let asks = ask( &game() , "roll" , None , &own , asked ).asks;
+			assert!( asks.iter().all( |ask| ask.text.matches( '?' ).count() == 2 && ask.text.contains( "Bee" ) ) );
+		}
+	}
+
+	#[test]
+	fn a_yes_is_cheered_and_never_says_yes_itself() {
+		for energy in [ Energy::Calm , Energy::Warm , Energy::Excited ] {
+			let style = style( Change { energy: Some( energy ) , ..Change::default() } );
+			for version in 0..12 {
+				let roll = praise( &language() , &style , "Bee" , Some( ( "roll" , version ) ) );
+				assert!( roll.contains( "Bee" ) && roll.contains( "dice" ) && !roll.to_lowercase().contains( "yes" ) , "{roll}" );
+				assert_eq!( roll.contains( '!' ) , energy != Energy::Calm , "{roll}" );
+				assert!( !praise( &language() , &style , "Bee" , Some( ( "buy" , version ) ) ).contains( "dice" ) );
+			}
+		}
+		let own = style( Change { praise: Some( "Super, {name}!".into() ) , ..Change::default() } );
+		assert_eq!( praise( &language() , &own , "Bee" , Some( ( "roll" , 1 ) ) ) , "Super, Bee!" );
+		let none = style( Change { encouragement: Some( Encouragement::None ) , ..Change::default() } );
+		assert_eq!( praise( &language() , &none , "Bee" , Some( ( "roll" , 1 ) ) ) , "" );
 	}
 
 	/// The player lands on the well, two others play, one of them pays the

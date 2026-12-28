@@ -5,7 +5,8 @@
 //
 // The rules, which everything here follows:
 //   1. An answer counts the first time. Nothing confirms it or asks for it again.
-//   2. Unsure means that nobody says anything about it to the player.
+//   2. Unsure means that nobody says anything about it to the player. Repeated
+//      words that were surely no answer may get an "I hear you" (Voice.repeated).
 //   3. While there is sound that may be the player's, or a clip is being listened
 //      to, the game does not ask and does not make its default move (holds). That
 //      has a limit (Voice.listen): a noise must never end the asking.
@@ -346,6 +347,13 @@ const Call = {
 		if ( no === 1 && yes === 0 && burst.isOver && burst.repeats === 0 ) this.settle( burst , asked , "no" , "words" , burst.words );
 	},
 
+	// Whether a burst is the player's repeated words, and not a noise in the room or
+	// the echo of the voice.
+	hasRepeats( burst , heard ) {
+		const words = this.split( heard || burst.words );
+		return !burst.isEcho && words.length > 0 && ( burst.repeats > 0 || new Set( words ).size < words.length );
+	},
+
 	split( text ) { return text.toLowerCase().replace( /[’']/g , "'" ).split( /[^\p{L}\p{N}'-]+/u ).filter( Boolean ); },
 
 	// The words for yes and no, with the single words of the helpers' notes.
@@ -382,9 +390,11 @@ const Call = {
 			if ( out && !burst.isSettled && this.open( burst ) ) {
 				if ( out.verdict === "yes" || out.verdict === "no" ) this.settle( burst , asked , out.verdict , "hidden" , out.heard || burst.words );
 				burst.isNothing = out.verdict === "not_an_answer";
+				if ( burst.isNothing && burst.isOver && this.hasRepeats( burst , out.heard ) ) Voice.repeated( burst );
 				if ( out.verdict === "unsure" ) {
 					if ( this.unsureOf !== asked.latest ) this.unsureUntil = Date.now() + this.unsureMs;
 					this.unsureOf = asked.latest;
+					asked.isRepeated = false;
 					this.note = I18n.get( "call.maybe" );
 				}
 			}

@@ -3159,6 +3159,13 @@
           "backup": {
             "type": "boolean"
           },
+          "heard": {
+            "description": "For a live call: what to say now and then after repeated words that were no answer. Each ends with the question that is open.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "hold_ms": {
             "type": "integer"
           },
@@ -3187,6 +3194,7 @@
         },
         "required": [
           "backup",
+          "heard",
           "hold_ms",
           "long_does",
           "long_every_ms",

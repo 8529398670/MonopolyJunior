@@ -8479,6 +8479,7 @@ String.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `backup` | boolean | yes |  |  |
+| `heard` | array of string | yes |  | For a live call: what to say now and then after repeated words that were no answer. Each ends with the question that is open. |
 | `hold_ms` | integer | yes |  |  |
 | `long_does` | [`SilenceAfter`](#silenceafter) | yes |  |  |
 | `long_every_ms` | integer | yes |  |  |

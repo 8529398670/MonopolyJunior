@@ -1569,7 +1569,7 @@ call:
 
 # Yes or no play. A question has up to five wordings in each manner: ask_1 to
 # ask_5, and for rolling also lead_, remind_ and cheer_. It never uses one twice
-# in a row. A real choice, buy or place, has only ask_, so that nothing leans
+# in a row. For rolling, ask_ and lead_ put the question twice in one go. A real choice, buy or place, has only ask_, so that nothing leans
 # toward an answer. {hello} and {turn} are the two texts below, {name} is the
 # player, {space} the stall, {twin} its partner, {free} the next stall nobody
 # has, {rival} who has the stall now. A calm voice says every ! as a full stop.
@@ -1582,12 +1582,29 @@ voice:
     calm: "I heard you."
     warm: "I heard you!"
     excited: "Woohoo! I heard you!"
+  # What a yes gets in place of the praise above, up to five for each energy. For
+  # a roll, one of the roll_ texts comes after it. None has "yes" in it, so that
+  # there is nothing to repeat into the next question.
+  hooray:
+    calm_1: "Good job, {name}."
+    calm_2: "Well done, {name}."
+    warm_1: "Yay, {name}! Great job!"
+    warm_2: "Hooray! Well done, {name}!"
+    warm_3: "Wonderful, {name}!"
+    excited_1: "Woohoo! Way to go, {name}!"
+    excited_2: "Yay! That was awesome, {name}!"
+    excited_3: "Hooray, {name}! You did it! Amazing!"
+    excited_4: "Wow, {name}! You are a superstar!"
+    roll_1: "Let's roll the dice!"
+    roll_2: "Here we go! Roll those dice!"
+    roll_3: "Watch the dice go!"
   roll:
-    ask_1: "{hello} {turn} Want to roll?"
-    ask_2: "{hello} {turn} Do you want to roll the die?"
-    ask_3: "{name}, it's your turn! Do you want to roll?"
-    lead_1: "{hello} {turn} You want to roll, right?"
-    lead_2: "{name}! Your turn! Let's roll, yes?"
+    ask_1: "{hello} {turn} Do you want to roll? Want to roll the dice, {name}?"
+    ask_2: "{hello} {turn} Want to roll the dice? Do you want to roll, {name}?"
+    ask_3: "{name}, it's your turn! Do you want to roll? Shall we roll the dice?"
+    lead_1: "{hello} {turn} Do you want to roll? You want to roll the dice, right, {name}?"
+    lead_2: "{name}! Your turn! Want to roll? You want to roll the dice, don't you, {name}?"
+    lead_3: "{hello} {turn} Want to roll the dice? Let's roll, {name}, okay?"
     remind_1: "{hello} Remember, it's your turn! Say yes to roll!"
     remind_2: "Your turn, {name}! Say yes!"
     cheer_1: "Come on, {name}! You can do it! Say yes!"
@@ -1613,6 +1630,10 @@ voice:
     start_1: "I'm still here, {name}! Let's keep playing."
     start_2: "Hi {name}! I'm right here with you."
     start_3: "{name}, we're still playing!"
+    # In a live call, after repeated words with no answer in them. Now and then,
+    # and with the short question after it.
+    hear_1: "I hear you, {name}!"
+    hear_2: "I hear you! I'm listening, {name}!"
     roll: "Want to roll?"
     buy: "Do you want to buy the {space}?"
     place: "Should the free stall go on the {space}?"
