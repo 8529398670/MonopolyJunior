@@ -1,4 +1,4 @@
-// The Silence part of the Yes or no play screen: what the game does while
+// The Silence tab of the Voice and answers screen: what the game does while
 // nobody answers, the helpers' own instructions for it, and what it did today.
 // Every choice saves at once; only the instructions have a button.
 const SilenceSettings = {

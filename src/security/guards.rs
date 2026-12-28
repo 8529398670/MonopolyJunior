@@ -66,7 +66,7 @@ fn agent_may( op: &Op , actor: Option<&Actor> ) -> Result<() , Refusal> {
 	}
 	Err( forbidden(
 		code::FORBIDDEN,
-		"this is turned off for agents in this account's Agent Instructions: tell the player's assistant, and do not look for another way",
+		"this is turned off for agents in this account's settings (Voice and answers, Advanced): tell the player's assistant, and do not look for another way",
 	) )
 }
 

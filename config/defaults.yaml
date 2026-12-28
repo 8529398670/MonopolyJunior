@@ -299,7 +299,7 @@ metrics:
   enabled: true                    # [live]
 
 # Live voice calls. A key set here works in every instance, before one saved on
-# the Yes or no play screen. Everyone with an account can then make calls with
+# the Voice and answers screen. Everyone with an account can then make calls with
 # it. The Settings screen says only whether a key is set.
 calls:
   openai_key: ""                   # [live]

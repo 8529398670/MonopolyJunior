@@ -25,10 +25,15 @@ const PlaySettings = {
 		sound: null,
 	},
 
+	// What stands under Motion and sound. The rest is the look of the board.
+	moves: [ "motion" , "sound" ],
+
 	init( me ) {
 		this.mine = Object.assign( {} , me.play );
 		this.keeps = !me.viewing && me.role !== "viewer";
-		Dom.get( "option-mine" ).replaceChildren( ...Object.entries( this.options ).map( ( [ name , values ] ) => this.row( name , values ) ) );
+		const rows = ( isMove ) => Object.entries( this.options ).filter( ( [ name ] ) => this.moves.includes( name ) === isMove ).map( ( [ name , values ] ) => this.row( name , values ) );
+		Dom.get( "option-look" ).replaceChildren( ...rows( false ) );
+		Dom.get( "option-moves" ).replaceChildren( ...rows( true ) );
 		Dom.get( "play-sound" ).addEventListener( "click" , () => this.set( { sound: !this.mine.sound } ) );
 		this.apply();
 		this.adopt();

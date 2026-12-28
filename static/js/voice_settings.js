@@ -1,6 +1,7 @@
-// The Yes or no play screen, for the player's assistants: the switches, the
-// pace, and how today went. It is away from the table on purpose, so nothing
-// here is ever near Yes and No.
+// The Voice and answers screen, for the player's assistants: who talks, how, the
+// answers, and how today went, each on its own tab. It is away from the table on
+// purpose, so nothing here is ever near Yes and No. The three choices that matter
+// most during a game are in the table's options too.
 const VoiceSettings = {
 	steps: [ "less" , "normal" , "more" ],
 	modes: [ "usual" , "more_time" , "one_ask" , "easy" , "no_limit" ],
@@ -25,6 +26,10 @@ const VoiceSettings = {
 		[ "voice-talker" , "talker" , [ "agent" , "call" , "device" , "nobody" ] , "voice.talker." ],
 		[ "voice-sync" , "sync" , [ "board_waits" , "voice_keeps_up" ] , "voice.sync." ],
 	],
+	// Those of both that the table's options have as well, each with its select.
+	atTable: [ "voice-talker" , "voice-narration" , "voice-sync" ],
+	// The notes each form has.
+	forms: { "agent-form": [ "talk" , "cheer" , "avoid" , "other" ] , "agent-form-answers": [ "means_yes" , "means_no" ] },
 	players: [ "clear" , "repeats" , "sounds" ],
 	hold: "always",
 	// The games being played with this player in them.
@@ -84,7 +89,8 @@ const VoiceSettings = {
 			Dom.el( "input" , { class: "form-check-input" , attrs: { type: "checkbox" , role: "switch" , id: "agent-may-" + name } , on: { change: ( event ) => this.run( () => Api.setAgentInstructions( { [ "may_" + name ]: event.target.checked } ) ) } } ),
 			Dom.el( "label" , { class: "form-check-label" , text: I18n.get( "voice.may." + name ) , attrs: { for: "agent-may-" + name } } ),
 		] } ) ) );
-		Dom.onSubmit( Dom.get( "agent-form" ) , ( event ) => this.saveNotes( event ) );
+		Object.entries( this.forms ).forEach( ( [ id , names ] ) => Dom.onSubmit( Dom.get( id ) , ( event ) => this.saveNotes( event , names ) ) );
+		this.initAtTable();
 		Speech.onVoices = () => this.renderVoices();
 		this.renderVoices();
 		[ "speech" , "wait" , "asks" ].forEach( ( name ) => {
@@ -98,6 +104,42 @@ const VoiceSettings = {
 		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.refresh(); } );
 		Changes.watch( "voice" , { screen: "voice" , refresh: () => this.refresh() } );
 	},
+
+	// ---- at the table ---------------------------------------------------------------
+
+	initAtTable() {
+		this.eachAtTable( ( select , field , values , key , isStyle ) => {
+			Games.fill( select , values , ( value ) => I18n.get( key + value ) );
+			select.addEventListener( "change" , () => {
+				const change = { [ field ]: select.value };
+				if ( !isStyle ) this.save( change );
+				else this.run( () => Api.setVoiceStyle( Object.assign( change , this.here( field ) ? { game_id: Table.game.id , keep: false } : { keep: true } ) ) );
+			} );
+		} );
+	},
+
+	eachAtTable( work ) {
+		[ ...this.switches , ...this.choices ].filter( ( [ id ] ) => this.atTable.includes( id ) ).forEach( ( [ id , field , values , key ] ) => {
+			work( Dom.get( id.replace( "voice-" , "option-" ) ) , field , values , key , this.choices.some( ( [ other ] ) => other === id ) );
+		} );
+	},
+
+	// What the open table has for itself alone, if anything.
+	here( field ) {
+		const change = Voice.settings && Voice.settings.game_change;
+		return change && Table.game && change.game_id === Table.game.id ? change.change[ field ] : null;
+	},
+
+	renderAtTable( settings ) {
+		Dom.show( Dom.get( "option-voice" ) , settings.on );
+		this.eachAtTable( ( select , field , values , key , isStyle ) => {
+			const value = isStyle ? this.here( field ) || settings.style[ field ] : settings[ field ];
+			select.value = value;
+			Dom.text( Dom.get( select.id + "-help" ) , I18n.get( isStyle ? key.replace( /_$/ , "_help." ) + value : key + "help." + value ) );
+		} );
+	},
+
+	// ---- the screen -----------------------------------------------------------------
 
 	// The running table that "only this game" means: the one last open on this
 	// page, else the one that has a change already, else the newest.
@@ -233,21 +275,23 @@ const VoiceSettings = {
 		select.disabled = Dom.get( "voice-try" ).disabled = !Speech.supported();
 	},
 
-	async saveNotes( event ) {
+	async saveNotes( event , names ) {
 		event.preventDefault();
-		const notes = Object.fromEntries( this.notes.map( ( name ) => [ name , Dom.get( "agent-" + name ).value.trim() ] ) );
+		const notes = Object.fromEntries( names.map( ( name ) => [ name , Dom.get( "agent-" + name ).value.trim() ] ) );
 		try {
-			this.renderAgent( await Api.setAgentInstructions( notes ) , true );
+			const out = await Api.setAgentInstructions( notes );
+			names.forEach( ( name ) => { Dom.get( "agent-" + name ).value = out.notes[ name ]; } );
+			this.renderAgent( out );
 			Dom.toast( I18n.get( "ui.saved" ) , "ok" );
 		} catch ( error ) {
 			App.showError( error.message );
 		}
 	},
 
-	renderAgent( out , all ) {
+	renderAgent( out ) {
 		this.notes.forEach( ( name ) => {
 			const field = Dom.get( "agent-" + name );
-			if ( all || field.value === ( this.saved[ name ] || "" ) ) field.value = out.notes[ name ];
+			if ( field.value === ( this.saved[ name ] || "" ) ) field.value = out.notes[ name ];
 		} );
 		this.saved = out.notes;
 		Dom.text( Dom.get( "voice-guide" ) , out.guide );
@@ -327,6 +371,9 @@ const VoiceSettings = {
 		this.renderNames( style );
 		this.choices.forEach( ( [ id , field ] ) => this.mark( id , style[ field ] ) );
 		Dom.get( "voice-simple" ).checked = style.simple === true;
+		// The two choices on the Answers tab follow "Changes hold" of the other tab.
+		Dom.show( Dom.get( "voice-answers-hold" ) , this.hold === "game" );
+		if ( this.hold === "game" ) Dom.text( Dom.get( "voice-answers-hold" ) , Words.fill( "voice.answers_hold" , { game: table.name } ) );
 		Dom.text( Dom.get( "voice-player-help" ) , I18n.get( "voice.talks.player_help." + style.player ) );
 		if ( !this.starterPlayer ) this.starterPlayer = style.player;
 		this.mark( "voice-starter-player" , this.starterPlayer );
@@ -344,7 +391,8 @@ const VoiceSettings = {
 			this.mark( id , settings[ field ] );
 			Dom.text( Dom.get( id + "-help" ) , I18n.get( key + "help." + settings[ field ] ) );
 		} );
-		Dom.show( Dom.get( "voice-aloud-box" ) , settings.talker === "device" );
+		[ "agent" , "call" , "device" ].forEach( ( talker ) => Dom.show( Dom.get( "voice-setup-" + talker ) , settings.talker === talker ) );
+		this.renderAtTable( settings );
 		Dom.text( Dom.get( "voice-narration-help" ) , I18n.get( "voice.talks.narration_help." + settings.style.narration ) );
 		Dom.get( "voice-ask-roll" ).checked = settings.ask_roll;
 		Dom.get( "voice-aloud" ).checked = Voice.aloud;

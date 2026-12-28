@@ -199,7 +199,7 @@ fn start_call( c: &Ctx , input: StartCallIn ) -> Result<StartCallOut> {
 	}
 	let provider = settings.provider;
 	let key = key_for( c , provider )?;
-	let key = key.ok_or_else( || conflict( "this provider has no key yet: the owner sets it on the Yes or no play screen" ) )?;
+	let key = key.ok_or_else( || conflict( "this provider has no key yet: the owner sets it on the Voice and answers screen" ) )?;
 	let text = {
 		let actor = c.actor()?;
 		instructions( &style , &actor.user.agent.notes , &actor.user.display_name )

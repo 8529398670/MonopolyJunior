@@ -7,7 +7,7 @@
 const Play = {
 	me: null,
 	game: null,
-	// The table last open in this visit, for the Yes or no play screen.
+	// The table last open in this visit, for the Voice and answers screen.
 	lastId: null,
 	sideKey: "park.side",
 

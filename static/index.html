@@ -404,7 +404,7 @@
 											</div>
 											<button id="voice-tap" type="button" class="btn btn-light" data-i18n="voice.tap" hidden></button>
 											<!-- A live call (js/call.js). -->
-											<div id="call-bar" class="call-bar" role="group" data-i18n-attr="aria-label:call.heading" data-write hidden>
+											<div id="call-bar" class="call-bar" role="group" data-i18n-attr="aria-label:voice.talker.call" data-write hidden>
 												<button id="call-toggle" type="button" class="btn btn-light"><i class="bi bi-telephone-fill" aria-hidden="true"></i> <span id="call-label"></span></button>
 												<span id="call-status" class="call-status" role="status"></span>
 												<audio id="call-audio" autoplay playsinline></audio>
@@ -459,18 +459,29 @@
 									<div id="play-pane-log" class="tab-pane" role="tabpanel" aria-labelledby="play-tab-log" tabindex="0"><ol id="play-log" class="list-unstyled small mb-0"></ol></div>
 									<div id="play-pane-options" class="tab-pane" role="tabpanel" aria-labelledby="play-tab-options" tabindex="0">
 										<div class="d-flex flex-column gap-3 pt-2">
-											<div id="option-auto-row" class="form-check form-switch" data-write hidden>
-												<input id="option-auto" class="form-check-input" type="checkbox" role="switch" aria-describedby="option-auto-help" />
-												<label for="option-auto" class="form-check-label" data-i18n="play.autoplay"></label>
-												<div id="option-auto-help" class="form-text" data-i18n="play.autoplay_help"></div>
-											</div>
-											<div>
-												<h3 class="h6 mb-0" data-i18n="play.mine"></h3>
-												<div class="form-text mt-0" data-i18n="play.mine_help"></div>
-											</div>
-											<!-- js/play_settings.js fills it. -->
-											<div id="option-mine" class="d-flex flex-column gap-3"></div>
-											<div id="option-table" class="d-flex flex-column gap-3" data-write hidden>
+											<section class="option-group">
+												<h3 class="h6 mb-0" data-i18n="play.group_voice"></h3>
+												<!-- js/voice_settings.js fills it. It shows while yes or no play is on. -->
+												<div id="option-voice" class="d-flex flex-column gap-3" data-write hidden>
+													<div>
+														<label for="option-talker" class="form-label" data-i18n="play.voice_talker"></label>
+														<select id="option-talker" class="form-select" aria-describedby="option-talker-help"></select>
+														<div id="option-talker-help" class="form-text"></div>
+													</div>
+													<div>
+														<label for="option-narration" class="form-label" data-i18n="play.voice_narration"></label>
+														<select id="option-narration" class="form-select" aria-describedby="option-narration-help"></select>
+														<div id="option-narration-help" class="form-text"></div>
+													</div>
+													<div>
+														<label for="option-sync" class="form-label" data-i18n="play.voice_sync"></label>
+														<select id="option-sync" class="form-select" aria-describedby="option-sync-help"></select>
+														<div id="option-sync-help" class="form-text"></div>
+													</div>
+												</div>
+												<a href="/yes-or-no" class="btn btn-outline-primary" data-i18n="play.voice_all"></a>
+											</section>
+											<section id="option-table" class="option-group" data-write hidden>
 												<div>
 													<h3 class="h6 mb-0" data-i18n="play.table"></h3>
 													<div class="form-text mt-0" data-i18n="play.table_help"></div>
@@ -485,30 +496,49 @@
 													<div id="option-closing-help" class="form-text" data-i18n="games.closing_help"></div>
 												</div>
 												<div class="form-check form-switch">
-													<input id="option-undo-all" class="form-check-input" type="checkbox" role="switch" />
-													<label for="option-undo-all" class="form-check-label" data-i18n="play.undo_all"></label>
-												</div>
-												<div class="form-check form-switch">
 													<input id="option-ask-buy" class="form-check-input" type="checkbox" role="switch" aria-describedby="option-ask-buy-help" />
 													<label for="option-ask-buy" class="form-check-label" data-i18n="games.ask_buy"></label>
 													<div id="option-ask-buy-help" class="form-text" data-i18n="games.ask_buy_help"></div>
+												</div>
+												<div class="form-check form-switch">
+													<input id="option-undo-all" class="form-check-input" type="checkbox" role="switch" />
+													<label for="option-undo-all" class="form-check-label" data-i18n="play.undo_all"></label>
 												</div>
 												<div class="form-check form-switch">
 													<input id="option-practice" class="form-check-input" type="checkbox" role="switch" aria-describedby="option-practice-help" />
 													<label for="option-practice" class="form-check-label" data-i18n="games.practice"></label>
 													<div id="option-practice-help" class="form-text" data-i18n="games.practice_help"></div>
 												</div>
-											</div>
-											<div class="d-grid gap-2">
-												<button id="option-pause" type="button" class="btn btn-outline-primary" data-write hidden></button>
-												<a href="/yes-or-no" class="btn btn-outline-secondary" data-i18n="nav.voice"></a>
-												<button id="option-replay" type="button" class="btn btn-outline-primary" data-i18n="replay.watch" hidden></button>
-												<a href="/how-to-play" class="btn btn-outline-secondary" data-i18n="nav.rules"></a>
-												<button id="option-rename" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.rename" hidden></button>
-												<button id="option-restart" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.restart" hidden></button>
-												<button id="option-end" type="button" class="btn btn-outline-danger" data-write data-i18n="play.end" hidden></button>
-												<button id="option-delete" type="button" class="btn btn-outline-danger" data-write data-i18n="play.delete" hidden></button>
-											</div>
+											</section>
+											<!-- js/play_settings.js fills this and the next. -->
+											<details class="card card-collapse">
+												<summary class="card-header"><h3 class="card-title" data-i18n="play.group_look"></h3></summary>
+												<div class="card-body d-flex flex-column gap-3">
+													<div class="form-text mt-0" data-i18n="play.mine_help"></div>
+													<div id="option-look" class="d-flex flex-column gap-3"></div>
+												</div>
+											</details>
+											<section class="option-group">
+												<h3 class="h6 mb-0" data-i18n="play.group_moves"></h3>
+												<div id="option-moves" class="d-flex flex-column gap-3"></div>
+											</section>
+											<section class="option-group">
+												<h3 class="h6 mb-0" data-i18n="play.group_game"></h3>
+												<div id="option-auto-row" class="form-check form-switch" data-write hidden>
+													<input id="option-auto" class="form-check-input" type="checkbox" role="switch" aria-describedby="option-auto-help" />
+													<label for="option-auto" class="form-check-label" data-i18n="play.autoplay"></label>
+													<div id="option-auto-help" class="form-text" data-i18n="play.autoplay_help"></div>
+												</div>
+												<div class="d-grid gap-2">
+													<button id="option-pause" type="button" class="btn btn-outline-primary" data-write hidden></button>
+													<button id="option-replay" type="button" class="btn btn-outline-primary" data-i18n="replay.watch" hidden></button>
+													<a href="/how-to-play" class="btn btn-outline-secondary" data-i18n="nav.rules"></a>
+													<button id="option-rename" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.rename" hidden></button>
+													<button id="option-restart" type="button" class="btn btn-outline-secondary" data-write data-i18n="play.restart" hidden></button>
+													<button id="option-end" type="button" class="btn btn-outline-danger" data-write data-i18n="play.end" hidden></button>
+													<button id="option-delete" type="button" class="btn btn-outline-danger" data-write data-i18n="play.delete" hidden></button>
+												</div>
+											</section>
 										</div>
 									</div>
 								</div>
@@ -555,379 +585,418 @@
 				</section>
 
 				<!-- Yes or no play, for the player's assistants (js/voice_settings.js). -->
-				<section class="view view-full mw-100" data-view="voice" data-path="/yes-or-no" id="voice-settings-panel" hidden>
+				<section class="view" data-view="voice" data-path="/yes-or-no" id="voice-settings-panel" hidden>
 					<p class="view-description" data-i18n="voice.intro"></p>
 					<section class="card">
 						<div class="card-body d-flex flex-column gap-3">
-							<div>
-								<div class="voice-pace"><span id="voice-talker-label" class="fw-semibold" data-i18n="voice.talker.heading"></span><div id="voice-talker" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-talker-label" aria-describedby="voice-talker-help" data-write></div></div>
-								<div id="voice-talker-help" class="form-text"></div>
-							</div>
-							<div class="row row-cols-1 row-cols-lg-3 g-3">
-								<div class="col">
-									<div class="form-check form-switch" data-write>
-										<input id="voice-on" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-on-help" />
-										<label for="voice-on" class="form-check-label" data-i18n="voice.on"></label>
-										<div id="voice-on-help" class="form-text" data-i18n="voice.on_help"></div>
-									</div>
-								</div>
-								<div class="col" id="voice-aloud-box">
-									<div class="form-check form-switch">
-										<input id="voice-aloud" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-aloud-help" />
-										<label for="voice-aloud" class="form-check-label" data-i18n="voice.aloud"></label>
-										<div id="voice-aloud-help" class="form-text" data-i18n="voice.aloud_help"></div>
-										<div id="voice-unsupported" class="form-text text-danger-emphasis" data-i18n="voice.unsupported" hidden></div>
-									</div>
-								</div>
-								<div class="col">
-									<div class="form-check form-switch" data-write>
-										<input id="voice-ask-roll" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-ask-roll-help" />
-										<label for="voice-ask-roll" class="form-check-label" data-i18n="voice.ask_roll"></label>
-										<div id="voice-ask-roll-help" class="form-text" data-i18n="voice.ask_roll_help"></div>
-									</div>
-								</div>
+							<div class="form-check form-switch" data-write>
+								<input id="voice-on" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-on-help" />
+								<label for="voice-on" class="form-check-label" data-i18n="voice.on"></label>
+								<div id="voice-on-help" class="form-text" data-i18n="voice.on_help"></div>
 							</div>
 						</div>
 					</section>
-					<!-- Two columns from xl up. What is seldom changed starts folded away. -->
-					<div class="row g-3">
-						<div class="col-xl-6 d-flex flex-column gap-3">
-							<details class="card card-collapse" open>
-								<summary class="card-header"><h3 class="card-title" data-i18n="voice.talks.style_heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-3">
-									<p class="mb-0" data-i18n="voice.talks.style_intro"></p>
-									<div>
-										<div class="voice-pace"><span id="voice-hold-label" data-i18n="voice.talks.hold"></span><div id="voice-hold" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-hold-label" aria-describedby="voice-hold-help"></div></div>
-										<div id="voice-hold-help" class="form-text"></div>
-									</div>
-									<div id="voice-style-notice" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="status" hidden>
-										<span data-i18n="voice.talks.changed_notice"></span>
-										<div class="d-flex flex-wrap gap-1" data-write>
-											<button id="voice-style-keep" type="button" class="btn btn-sm btn-primary" data-i18n="voice.talks.changed_keep"></button>
-											<button id="voice-style-drop" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="voice.talks.changed_drop"></button>
+					<!-- One tab for each kind of setting. Only the setup of the one who talks shows. -->
+					<ul class="nav nav-tabs voice-tabs" role="tablist" data-i18n-attr="aria-label:voice.tabs.label">
+						<li class="nav-item" role="presentation"><button id="voice-tab-who" type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#voice-pane-who" role="tab" aria-controls="voice-pane-who" aria-selected="true" data-i18n="voice.tabs.who"></button></li>
+						<li class="nav-item" role="presentation"><button id="voice-tab-talk" type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#voice-pane-talk" role="tab" aria-controls="voice-pane-talk" aria-selected="false" data-i18n="voice.tabs.talk"></button></li>
+						<li class="nav-item" role="presentation"><button id="voice-tab-answers" type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#voice-pane-answers" role="tab" aria-controls="voice-pane-answers" aria-selected="false" data-i18n="voice.tabs.answers"></button></li>
+						<li class="nav-item" role="presentation"><button id="voice-tab-silence" type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#voice-pane-silence" role="tab" aria-controls="voice-pane-silence" aria-selected="false" data-i18n="voice.tabs.silence"></button></li>
+						<li class="nav-item" role="presentation"><button id="voice-tab-today" type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#voice-pane-today" role="tab" aria-controls="voice-pane-today" aria-selected="false" data-i18n="voice.tabs.today"></button></li>
+						<li class="nav-item" role="presentation"><button id="voice-tab-advanced" type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#voice-pane-advanced" role="tab" aria-controls="voice-pane-advanced" aria-selected="false" data-i18n="voice.tabs.advanced"></button></li>
+					</ul>
+					<div class="tab-content">
+						<!-- js/voice_settings.js, and js/call_settings.js for the live call. -->
+						<div id="voice-pane-who" class="tab-pane active" role="tabpanel" aria-labelledby="voice-tab-who" tabindex="0">
+							<div class="d-flex flex-column gap-3">
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<div>
+											<div class="voice-pace"><span id="voice-talker-label" class="fw-semibold" data-i18n="voice.talker.heading"></span><div id="voice-talker" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-talker-label" aria-describedby="voice-talker-help" data-write></div></div>
+											<div id="voice-talker-help" class="form-text"></div>
 										</div>
 									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-narration-label" data-i18n="voice.talks.narration"></span><div id="voice-narration" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-narration-label" aria-describedby="voice-narration-help" data-write></div></div>
-										<div id="voice-narration-help" class="form-text"></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-sync-label" data-i18n="voice.sync.heading"></span><div id="voice-sync" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-sync-label" aria-describedby="voice-sync-help" data-write></div></div>
-										<div id="voice-sync-help" class="form-text"></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-energy-label" data-i18n="voice.talks.energy"></span><div id="voice-energy" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-energy-label" aria-describedby="voice-energy-help" data-write></div></div>
-										<div id="voice-energy-help" class="form-text" data-i18n="voice.talks.energy_help"></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-encouragement-label" data-i18n="voice.talks.encouragement"></span><div id="voice-encouragement" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-encouragement-label" aria-describedby="voice-encouragement-help" data-write></div></div>
-										<div id="voice-encouragement-help" class="form-text" data-i18n="voice.talks.encouragement_help"></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-kind-label" data-i18n="voice.talks.kind"></span><div id="voice-kind" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-kind-label" aria-describedby="voice-kind-help" data-write></div></div>
-										<div id="voice-kind-help" class="form-text" data-i18n="voice.talks.kind_help"></div>
-									</div>
-									<div class="form-check form-switch" data-write>
-										<input id="voice-simple" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-simple-help" />
-										<label for="voice-simple" class="form-check-label" data-i18n="voice.talks.simple"></label>
-										<div id="voice-simple-help" class="form-text" data-i18n="voice.talks.simple_help"></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-player-label" data-i18n="voice.talks.player"></span><div id="voice-player" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-player-label" aria-describedby="voice-player-help" data-write></div></div>
-										<div id="voice-player-help" class="form-text" ></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="voice-roll-no-label" data-i18n="voice.talks.roll_no"></span><div id="voice-roll-no" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-roll-no-label" aria-describedby="voice-roll-no-help" data-write></div></div>
-										<div id="voice-roll-no-help" class="form-text" data-i18n="voice.talks.roll_no_help"></div>
-									</div>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.talks.words_heading"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<div class="d-flex flex-column gap-2" role="group" aria-labelledby="voice-names-label" aria-describedby="voice-names-help" data-write>
-												<div id="voice-names-label" data-i18n="voice.talks.names"></div>
-												<ul id="voice-names" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
-												<label for="voice-name-new" class="visually-hidden" data-i18n="voice.talks.name_new"></label>
-												<form id="voice-name-form" class="input-group" autocomplete="off">
-													<input id="voice-name-new" class="form-control" type="text" maxlength="40" data-i18n-attr="placeholder:voice.talks.name_example" />
-													<button type="submit" class="btn btn-outline-primary" data-i18n="voice.talks.name_add"></button>
-												</form>
-												<div id="voice-own-name-box" class="form-check form-switch" hidden>
-													<input id="voice-own-name" class="form-check-input" type="checkbox" role="switch" />
-													<label id="voice-own-name-label" for="voice-own-name" class="form-check-label"></label>
+								</section>
+								<section class="card" id="voice-setup-agent" hidden>
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.setup.agent"></h3>
+										<p class="mb-0" data-i18n="voice.agent_help"></p>
+										<ol class="d-flex flex-column gap-2 mb-0">
+											<li>
+												<span data-i18n="voice.call_1"></span>
+												<div class="input-group mt-1">
+													<label for="voice-connector-url" class="visually-hidden" data-i18n="voice.call_url_label"></label>
+													<input id="voice-connector-url" class="form-control" type="text" readonly aria-describedby="voice-connector-url-help" />
+													<button id="voice-connector-copy" type="button" class="btn btn-outline-primary" data-i18n="voice.call_url_copy"></button>
 												</div>
-												<div id="voice-names-help" class="form-text mt-0" data-i18n="voice.talks.names_help"></div>
-											</div>
-											<form id="voice-style-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
-												<div>
-													<label for="voice-style-hello" class="form-label" data-i18n="voice.talks.hello"></label>
-													<input id="voice-style-hello" class="form-control" type="text" maxlength="80" data-i18n-attr="placeholder:voice.talks.hello_example" />
-												</div>
-												<div>
-													<label for="voice-style-praise" class="form-label" data-i18n="voice.talks.praise"></label>
-													<input id="voice-style-praise" class="form-control" type="text" maxlength="80" data-i18n-attr="placeholder:voice.talks.praise_example" />
-												</div>
-												<div>
-													<label for="voice-style-ask_roll_words" class="form-label" data-i18n="voice.talks.ask_roll_words"></label>
-													<input id="voice-style-ask_roll_words" class="form-control" type="text" maxlength="160" data-i18n-attr="placeholder:voice.talks.ask_roll_words_example" />
-												</div>
-												<div>
-													<label for="voice-style-ask_place_words" class="form-label" data-i18n="voice.talks.ask_place_words"></label>
-													<input id="voice-style-ask_place_words" class="form-control" type="text" maxlength="160" data-i18n-attr="placeholder:voice.talks.ask_place_words_example" />
-												</div>
-												<div class="form-text mt-0" data-i18n="voice.talks.words_help"></div>
-												<div><button type="submit" class="btn btn-primary" data-i18n="voice.talks.words_save"></button></div>
-											</form>
+												<div id="voice-connector-url-help" class="form-text" data-i18n="voice.call_url_help"></div>
+											</li>
+											<li data-i18n="voice.call_2"></li>
+											<li data-i18n="voice.call_3"></li>
+										</ol>
+										<div>
+											<div class="voice-pace"><span id="voice-starter-label" data-i18n="voice.starter_player"></span><div id="voice-starter-player" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-starter-label" aria-describedby="voice-starter-help"></div></div>
+											<div id="voice-starter-help" class="form-text" data-i18n="voice.starter_help"></div>
 										</div>
-									</details>
-								</div>
-							</details>
-							<details class="card card-collapse">
-								<summary class="card-header"><h3 class="card-title" data-i18n="voice.agent_heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-3">
-									<p class="mb-0" data-i18n="voice.agent_help"></p>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.notes_heading"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<form id="agent-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
-												<div>
-													<label for="agent-means_yes" class="form-label" data-i18n="voice.notes.means_yes"></label>
-													<textarea id="agent-means_yes" class="form-control" rows="1" maxlength="500" data-i18n-attr="placeholder:voice.notes.means_yes_example"></textarea>
-												</div>
-												<div>
-													<label for="agent-means_no" class="form-label" data-i18n="voice.notes.means_no"></label>
-													<textarea id="agent-means_no" class="form-control" rows="1" maxlength="500" data-i18n-attr="placeholder:voice.notes.means_no_example"></textarea>
-												</div>
-												<div>
-													<label for="agent-talk" class="form-label" data-i18n="voice.notes.talk"></label>
-													<textarea id="agent-talk" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.talk_example"></textarea>
-												</div>
-												<div>
-													<label for="agent-cheer" class="form-label" data-i18n="voice.notes.cheer"></label>
-													<textarea id="agent-cheer" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.cheer_example"></textarea>
-												</div>
-												<div>
-													<label for="agent-avoid" class="form-label" data-i18n="voice.notes.avoid"></label>
-													<textarea id="agent-avoid" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.avoid_example"></textarea>
-												</div>
-												<div>
-													<label for="agent-other" class="form-label" data-i18n="voice.notes.other"></label>
-													<textarea id="agent-other" class="form-control" rows="3" maxlength="2000" data-i18n-attr="placeholder:voice.notes.other_example"></textarea>
-												</div>
-												<div class="form-text mt-0" data-i18n="voice.notes_help"></div>
-												<div><button type="submit" class="btn btn-primary" data-i18n="voice.notes_save"></button></div>
-											</form>
-										</div>
-									</details>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.may_heading"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<fieldset data-write>
-												<legend class="visually-hidden" data-i18n="voice.may_heading"></legend>
-												<div id="agent-may" class="d-flex flex-column gap-2"></div>
-												<div class="form-text" data-i18n="voice.may_help"></div>
-											</fieldset>
-										</div>
-									</details>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.own_heading"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<p class="form-text mt-0 mb-0" data-i18n="voice.own_help"></p>
-											<p id="agent-own-none" class="mb-0" data-i18n="voice.own_none"></p>
-											<ul id="agent-own" class="list-unstyled d-flex flex-column gap-3 mb-0" data-write></ul>
-										</div>
-									</details>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.agent_connect"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
+										<div><button id="voice-starter-copy" type="button" class="btn btn-outline-primary" data-i18n="voice.starter_copy"></button></div>
+										<details>
+											<summary data-i18n="voice.agent_show"></summary>
+											<pre id="voice-agent-guide" class="voice-agent-guide mt-2 mb-0"></pre>
+										</details>
+									</div>
+								</section>
+								<section class="card" id="voice-setup-call" hidden>
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.setup.call"></h3>
+										<p id="call-none" class="mb-0" data-i18n="call.none" hidden></p>
+										<div id="call-card" class="d-flex flex-column gap-3" hidden>
+											<p class="mb-0" data-i18n="call.intro"></p>
 											<div>
-												<div class="voice-pace"><span id="voice-starter-label" data-i18n="voice.starter_player"></span><div id="voice-starter-player" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-starter-label" aria-describedby="voice-starter-help"></div></div>
-												<div id="voice-starter-help" class="form-text" data-i18n="voice.starter_help"></div>
+												<div class="voice-pace"><span id="call-provider-label" data-i18n="call.provider"></span><div id="call-provider" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-provider-label" aria-describedby="call-provider-help" data-write></div></div>
+												<div id="call-provider-help" class="form-text"></div>
 											</div>
-											<div><button id="voice-starter-copy" type="button" class="btn btn-outline-primary" data-i18n="voice.starter_copy"></button></div>
-											<details>
-												<summary data-i18n="voice.agent_show"></summary>
-												<pre id="voice-agent-guide" class="voice-agent-guide mt-2 mb-0"></pre>
-											</details>
-										</div>
-									</details>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.call_heading"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<ol class="d-flex flex-column gap-2 mb-0">
-												<li>
-													<span data-i18n="voice.call_1"></span>
-													<div class="input-group mt-1">
-														<label for="voice-connector-url" class="visually-hidden" data-i18n="voice.call_url_label"></label>
-														<input id="voice-connector-url" class="form-control" type="text" readonly aria-describedby="voice-connector-url-help" />
-														<button id="voice-connector-copy" type="button" class="btn btn-outline-primary" data-i18n="voice.call_url_copy"></button>
+											<div id="call-keys" class="d-flex flex-column gap-3" data-write hidden>
+												<form id="call-key-openai-form" autocomplete="off">
+													<label for="call-key-openai" class="form-label" data-i18n="call.key_openai"></label>
+													<div class="call-key">
+														<input id="call-key-openai" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="call-key-openai-help" />
+														<button type="submit" class="btn btn-primary" data-i18n="call.key_save"></button>
+														<button id="call-key-openai-remove" type="button" class="btn btn-outline-secondary" data-i18n="call.key_remove" hidden></button>
 													</div>
-													<div id="voice-connector-url-help" class="form-text" data-i18n="voice.call_url_help"></div>
-												</li>
-												<li data-i18n="voice.call_2"></li>
-												<li data-i18n="voice.call_3"></li>
-											</ol>
+													<div id="call-key-openai-help" class="form-text" data-i18n="call.key_openai_help"></div>
+												</form>
+												<form id="call-key-gemini-form" autocomplete="off">
+													<label for="call-key-gemini" class="form-label" data-i18n="call.key_gemini"></label>
+													<div class="call-key">
+														<input id="call-key-gemini" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="call-key-gemini-help" />
+														<button type="submit" class="btn btn-primary" data-i18n="call.key_save"></button>
+														<button id="call-key-gemini-remove" type="button" class="btn btn-outline-secondary" data-i18n="call.key_remove" hidden></button>
+													</div>
+													<div id="call-key-gemini-help" class="form-text" data-i18n="call.key_gemini_help"></div>
+												</form>
+												<div class="form-text mt-0" data-i18n="call.keys_help"></div>
+											</div>
+											<div>
+												<div class="voice-pace"><span id="call-filter-label" data-i18n="call.filter"></span><div id="call-filter" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-filter-label" aria-describedby="call-filter-help" data-write></div></div>
+												<div id="call-filter-help" class="form-text"></div>
+											</div>
+											<div class="form-check form-switch" data-write>
+												<input id="call-keep" class="form-check-input" type="checkbox" role="switch" aria-describedby="call-keep-help" />
+												<label for="call-keep" class="form-check-label" data-i18n="call.keep"></label>
+												<div id="call-keep-help" class="form-text" data-i18n="call.keep_help"></div>
+											</div>
+											<div class="voice-pace">
+												<label for="call-minutes" data-i18n="call.minutes"></label>
+												<input id="call-minutes" class="form-control voice-seconds" type="number" min="5" max="120" step="5" inputmode="numeric" data-write />
+											</div>
+											<h4 class="fs-6 fw-semibold mb-0" data-i18n="call.device_heading"></h4>
+											<div class="voice-pace"><span id="call-device-label" data-i18n="call.device"></span><div id="call-device" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-device-label"></div></div>
+											<div class="voice-pace">
+												<label for="call-microphone" data-i18n="call.microphone"></label>
+												<select id="call-microphone" class="form-select w-auto mw-100"></select>
+											</div>
+											<div>
+												<button id="call-check" type="button" class="btn btn-outline-secondary" data-i18n="call.check"></button>
+												<div id="call-check-help" class="form-text" data-i18n="call.check_help"></div>
+												<div id="call-check-box" class="mt-2 d-flex flex-column gap-1" hidden>
+													<div id="call-check-name"></div>
+													<meter id="call-check-level" class="w-100" min="0" max="1" value="0" data-i18n-attr="aria-label:call.check_level"></meter>
+													<div id="call-check-count"></div>
+												</div>
+											</div>
+											<div id="call-unsupported" class="form-text text-danger-emphasis" data-i18n="call.unsupported" hidden></div>
 										</div>
-									</details>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.guide_show"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<pre id="voice-guide" class="voice-agent-guide mb-0"></pre>
+									</div>
+								</section>
+								<section class="card" id="voice-setup-device" hidden>
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.setup.device"></h3>
+										<div class="form-check form-switch">
+											<input id="voice-aloud" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-aloud-help" />
+											<label for="voice-aloud" class="form-check-label" data-i18n="voice.aloud"></label>
+											<div id="voice-aloud-help" class="form-text" data-i18n="voice.aloud_help"></div>
+											<div id="voice-unsupported" class="form-text text-danger-emphasis" data-i18n="voice.unsupported" hidden></div>
 										</div>
-									</details>
-								</div>
-							</details>
+										<div class="voice-pace">
+											<label for="voice-pick" data-i18n="voice.pick"></label>
+											<select id="voice-pick" class="form-select w-auto mw-100" aria-describedby="voice-pick-help"></select>
+											<div id="voice-pick-help" class="form-text w-100 mt-0" data-i18n="voice.pick_help"></div>
+										</div>
+										<div><button id="voice-try" type="button" class="btn btn-outline-secondary" data-i18n="voice.try"></button></div>
+									</div>
+								</section>
+							</div>
 						</div>
-						<div class="col-xl-6 d-flex flex-column gap-3">
-							<details class="card card-collapse" open>
-								<summary class="card-header"><h3 class="card-title" data-i18n="voice.pace_heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-3">
-									<div class="voice-pace"><span id="voice-mode-label" data-i18n="voice.mode"></span><div id="voice-mode" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-mode-label" data-write></div></div>
-									<p id="voice-mode-help" class="form-text mt-0 mb-0"></p>
-									<div class="voice-pace"><span><span id="voice-speech-label" data-i18n="voice.speech"></span> <strong id="voice-speech-now"></strong></span><div id="voice-speech" class="btn-group" role="group" aria-labelledby="voice-speech-label"></div></div>
-									<div class="voice-pace"><span><span id="voice-wait-label" data-i18n="voice.wait"></span> <strong id="voice-wait-now"></strong></span><div class="d-flex flex-wrap align-items-center gap-2"><div id="voice-wait" class="btn-group" role="group" aria-labelledby="voice-wait-label"></div><div class="input-group input-group-sm w-auto" data-write><label for="voice-wait-seconds" class="visually-hidden" data-i18n="voice.wait_seconds"></label><input id="voice-wait-seconds" class="form-control voice-seconds" type="number" min="3" max="60" step="1" inputmode="numeric" aria-describedby="voice-wait-seconds-help" /><span class="input-group-text" data-i18n="voice.wait_seconds_unit"></span></div></div></div>
-									<p id="voice-wait-seconds-help" class="form-text mt-0 mb-0" data-i18n="voice.wait_seconds_help"></p>
-									<div class="voice-pace"><span><span id="voice-asks-label" data-i18n="voice.asks"></span> <strong id="voice-asks-now"></strong></span><div id="voice-asks" class="btn-group" role="group" aria-labelledby="voice-asks-label"></div></div>
-									<div class="voice-pace">
-										<label for="voice-pick" data-i18n="voice.pick"></label>
-										<select id="voice-pick" class="form-select w-auto mw-100" aria-describedby="voice-pick-help"></select>
-										<div id="voice-pick-help" class="form-text w-100 mt-0" data-i18n="voice.pick_help"></div>
-									</div>
-									<div><button id="voice-try" type="button" class="btn btn-outline-secondary" data-i18n="voice.try"></button></div>
-									<p class="form-text mb-0" data-i18n="voice.pace_help"></p>
-								</div>
-							</details>
-							<!-- What happens while nobody answers (js/silence_settings.js). -->
-							<details class="card card-collapse" id="silence-card" open>
-								<summary class="card-header"><h3 class="card-title" data-i18n="voice.silence.heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-3">
-									<p class="mb-0" data-i18n="voice.silence.intro"></p>
-									<div id="silence-limit" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="status" hidden>
-										<span id="silence-limit-text"></span>
-										<button id="silence-open" type="button" class="btn btn-sm btn-primary" data-i18n="voice.silence.limit_off" data-write></button>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="silence-preset-label" data-i18n="voice.silence.preset"></span><div id="silence-preset" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="silence-preset-label" aria-describedby="silence-preset-help" data-write></div></div>
-										<div id="silence-preset-help" class="form-text"></div>
-									</div>
-									<div role="group" aria-labelledby="silence-steps-label" aria-describedby="silence-steps-help" data-write>
-										<div id="silence-steps-label" class="mb-1" data-i18n="voice.silence.steps"></div>
-										<ol id="silence-steps" class="list-unstyled d-flex flex-column gap-2 mb-2"></ol>
-										<button id="silence-add" type="button" class="btn btn-sm btn-outline-primary" data-i18n="voice.silence.step_add"></button>
-										<div id="silence-steps-help" class="form-text" data-i18n="voice.silence.steps_help"></div>
-									</div>
-									<div class="voice-pace"><label for="silence-repeat" data-i18n="voice.silence.repeat"></label><input id="silence-repeat" class="form-control voice-seconds" type="number" min="5" max="300" step="1" inputmode="numeric" data-write /></div>
-									<div class="voice-pace"><label for="silence-long" data-i18n="voice.silence.long_after"></label><input id="silence-long" class="form-control voice-seconds" type="number" min="1" max="60" step="1" inputmode="numeric" data-write /></div>
-									<div>
-										<div class="voice-pace"><span id="silence-after-label" data-i18n="voice.silence.after"></span><div id="silence-after" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="silence-after-label" aria-describedby="silence-after-help" data-write></div></div>
-										<div id="silence-after-help" class="form-text"></div>
-									</div>
-									<div class="voice-pace"><label for="silence-long-every" data-i18n="voice.silence.long_every"></label><input id="silence-long-every" class="form-control voice-seconds" type="number" min="10" max="600" step="5" inputmode="numeric" data-write /></div>
-									<div>
-										<div class="voice-pace"><label for="silence-hold" data-i18n="voice.silence.hold"></label><input id="silence-hold" class="form-control voice-seconds" type="number" min="3" max="60" step="1" inputmode="numeric" aria-describedby="silence-hold-help" data-write /></div>
-										<div id="silence-hold-help" class="form-text" data-i18n="voice.silence.hold_help"></div>
-									</div>
-									<div class="form-check form-switch" data-write>
-										<input id="silence-backup" class="form-check-input" type="checkbox" role="switch" aria-describedby="silence-backup-help" />
-										<label for="silence-backup" class="form-check-label" data-i18n="voice.silence.backup"></label>
-										<div id="silence-backup-help" class="form-text" data-i18n="voice.silence.backup_help"></div>
-									</div>
-									<form id="silence-form" autocomplete="off" data-write>
-										<label for="agent-quiet" class="form-label" data-i18n="voice.silence.instructions"></label>
-										<textarea id="agent-quiet" class="form-control" rows="3" maxlength="1000" aria-describedby="agent-quiet-help" data-i18n-attr="placeholder:voice.silence.instructions_example"></textarea>
-										<div id="agent-quiet-help" class="form-text" data-i18n="voice.silence.instructions_help"></div>
-										<button type="submit" class="btn btn-primary mt-2" data-i18n="voice.silence.instructions_save"></button>
-									</form>
-									<details class="card card-collapse">
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.silence.happened"></h4></summary>
-										<div class="card-body">
-											<p id="silence-none" class="mb-0" data-i18n="voice.silence.happened_none"></p>
-											<ul id="silence-happened" class="list-unstyled mb-0 d-flex flex-column gap-1"></ul>
+						<div id="voice-pane-talk" class="tab-pane" role="tabpanel" aria-labelledby="voice-tab-talk" tabindex="0">
+							<div class="d-flex flex-column gap-3">
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.talks.style_heading"></h3>
+										<div>
+											<div class="voice-pace"><span id="voice-hold-label" data-i18n="voice.talks.hold"></span><div id="voice-hold" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-hold-label" aria-describedby="voice-hold-help"></div></div>
+											<div id="voice-hold-help" class="form-text"></div>
 										</div>
-									</details>
-								</div>
-							</details>
-							<details class="card card-collapse" open>
-								<summary class="card-header"><h3 class="card-title" data-i18n="voice.day_heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-3">
-									<dl id="voice-day" class="mb-0"></dl>
-									<details class="card card-collapse" id="voice-heard-box" hidden>
-										<summary class="card-header"><h4 class="card-title" data-i18n="voice.heard_heading"></h4></summary>
-										<div class="card-body d-flex flex-column gap-3">
-											<ul id="voice-heard" class="list-unstyled mb-0 d-flex flex-column gap-1"></ul>
-										</div>
-									</details>
-								</div>
-							</details>
-							<!-- Live calls (js/call_settings.js). -->
-							<details class="card card-collapse" id="call-card" hidden>
-								<summary class="card-header"><h3 class="card-title" data-i18n="call.heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-3">
-									<p class="mb-0" data-i18n="call.intro"></p>
-									<div>
-										<div class="voice-pace"><span id="call-provider-label" data-i18n="call.provider"></span><div id="call-provider" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-provider-label" aria-describedby="call-provider-help" data-write></div></div>
-										<div id="call-provider-help" class="form-text"></div>
-									</div>
-									<div id="call-keys" class="d-flex flex-column gap-3" data-write hidden>
-										<form id="call-key-openai-form" autocomplete="off">
-											<label for="call-key-openai" class="form-label" data-i18n="call.key_openai"></label>
-											<div class="input-group">
-												<input id="call-key-openai" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="call-key-openai-help" />
-												<button type="submit" class="btn btn-primary" data-i18n="call.key_save"></button>
-												<button id="call-key-openai-remove" type="button" class="btn btn-outline-secondary" data-i18n="call.key_remove" hidden></button>
+										<div id="voice-style-notice" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="status" hidden>
+											<span data-i18n="voice.talks.changed_notice"></span>
+											<div class="d-flex flex-wrap gap-1" data-write>
+												<button id="voice-style-keep" type="button" class="btn btn-sm btn-primary" data-i18n="voice.talks.changed_keep"></button>
+												<button id="voice-style-drop" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="voice.talks.changed_drop"></button>
 											</div>
-											<div id="call-key-openai-help" class="form-text" data-i18n="call.key_openai_help"></div>
-										</form>
-										<form id="call-key-gemini-form" autocomplete="off">
-											<label for="call-key-gemini" class="form-label" data-i18n="call.key_gemini"></label>
-											<div class="input-group">
-												<input id="call-key-gemini" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="call-key-gemini-help" />
-												<button type="submit" class="btn btn-primary" data-i18n="call.key_save"></button>
-												<button id="call-key-gemini-remove" type="button" class="btn btn-outline-secondary" data-i18n="call.key_remove" hidden></button>
-											</div>
-											<div id="call-key-gemini-help" class="form-text" data-i18n="call.key_gemini_help"></div>
-										</form>
-										<div class="form-text mt-0" data-i18n="call.keys_help"></div>
-									</div>
-									<div>
-										<div class="voice-pace"><span id="call-filter-label" data-i18n="call.filter"></span><div id="call-filter" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-filter-label" aria-describedby="call-filter-help" data-write></div></div>
-										<div id="call-filter-help" class="form-text"></div>
-									</div>
-									<div class="form-check form-switch" data-write>
-										<input id="call-keep" class="form-check-input" type="checkbox" role="switch" aria-describedby="call-keep-help" />
-										<label for="call-keep" class="form-check-label" data-i18n="call.keep"></label>
-										<div id="call-keep-help" class="form-text" data-i18n="call.keep_help"></div>
-									</div>
-									<div class="voice-pace">
-										<label for="call-minutes" data-i18n="call.minutes"></label>
-										<input id="call-minutes" class="form-control voice-seconds" type="number" min="5" max="120" step="5" inputmode="numeric" data-write />
-									</div>
-									<h4 class="fs-6 fw-semibold mb-0" data-i18n="call.device_heading"></h4>
-									<div class="voice-pace"><span id="call-device-label" data-i18n="call.device"></span><div id="call-device" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-device-label"></div></div>
-									<div class="voice-pace">
-										<label for="call-microphone" data-i18n="call.microphone"></label>
-										<select id="call-microphone" class="form-select w-auto mw-100"></select>
-									</div>
-									<div>
-										<button id="call-check" type="button" class="btn btn-outline-secondary" data-i18n="call.check"></button>
-										<div id="call-check-help" class="form-text" data-i18n="call.check_help"></div>
-										<div id="call-check-box" class="mt-2 d-flex flex-column gap-1" hidden>
-											<div id="call-check-name"></div>
-											<meter id="call-check-level" class="w-100" min="0" max="1" value="0" data-i18n-attr="aria-label:call.check_level"></meter>
-											<div id="call-check-count"></div>
 										</div>
+										<div>
+											<div class="voice-pace"><span id="voice-narration-label" data-i18n="voice.talks.narration"></span><div id="voice-narration" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-narration-label" aria-describedby="voice-narration-help" data-write></div></div>
+											<div id="voice-narration-help" class="form-text"></div>
+										</div>
+										<div>
+											<div class="voice-pace"><span id="voice-energy-label" data-i18n="voice.talks.energy"></span><div id="voice-energy" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-energy-label" aria-describedby="voice-energy-help" data-write></div></div>
+											<div id="voice-energy-help" class="form-text" data-i18n="voice.talks.energy_help"></div>
+										</div>
+										<div>
+											<div class="voice-pace"><span id="voice-encouragement-label" data-i18n="voice.talks.encouragement"></span><div id="voice-encouragement" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-encouragement-label" aria-describedby="voice-encouragement-help" data-write></div></div>
+											<div id="voice-encouragement-help" class="form-text" data-i18n="voice.talks.encouragement_help"></div>
+										</div>
+										<div>
+											<div class="voice-pace"><span id="voice-kind-label" data-i18n="voice.talks.kind"></span><div id="voice-kind" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-kind-label" aria-describedby="voice-kind-help" data-write></div></div>
+											<div id="voice-kind-help" class="form-text" data-i18n="voice.talks.kind_help"></div>
+										</div>
+										<div class="form-check form-switch" data-write>
+											<input id="voice-simple" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-simple-help" />
+											<label for="voice-simple" class="form-check-label" data-i18n="voice.talks.simple"></label>
+											<div id="voice-simple-help" class="form-text" data-i18n="voice.talks.simple_help"></div>
+										</div>
+										<details class="card card-collapse">
+											<summary class="card-header"><h4 class="card-title" data-i18n="voice.talks.words_heading"></h4></summary>
+											<div class="card-body d-flex flex-column gap-3">
+												<div class="d-flex flex-column gap-2" role="group" aria-labelledby="voice-names-label" aria-describedby="voice-names-help" data-write>
+													<div id="voice-names-label" data-i18n="voice.talks.names"></div>
+													<ul id="voice-names" class="list-unstyled d-flex flex-column gap-2 mb-0"></ul>
+													<label for="voice-name-new" class="visually-hidden" data-i18n="voice.talks.name_new"></label>
+													<form id="voice-name-form" class="input-group" autocomplete="off">
+														<input id="voice-name-new" class="form-control" type="text" maxlength="40" data-i18n-attr="placeholder:voice.talks.name_example" />
+														<button type="submit" class="btn btn-outline-primary" data-i18n="voice.talks.name_add"></button>
+													</form>
+													<div id="voice-own-name-box" class="form-check form-switch" hidden>
+														<input id="voice-own-name" class="form-check-input" type="checkbox" role="switch" />
+														<label id="voice-own-name-label" for="voice-own-name" class="form-check-label"></label>
+													</div>
+													<div id="voice-names-help" class="form-text mt-0" data-i18n="voice.talks.names_help"></div>
+												</div>
+												<form id="voice-style-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
+													<div>
+														<label for="voice-style-hello" class="form-label" data-i18n="voice.talks.hello"></label>
+														<input id="voice-style-hello" class="form-control" type="text" maxlength="80" data-i18n-attr="placeholder:voice.talks.hello_example" />
+													</div>
+													<div>
+														<label for="voice-style-praise" class="form-label" data-i18n="voice.talks.praise"></label>
+														<input id="voice-style-praise" class="form-control" type="text" maxlength="80" data-i18n-attr="placeholder:voice.talks.praise_example" />
+													</div>
+													<div>
+														<label for="voice-style-ask_roll_words" class="form-label" data-i18n="voice.talks.ask_roll_words"></label>
+														<input id="voice-style-ask_roll_words" class="form-control" type="text" maxlength="160" data-i18n-attr="placeholder:voice.talks.ask_roll_words_example" />
+													</div>
+													<div>
+														<label for="voice-style-ask_place_words" class="form-label" data-i18n="voice.talks.ask_place_words"></label>
+														<input id="voice-style-ask_place_words" class="form-control" type="text" maxlength="160" data-i18n-attr="placeholder:voice.talks.ask_place_words_example" />
+													</div>
+													<div class="form-text mt-0" data-i18n="voice.talks.words_help"></div>
+													<div><button type="submit" class="btn btn-primary" data-i18n="voice.talks.words_save"></button></div>
+												</form>
+											</div>
+										</details>
 									</div>
-									<div id="call-unsupported" class="form-text text-danger-emphasis" data-i18n="call.unsupported" hidden></div>
-								</div>
-							</details>
-							<details class="card card-collapse" id="call-clips-card" hidden>
-								<summary class="card-header"><h3 class="card-title" data-i18n="call.clips_heading"></h3></summary>
-								<div class="card-body d-flex flex-column gap-2">
-									<p class="mb-0" data-i18n="call.clips_help"></p>
-									<p id="call-score" class="fw-semibold mb-0"></p>
-									<audio id="call-clip-player" class="w-100" controls hidden></audio>
-									<ul id="call-clips" class="list-unstyled mb-0 d-flex flex-column gap-3"></ul>
-								</div>
-							</details>
+								</section>
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.talks.together_heading"></h3>
+										<div>
+											<div class="voice-pace"><span id="voice-sync-label" data-i18n="voice.sync.heading"></span><div id="voice-sync" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-sync-label" aria-describedby="voice-sync-help" data-write></div></div>
+											<div id="voice-sync-help" class="form-text"></div>
+										</div>
+										<div class="voice-pace"><span><span id="voice-speech-label" data-i18n="voice.speech"></span> <strong id="voice-speech-now"></strong></span><div id="voice-speech" class="btn-group" role="group" aria-labelledby="voice-speech-label"></div></div>
+									</div>
+								</section>
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.notes_heading"></h3>
+										<form id="agent-form" class="d-flex flex-column gap-3" autocomplete="off" data-write>
+											<div>
+												<label for="agent-talk" class="form-label" data-i18n="voice.notes.talk"></label>
+												<textarea id="agent-talk" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.talk_example"></textarea>
+											</div>
+											<div>
+												<label for="agent-cheer" class="form-label" data-i18n="voice.notes.cheer"></label>
+												<textarea id="agent-cheer" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.cheer_example"></textarea>
+											</div>
+											<div>
+												<label for="agent-avoid" class="form-label" data-i18n="voice.notes.avoid"></label>
+												<textarea id="agent-avoid" class="form-control" rows="2" maxlength="500" data-i18n-attr="placeholder:voice.notes.avoid_example"></textarea>
+											</div>
+											<div>
+												<label for="agent-other" class="form-label" data-i18n="voice.notes.other"></label>
+												<textarea id="agent-other" class="form-control" rows="3" maxlength="2000" data-i18n-attr="placeholder:voice.notes.other_example"></textarea>
+											</div>
+											<div class="form-text mt-0" data-i18n="voice.notes_help"></div>
+											<div><button type="submit" class="btn btn-primary" data-i18n="voice.notes_save"></button></div>
+										</form>
+									</div>
+								</section>
+							</div>
+						</div>
+						<div id="voice-pane-answers" class="tab-pane" role="tabpanel" aria-labelledby="voice-tab-answers" tabindex="0">
+							<div class="d-flex flex-column gap-3">
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<div class="voice-pace"><span id="voice-mode-label" data-i18n="voice.mode"></span><div id="voice-mode" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-mode-label" data-write></div></div>
+										<p id="voice-mode-help" class="form-text mt-0 mb-0"></p>
+										<div class="form-check form-switch" data-write>
+											<input id="voice-ask-roll" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-ask-roll-help" />
+											<label for="voice-ask-roll" class="form-check-label" data-i18n="voice.ask_roll"></label>
+											<div id="voice-ask-roll-help" class="form-text" data-i18n="voice.ask_roll_help"></div>
+										</div>
+										<div>
+											<div class="voice-pace"><span id="voice-roll-no-label" data-i18n="voice.talks.roll_no"></span><div id="voice-roll-no" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-roll-no-label" aria-describedby="voice-roll-no-help" data-write></div></div>
+											<div id="voice-roll-no-help" class="form-text" data-i18n="voice.talks.roll_no_help"></div>
+										</div>
+										<div id="voice-answers-hold" class="form-text mt-0" hidden></div>
+									</div>
+								</section>
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.pace_heading"></h3>
+										<div class="voice-pace"><span><span id="voice-wait-label" data-i18n="voice.wait"></span> <strong id="voice-wait-now"></strong></span><div class="d-flex flex-wrap align-items-center gap-2"><div id="voice-wait" class="btn-group" role="group" aria-labelledby="voice-wait-label"></div><div class="input-group input-group-sm w-auto" data-write><label for="voice-wait-seconds" class="visually-hidden" data-i18n="voice.wait_seconds"></label><input id="voice-wait-seconds" class="form-control voice-seconds" type="number" min="3" max="60" step="1" inputmode="numeric" aria-describedby="voice-wait-seconds-help" /><span class="input-group-text" data-i18n="voice.wait_seconds_unit"></span></div></div></div>
+										<p id="voice-wait-seconds-help" class="form-text mt-0 mb-0" data-i18n="voice.wait_seconds_help"></p>
+										<div class="voice-pace"><span><span id="voice-asks-label" data-i18n="voice.asks"></span> <strong id="voice-asks-now"></strong></span><div id="voice-asks" class="btn-group" role="group" aria-labelledby="voice-asks-label"></div></div>
+										<p class="form-text mb-0" data-i18n="voice.pace_help"></p>
+									</div>
+								</section>
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.answers_heading"></h3>
+										<div>
+											<div class="voice-pace"><span id="voice-player-label" data-i18n="voice.talks.player"></span><div id="voice-player" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-player-label" aria-describedby="voice-player-help" data-write></div></div>
+											<div id="voice-player-help" class="form-text" ></div>
+										</div>
+										<form id="agent-form-answers" class="d-flex flex-column gap-3" autocomplete="off" data-write>
+											<div>
+												<label for="agent-means_yes" class="form-label" data-i18n="voice.notes.means_yes"></label>
+												<textarea id="agent-means_yes" class="form-control" rows="1" maxlength="500" data-i18n-attr="placeholder:voice.notes.means_yes_example"></textarea>
+											</div>
+											<div>
+												<label for="agent-means_no" class="form-label" data-i18n="voice.notes.means_no"></label>
+												<textarea id="agent-means_no" class="form-control" rows="1" maxlength="500" data-i18n-attr="placeholder:voice.notes.means_no_example"></textarea>
+											</div>
+											<div class="form-text mt-0" data-i18n="voice.notes_help"></div>
+											<div><button type="submit" class="btn btn-primary" data-i18n="voice.notes_save"></button></div>
+										</form>
+									</div>
+								</section>
+							</div>
+						</div>
+						<!-- js/silence_settings.js. -->
+						<div id="voice-pane-silence" class="tab-pane" role="tabpanel" aria-labelledby="voice-tab-silence" tabindex="0">
+							<div class="d-flex flex-column gap-3">
+								<section class="card" id="silence-card">
+									<div class="card-body d-flex flex-column gap-3">
+										<p class="mb-0" data-i18n="voice.silence.intro"></p>
+										<div id="silence-limit" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="status" hidden>
+											<span id="silence-limit-text"></span>
+											<button id="silence-open" type="button" class="btn btn-sm btn-primary" data-i18n="voice.silence.limit_off" data-write></button>
+										</div>
+										<div>
+											<div class="voice-pace"><span id="silence-preset-label" data-i18n="voice.silence.preset"></span><div id="silence-preset" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="silence-preset-label" aria-describedby="silence-preset-help" data-write></div></div>
+											<div id="silence-preset-help" class="form-text"></div>
+										</div>
+										<div role="group" aria-labelledby="silence-steps-label" aria-describedby="silence-steps-help" data-write>
+											<div id="silence-steps-label" class="mb-1" data-i18n="voice.silence.steps"></div>
+											<ol id="silence-steps" class="list-unstyled d-flex flex-column gap-2 mb-2"></ol>
+											<button id="silence-add" type="button" class="btn btn-sm btn-outline-primary" data-i18n="voice.silence.step_add"></button>
+											<div id="silence-steps-help" class="form-text" data-i18n="voice.silence.steps_help"></div>
+										</div>
+										<div class="voice-pace"><label for="silence-repeat" data-i18n="voice.silence.repeat"></label><input id="silence-repeat" class="form-control voice-seconds" type="number" min="5" max="300" step="1" inputmode="numeric" data-write /></div>
+										<div class="voice-pace"><label for="silence-long" data-i18n="voice.silence.long_after"></label><input id="silence-long" class="form-control voice-seconds" type="number" min="1" max="60" step="1" inputmode="numeric" data-write /></div>
+										<div>
+											<div class="voice-pace"><span id="silence-after-label" data-i18n="voice.silence.after"></span><div id="silence-after" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="silence-after-label" aria-describedby="silence-after-help" data-write></div></div>
+											<div id="silence-after-help" class="form-text"></div>
+										</div>
+										<div class="voice-pace"><label for="silence-long-every" data-i18n="voice.silence.long_every"></label><input id="silence-long-every" class="form-control voice-seconds" type="number" min="10" max="600" step="5" inputmode="numeric" data-write /></div>
+										<div>
+											<div class="voice-pace"><label for="silence-hold" data-i18n="voice.silence.hold"></label><input id="silence-hold" class="form-control voice-seconds" type="number" min="3" max="60" step="1" inputmode="numeric" aria-describedby="silence-hold-help" data-write /></div>
+											<div id="silence-hold-help" class="form-text" data-i18n="voice.silence.hold_help"></div>
+										</div>
+										<div class="form-check form-switch" data-write>
+											<input id="silence-backup" class="form-check-input" type="checkbox" role="switch" aria-describedby="silence-backup-help" />
+											<label for="silence-backup" class="form-check-label" data-i18n="voice.silence.backup"></label>
+											<div id="silence-backup-help" class="form-text" data-i18n="voice.silence.backup_help"></div>
+										</div>
+										<form id="silence-form" autocomplete="off" data-write>
+											<label for="agent-quiet" class="form-label" data-i18n="voice.silence.instructions"></label>
+											<textarea id="agent-quiet" class="form-control" rows="3" maxlength="1000" aria-describedby="agent-quiet-help" data-i18n-attr="placeholder:voice.silence.instructions_example"></textarea>
+											<div id="agent-quiet-help" class="form-text" data-i18n="voice.silence.instructions_help"></div>
+											<button type="submit" class="btn btn-primary mt-2" data-i18n="voice.silence.instructions_save"></button>
+										</form>
+										<details class="card card-collapse">
+											<summary class="card-header"><h4 class="card-title" data-i18n="voice.silence.happened"></h4></summary>
+											<div class="card-body">
+												<p id="silence-none" class="mb-0" data-i18n="voice.silence.happened_none"></p>
+												<ul id="silence-happened" class="list-unstyled mb-0 d-flex flex-column gap-1"></ul>
+											</div>
+										</details>
+									</div>
+								</section>
+							</div>
+						</div>
+						<div id="voice-pane-today" class="tab-pane" role="tabpanel" aria-labelledby="voice-tab-today" tabindex="0">
+							<div class="d-flex flex-column gap-3">
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.day_heading"></h3>
+										<dl id="voice-day" class="mb-0"></dl>
+										<details class="card card-collapse" id="voice-heard-box" hidden>
+											<summary class="card-header"><h4 class="card-title" data-i18n="voice.heard_heading"></h4></summary>
+											<div class="card-body d-flex flex-column gap-3">
+												<ul id="voice-heard" class="list-unstyled mb-0 d-flex flex-column gap-1"></ul>
+											</div>
+										</details>
+									</div>
+								</section>
+								<section class="card" id="call-clips-card" hidden>
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="call.clips_heading"></h3>
+										<p class="mb-0" data-i18n="call.clips_help"></p>
+										<p id="call-score" class="fw-semibold mb-0"></p>
+										<audio id="call-clip-player" class="w-100" controls hidden></audio>
+										<ul id="call-clips" class="list-unstyled mb-0 d-flex flex-column gap-3"></ul>
+									</div>
+								</section>
+							</div>
+						</div>
+						<div id="voice-pane-advanced" class="tab-pane" role="tabpanel" aria-labelledby="voice-tab-advanced" tabindex="0">
+							<div class="d-flex flex-column gap-3">
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.may_heading"></h3>
+										<fieldset data-write>
+											<legend class="visually-hidden" data-i18n="voice.may_heading"></legend>
+											<div id="agent-may" class="d-flex flex-column gap-2"></div>
+											<div class="form-text" data-i18n="voice.may_help"></div>
+										</fieldset>
+									</div>
+								</section>
+								<section class="card">
+									<div class="card-body d-flex flex-column gap-3">
+										<h3 class="card-title mb-0" data-i18n="voice.own_heading"></h3>
+										<p class="form-text mt-0 mb-0" data-i18n="voice.own_help"></p>
+										<p id="agent-own-none" class="mb-0" data-i18n="voice.own_none"></p>
+										<ul id="agent-own" class="list-unstyled d-flex flex-column gap-3 mb-0" data-write></ul>
+									</div>
+								</section>
+								<details class="card card-collapse">
+									<summary class="card-header"><h4 class="card-title" data-i18n="voice.guide_show"></h4></summary>
+									<div class="card-body d-flex flex-column gap-3">
+										<pre id="voice-guide" class="voice-agent-guide mb-0"></pre>
+									</div>
+								</details>
+							</div>
 						</div>
 					</div>
 				</section>

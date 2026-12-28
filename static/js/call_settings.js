@@ -1,4 +1,4 @@
-// The Live call cards of the Yes or no play screen: the provider and its key,
+// The live call on the Voice and answers screen: the provider and its key,
 // the filter, this device's sound, and the recordings for a helper to mark.
 const CallSettings = {
 	choices: [
@@ -83,12 +83,13 @@ const CallSettings = {
 	render() {
 		const settings = Call.settings;
 		Dom.show( Dom.get( "call-card" ) , Boolean( settings ) );
+		Dom.show( Dom.get( "call-none" ) , !settings );
 		Dom.show( Dom.get( "call-clips-card" ) , Boolean( settings ) );
 		if ( !settings ) return;
 		this.choices.forEach( ( [ id , field ] ) => VoiceSettings.mark( id , settings[ field ] ) );
 		VoiceSettings.mark( "call-device" , CallSound.speaker ? "speaker" : "headphones" );
 		const isReady = settings.ready[ settings.provider ];
-		Dom.text( Dom.get( "call-provider-help" ) , I18n.get( !isReady ? "call.provider_no_key" : settings.ready.openai ? "call.provider_ready" : "call.provider_no_judge" ) );
+		Dom.text( Dom.get( "call-provider-help" ) , I18n.get( !isReady ? ( settings.may_set_keys ? "call.provider_no_key" : "call.provider_ask_owner" ) : settings.ready.openai ? "call.provider_ready" : "call.provider_no_judge" ) );
 		Dom.text( Dom.get( "call-filter-help" ) , I18n.get( "call.filters_help." + settings.filter ) );
 		Dom.get( "call-keep" ).checked = settings.keep_clips;
 		if ( document.activeElement !== Dom.get( "call-minutes" ) ) Dom.get( "call-minutes" ).value = String( settings.max_minutes );

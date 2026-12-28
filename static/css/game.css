@@ -241,13 +241,26 @@ g.tile-well .tile-price { text-anchor: start; }
 .choice-button { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; }
 .choice-button .art { width: 2.2rem; height: 2.2rem; }
 /* Yes or no play. While a question is up, only it and the last line show. */
-/* The seconds to answer, typed on the Yes or no play screen. */
 .call-bar { display: flex; flex-direction: column; width: 100%; align-items: center; justify-content: center; gap: 0.5rem; }
 .call-bar[hidden] { display: none; }
 /* A line of its own that is always as high, so that nothing moves when a text comes or goes. */
 .call-status { max-width: 100%; height: 2rem; padding: 0 0.6rem; overflow: hidden; border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; font-size: 0.95rem; line-height: 2rem; text-overflow: ellipsis; white-space: nowrap; }
 .call-status:empty { visibility: hidden; }
+/* A number of seconds or minutes, typed on the Voice and answers screen. */
 .voice-seconds { width: 5rem; }
+/* The tabs of that screen. On a phone they stand in two rows of three. */
+.voice-tabs .nav-link { padding-inline: 0.9rem; white-space: nowrap; }
+@media (max-width: 575.98px) {
+	.voice-tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+	.voice-tabs .nav-link { width: 100%; padding-inline: 0.25rem; }
+}
+/* A provider's key: its box, which js/dom.js gives a button to show it, and what to do with it. */
+.call-key { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.call-key > .input-group { flex: 1 1 14rem; width: auto; }
+/* The groups of the table's options. */
+.option-group { display: flex; flex-direction: column; gap: 1rem; }
+.option-group[hidden] { display: none; }
+.option-group:not(:first-child) { padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
 /* One step of the silence plan: the time, what it does, its words, and its buttons. */
 .silence-step { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) auto; gap: 0.4rem; align-items: center; }
 .silence-step > [data-part="does"] { grid-column: 2 / -1; }
