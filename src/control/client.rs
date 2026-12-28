@@ -199,6 +199,11 @@ impl Backend for Client {
 		Ok( () )
 	}
 
+	fn set_call_key( &self , ask: &crate::manage::backend::CallKeyAsk ) -> Result<()> {
+		let _: Done = self.post( "/v1/call-key" , ask )?;
+		Ok( () )
+	}
+
 	fn delete_user( &self , user_id: u64 ) -> Result<Ended> {
 		self.post( &format!( "/v1/users/{user_id}/delete" ) , &Nothing {} )
 	}

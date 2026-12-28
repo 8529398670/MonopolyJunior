@@ -92,6 +92,15 @@ pub struct BackupAsk {
 	pub include_key: bool,
 }
 
+/// No `Debug`: the key must not reach a log.
+#[derive( Clone , PartialEq , Eq , Serialize , Deserialize )]
+#[serde( deny_unknown_fields )]
+pub struct CallKeyAsk {
+	/// `openai` or `gemini`.
+	pub provider: String,
+	pub key: String,
+}
+
 #[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
 pub struct InstanceRow {
 	pub iid: String,
@@ -143,6 +152,8 @@ pub trait Backend {
 	fn set_disabled( &self , user_id: u64 , disabled: bool ) -> Result<UserRow>;
 	fn revoke_access( &self , user_id: u64 ) -> Result<Ended>;
 	fn reset_two_factor( &self , user_id: u64 ) -> Result<()>;
+	/// Saves a live call provider's key, sealed.
+	fn set_call_key( &self , ask: &CallKeyAsk ) -> Result<()>;
 	fn delete_user( &self , user_id: u64 ) -> Result<Ended>;
 	fn transfer_owner( &self , user_id: u64 ) -> Result<UserRow>;
 	fn keys( &self , user_id: Option<u64> ) -> Result<Vec<KeyRow>>;

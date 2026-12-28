@@ -2,7 +2,7 @@
 //! is the answer; links and keys go through `banner` so scripts find them
 //! (OPS-18).
 
-use std::io::Write;
+use std::io::{ Read , Write };
 use std::path::Path;
 
 use anyhow::bail;
@@ -11,11 +11,13 @@ use super::Env;
 use super::archive;
 use super::args::{ self , Flags };
 use super::backend::{ Backend , Ended , KeyRow , LoginMade , UserRow };
-use super::backend::{ BackupAsk , RestoreInstanceAsk };
+use super::backend::{ BackupAsk , CallKeyAsk , RestoreInstanceAsk };
 use crate::banner;
 use crate::config::layout::{ self , Address };
 use crate::encryption::Key;
 use crate::errors::Result;
+use crate::models::calls::providers::{ self , Hosts };
+use crate::models::calls;
 use crate::models::login_tokens::LoginToken;
 use crate::time::Time;
 
@@ -33,6 +35,7 @@ pub fn run( name: &str , flags: &Flags , backend: &dyn Backend , env: &Env ) -> 
 		"set-disabled" => set_disabled( flags , backend ),
 		"revoke-access" => revoke_access( flags , backend ),
 		"reset-2fa" => reset_2fa( flags , backend ),
+		"set-call-key" => set_call_key( flags , backend ),
 		"delete-user" => delete_user( flags , backend ),
 		"transfer-owner" => transfer_owner( flags , backend ),
 		"list-keys" => list_keys( flags , backend ),
@@ -182,6 +185,19 @@ fn reset_2fa( flags: &Flags , backend: &dyn Backend ) -> Result<()> {
 	let id = flags.user_id()?;
 	backend.reset_two_factor( id )?;
 	println!( "two-factor sign-in reset for user #{id}; they can set it up again" );
+	Ok( () )
+}
+
+/// Reads the key from stdin, so it is in no shell history and no process list.
+fn set_call_key( flags: &Flags , backend: &dyn Backend ) -> Result<()> {
+	let provider = calls::provider_named( flags.required( "provider" )? )?;
+	let mut text = String::new();
+	std::io::stdin().take( 4096 ).read_to_string( &mut text )?;
+	let key = calls::clean_key( &text )?;
+	let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+	let checked = runtime.block_on( providers::knows( &Hosts::default() , provider , &key ) )?;
+	backend.set_call_key( &CallKeyAsk { provider: provider.as_str().to_string() , key } )?;
+	println!( "saved the {} key{}" , provider.as_str() , if checked { "; the provider knows it" } else { ", but the provider could not be asked about it" } );
 	Ok( () )
 }
 

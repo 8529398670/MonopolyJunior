@@ -112,6 +112,13 @@ pub fn change_settings( tx: &Tx , user_id: u64 , work: impl FnOnce( &mut Setting
 }
 
 /// Checks the look of a key, so that a wrong paste is refused at once.
+pub fn provider_named( name: &str ) -> Result<Provider> {
+	[ Provider::OpenAi , Provider::Gemini ]
+		.into_iter()
+		.find( |provider| provider.as_str() == name )
+		.ok_or_else( || invalid_field( "provider" , "the provider must be openai or gemini" ).into() )
+}
+
 pub fn clean_key( key: &str ) -> Result<String> {
 	let key = key.trim();
 	if !( 20..=400 ).contains( &key.len() ) || !key.bytes().all( |byte| byte.is_ascii_graphic() ) {

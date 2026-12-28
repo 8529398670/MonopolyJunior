@@ -102,6 +102,12 @@ const SPECS: &[ Spec ] = &[
 		scoped: Scoped::Any,
 	},
 	Spec {
+		name: "set-call-key",
+		flags: &[ value( "provider" ) ],
+		tier: Tier::Accounts,
+		scoped: Scoped::Any,
+	},
+	Spec {
 		name: "delete-user",
 		flags: &[ value( "user-id" ) , switch( "yes" ) ],
 		tier: Tier::Accounts,
