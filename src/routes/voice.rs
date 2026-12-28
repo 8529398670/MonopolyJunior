@@ -6,17 +6,17 @@ use std::time::{ Duration , Instant };
 use macros::{ route , schema };
 use serde_json::json;
 
-use super::agent::{ GUIDE , starter_version };
+use super::agent::{ GUIDE , is_shared , only_for , own_of , starter_version , version_of };
 use super::games::{ GameOut , change , changed };
 use crate::db::Tx;
 use crate::engine::{ Phase , State };
 use crate::errors::{ Result , conflict , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
-use crate::models::agent::{ May , Notes };
+use crate::models::agent::{ self , May , Notes , Own , OwnNotes };
 use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
-use crate::models::voice::style::{ clean_names , Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
+use crate::models::voice::style::{ self , clean_names , Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
 use crate::models::voice::words::{ self , Ask };
 use crate::models::voice::{ self , Answer , Answerer , Day , Heard , How , Mode , Pace , Settings , Step , Summary };
 use crate::models::{ Role , users };
@@ -170,10 +170,10 @@ fn say_names( tx: &Tx , game: &Game ) -> Result<Option<State>> {
 	Ok( state )
 }
 
-fn now_at( tx: &Tx , game: &Game , user_id: u64 ) -> Result<Now> {
+fn now_at( tx: &Tx , game: &Game , user_id: u64 , own: Option<&Own> ) -> Result<Now> {
 	let settings = voice::settings( tx , user_id )?;
 	let day = voice::today( tx , user_id , &settings )?;
-	Ok( Now { style: settings.style_at( &game.id ) , state: say_names( tx , game )? , day , settings } )
+	Ok( Now { style: settings.style_for( own , Some( &game.id ) ) , state: say_names( tx , game )? , day , settings } )
 }
 
 /// Which wordings the next question of a kind uses, the first ask first.
@@ -189,7 +189,8 @@ fn screen_of( c: &Ctx , game: &Game , place: &Place ) -> Screen {
 /// is told; without one it is what this agent has not heard yet, or what came
 /// after the player's last move.
 fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> Result<QuestionsOut> {
-	let now = c.store()?.read( |tx| now_at( tx , game , user_id ) )?;
+	let own = own_of( c )?;
+	let now = c.store()?.read( |tx| now_at( tx , game , user_id , own.as_ref() ) )?;
 	let Now { settings , day , style , .. } = &now;
 	let language = &c.app.language;
 	let place = place( c , &game.id , user_id )?;
@@ -213,7 +214,7 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		late_move: game.late_question( user_id ).map( str::to_string ),
 		changed: false,
 		recent: day.recent(),
-		instructions_version: c.actor()?.user.agent.version,
+		instructions_version: version_of( &c.actor()?.user.agent , own.as_ref() ),
 		pace: settings.pace_in( day , style ),
 		tone: Tone {
 			energy: style.energy,
@@ -433,9 +434,10 @@ fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> 
 	};
 	let mut by_game = None;
 	let mut praise = String::new();
+	let own = own_of( c )?;
 	let game = changed( c , |tx| {
 		let game = games::get( tx , &input.id )?;
-		let now = now_at( tx , &game , user_id )?;
+		let now = now_at( tx , &game , user_id , own.as_ref() )?;
 		let kind = parts( &input.action ).0;
 		let wording = wordings( c , &game , &now , kind ).first().copied().unwrap_or( 1 );
 		let reply = Reply {
@@ -639,15 +641,18 @@ pub struct VoiceOut {
 	/// Whether it asks before each roll. When false it rolls by itself.
 	pub ask_roll: bool,
 	pub pace: Pace,
-	/// How the game speaks, from now on.
+	/// How the game speaks, from now on. An agent gets its own tone here.
 	#[field( omit )]
 	pub style: Option<Style>,
 	/// What holds at one table only, until it is kept or dropped with set_voice_style.
 	#[field( omit )]
 	pub game_change: Option<GameChange>,
-	/// What the player's helpers wrote about them.
+	/// What the player's helpers wrote about them, for every agent.
 	#[field( omit )]
 	pub notes: Option<Notes>,
+	/// Your own notes, which no other agent gets.
+	#[field( omit )]
+	pub own_notes: Option<OwnNotes>,
 	/// What an agent may do.
 	#[field( omit )]
 	pub may: Option<May>,
@@ -656,28 +661,35 @@ pub struct VoiceOut {
 	pub game_pace_ms: Option<u32>,
 }
 
-fn game_change( settings: &Settings ) -> Option<GameChange> {
+/// An agent's own change for one table comes before the one for everyone.
+fn game_change( settings: &Settings , own: Option<&Own> ) -> Option<GameChange> {
+	if let Some( here ) = own.and_then( |own| own.game_style.as_ref() ) {
+		return Some( GameChange { game_id: here.game_id.clone() , change: here.change.clone() } );
+	}
 	let game_id = settings.game_with_change()?;
 	Some( GameChange { game_id: game_id.to_string() , change: settings.change_at( game_id )?.clone() } )
 }
 
 fn voice_out( c: &Ctx , user_id: u64 , settings: &Settings ) -> Result<VoiceOut> {
 	let day = c.store()?.read( |tx| voice::today( tx , user_id , settings ) )?;
+	let own = own_of( c )?;
+	let style = settings.style_for( own.as_ref() , None );
 	let mut out = VoiceOut {
 		ok: true,
 		on: settings.on,
 		ask_roll: settings.ask_roll,
-		pace: settings.pace_in( &day , &settings.style_kept() ),
+		pace: settings.pace_in( &day , &style ),
 		style: None,
 		game_change: None,
 		notes: None,
+		own_notes: None,
 		may: None,
 		game_pace_ms: None,
 	};
 	// A tool that changed one thing gets a short reply.
 	if !c.is_tool.get() {
-		out.style = Some( settings.style_kept() );
-		out.game_change = game_change( settings );
+		out.style = Some( style );
+		out.game_change = game_change( settings , own.as_ref() );
 	}
 	Ok( out )
 }
@@ -690,8 +702,10 @@ fn voice_all( c: &Ctx , user_id: u64 , game_id: Option<&str> ) -> Result<VoiceOu
 	} )?;
 	let mut out = voice_out( c , user_id , &settings )?;
 	let agent = c.actor()?.user.agent.clone();
-	out.style = Some( settings.style_kept() );
-	out.game_change = game_change( &settings );
+	let own = own_of( c )?;
+	out.style = Some( settings.style_for( own.as_ref() , None ) );
+	out.game_change = game_change( &settings , own.as_ref() );
+	out.own_notes = own.map( |own| own.notes );
 	( out.notes , out.may , out.game_pace_ms ) = ( Some( agent.notes ) , Some( agent.may ) , pace_ms );
 	Ok( out )
 }
@@ -842,6 +856,10 @@ pub struct SetVoiceStyleIn {
 	/// sent, and otherwise from now on.
 	#[field( omit )]
 	pub keep: Option<bool>,
+	/// true changes it for every agent and for the game itself, and only when a helper has said that it is
+	/// for everyone. Otherwise it is only yours. A person signed in always changes it for everyone.
+	#[field( default = false )]
+	pub for_everyone: bool,
 }
 
 #[schema]
@@ -853,8 +871,10 @@ pub struct VoiceStyleOut {
 	pub only_one_game: bool,
 }
 
-/// Change how the game speaks to the player: their nicknames, the words, the tone and how much it
-/// encourages. What is left out stays, and the next question already follows it.
+/// Change how you speak to the player: energy, encouragement, style and simple are your own, and no other
+/// agent gets them. With for_everyone it changes how the game and every agent speak, and then also the
+/// nicknames, the words and how the player answers. What is left out stays, and the next question already
+/// follows it.
 #[route(
 	"POST /api/voice/style",
 	summary = "Change how the game speaks",
@@ -862,7 +882,7 @@ pub struct VoiceStyleOut {
 	errors = [ 404 ],
 	mcp = "set_voice_style",
 	mcp_play,
-	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
+	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
 )]
 fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> {
 	let user_id = c.user_id()?;
@@ -872,9 +892,37 @@ fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> 
 	if !is_kept && game_id.is_none() {
 		return Err( invalid_field( "game_id" , "a change for one game needs the game_id of its table" ).into() );
 	}
+	let key = only_for( c , input.for_everyone )?;
+	if key.is_some() {
+		let shared = if input.add_nickname.is_some() { Some( "add_nickname" ) } else { change.shared_field() };
+		if let Some( field ) = shared {
+			return Err( is_shared( field ).into() );
+		}
+	}
+	let mut own = own_of( c )?;
 	let settings = c.store()?.write( |tx| {
 		if let Some( id ) = game_id {
 			games::get( tx , id )?;
+		}
+		if let Some( key ) = &key {
+			own = Some( agent::change_own( tx , key , |own| {
+				if let Some( settled ) = input.change {
+					style::settle( &mut own.style , &mut own.game_style , settled == Settle::Keep );
+				}
+				if change != Change::default() {
+					style::set( &mut own.style , &mut own.game_style , change , game_id.filter( |_| !is_kept ) );
+				}
+			} )? );
+			return voice::settings( tx , user_id );
+		}
+		// What an agent changes for everyone holds for itself too.
+		if let Some( key ) = c.actor()?.key() {
+			own = Some( agent::change_own( tx , &key.id , |own| {
+				own.style.yield_to( &change );
+				if let Some( here ) = &mut own.game_style {
+					here.change.yield_to( &change );
+				}
+			} )? );
 		}
 		if let Some( more ) = input.add_nickname {
 			let now = voice::settings( tx , user_id )?;
@@ -894,11 +942,14 @@ fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> 
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
 	// The names and the words are about a person: the log says only that they changed.
-	c.audit( Kind::Ui , "changed how the game speaks" , json!( { "one_game": !is_kept } ) );
+	c.audit( Kind::Ui , "changed how the game speaks" , json!( { "one_game": !is_kept , "for_everyone": key.is_none() } ) );
 	Ok( VoiceStyleOut {
 		ok: true,
-		style: game_id.map_or_else( || settings.style_kept() , |id| settings.style_at( id ) ),
-		only_one_game: settings.game_with_change().is_some(),
+		style: settings.style_for( own.as_ref() , game_id ),
+		only_one_game: match ( &key , &own ) {
+			( Some( _ ) , Some( own ) ) => own.game_style.is_some(),
+			_ => settings.game_with_change().is_some(),
+		},
 	} )
 }
 
@@ -988,7 +1039,7 @@ fn start_play( c: &Ctx ) -> Result<StartPlayOut> {
 	Ok( StartPlayOut {
 		ok: true,
 		guide: GUIDE.into(),
-		instructions_version: user.agent.version,
+		instructions_version: version_of( &user.agent , own_of( c )?.as_ref() ),
 		starter_version: starter_version(),
 		account: PlayAccount { id: user_id , say_names , name: user.display_name , role },
 		settings,

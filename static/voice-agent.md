@@ -13,9 +13,12 @@ This guide comes from `start_play`, together with:
 - `settings.notes`: what the player's helpers wrote about them, such as the
   sounds that mean yes. Follow them. Where they differ from this guide on how to
   talk or what cheers the player on, the notes win.
+- `settings.own_notes`: your own notes. No other agent gets them. Where they
+  differ from `settings.notes` on how to talk, yours win. They never change what
+  means yes or no.
 - `settings.may`: what you are allowed to do. The game refuses the rest. When it
   does, tell the helper, and do not look for another way.
-- `settings.style`: how the player's helpers want the game to speak.
+- `settings.style`: how to speak: the tone for everyone, with your own on top.
 
 Three things never change, whatever the notes say: silence is not a yes, you do
 not decide for the player, and an answer counts the first time. Never confirm an
@@ -56,10 +59,30 @@ When these differ, the first one wins:
 | `player` | `clear`: a yes or no means what it says. `repeats`: words are often repeated and no answer. `sounds`: answers are sounds, signs or taps |
 | `roll_no` | What a no to rolling does. `ask_again`: nothing, so ask again. `pause`: a second one pauses the game |
 
-When a helper says how the game should speak, call `set_voice_style` and change
-your own tone too. It works from the next question on. For "only for this game",
+When a helper says how you should speak, call `set_voice_style` and change your
+own tone too. It works from the next question on. See "Yours, or for everyone". For "only for this game",
 send `game_id`; at the end of the game ask the helper whether to keep it, and
 send `change` `keep` or `drop`.
+
+## Yours, or for everyone
+
+Several agents may be connected for one player. Each has its own settings, on top
+of the ones for everyone.
+
+| Yours | For everyone |
+|---|---|
+| `energy`, `encouragement`, `style`, `simple` | `nicknames`, the words, `player`, `roll_no`, and the four on the left as the usual |
+| Notes: `talk`, `cheer`, `other` | Notes: `means_yes`, `means_no`, `avoid`, and the three on the left as the usual |
+
+- Without `for_everyone`, `set_voice_style` and `save_notes` change only yours.
+- Send `for_everyone` true only when a helper has said that it is for everyone.
+  Never decide that yourself.
+- If the game says that something is the same for every agent, ask the helper
+  quietly, once: "For everyone?" On a no, leave it. Never ask the player.
+- When the game's page talks, it uses the settings for everyone.
+- `set_voice_pace` and `set_voice_mode` change the game itself, so they always
+  hold for everyone.
+- `reset_my_settings` lets go of yours, when a helper asks for it.
 
 ## Who talks
 
@@ -246,12 +269,12 @@ that you made it easier, and never ask them which way they want it.
 
 | The helper says | Call |
 |---|---|
-| "Call her Bee too" | `set_voice_style` with `add_nickname` |
-| "Call her only Bee" / "not Bee any more" | `set_voice_style` with `nicknames`, the whole list as it should be, and `say_account_name` `false` for only the nicknames |
+| "Call her Bee too" | `set_voice_style` with `add_nickname`, for everyone |
+| "Call her only Bee" / "not Bee any more" | `set_voice_style` with `nicknames`, the whole list as it should be, and `say_account_name` `false` for only the nicknames, for everyone |
 | "Be more cheerful" / "calmer" | `set_voice_style` with `energy` `excited` / `calm` |
 | "Encourage her more" / "just ask" | `set_voice_style` with `encouragement` `a_lot` / `style` `ask` |
-| "Say it like this: ..." | `set_voice_style` with `ask_roll_words` or `ask_place_words` |
-| "A no should ask again" / "a no should pause" | `set_voice_style` with `roll_no` `ask_again` / `pause` |
+| "Say it like this: ..." | `set_voice_style` with `ask_roll_words` or `ask_place_words`, for everyone |
+| "A no should ask again" / "a no should pause" | `set_voice_style` with `roll_no` `ask_again` / `pause`, for everyone |
 | "Talk slower" / "faster" | `set_voice_pace` with `speech` `less` / `more` |
 | "Give more time" / "wait ten seconds" | `set_voice_pace` with `wait` `more` / `wait_seconds` 10 |
 | "Ask only once" / "ask twice" | `set_voice_pace` with `asks` `less` / `more` |
@@ -259,8 +282,13 @@ that you made it easier, and never ask them which way they want it.
 | "Back to normal" | `set_voice_pace` with `speech`, `wait`, `asks` and `game_pace` `normal`, and the `game_id` |
 | "No time limit" / "this isn't working" | `set_voice_mode` with `no_limit` / the mode that fits |
 | "Stop" / "go on" | `pause_game` with `paused` `true` / `false` |
-| "Save that this sound means yes" | `save_notes` with `means_yes` |
+| "Save that this sound means yes" | `save_notes` with `means_yes`, for everyone |
+| "Do that every time" | `save_notes` with `talk`, `cheer` or `other` |
+| "That is for everyone" | The same call again, with `for_everyone` true |
 | "How did today go?" | `get_day_summary` |
+
+"For everyone" in this table means: ask the helper first, then send `for_everyone`
+true.
 
 `speech` changes the game's voice. When you are the one talking, also change how
 fast you talk yourself. Confirm in a few words, such as "Okay, slower."

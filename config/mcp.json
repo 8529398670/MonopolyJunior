@@ -36,6 +36,10 @@
       "route": "GET /api/people/{user_id}/avatar.png"
     },
     {
+      "reason": "For the player's helpers. An agent sees its own in get_agent_instructions.",
+      "route": "GET /api/voice/agents"
+    },
+    {
       "reason": "Scraped by Prometheus over HTTP.",
       "route": "GET /metrics"
     },
@@ -4264,6 +4268,30 @@
     {
       "adminOnly": false,
       "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Reset an agent's own settings"
+      },
+      "description": "Let go of everything an agent has set for itself, so that it follows the settings for everyone again. Only when a helper asks for it. It clears your own notes and tone, and nothing of any other agent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key_id": {
+            "description": "The API key of the agent. An agent leaves it out: it can only reset its own.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "reset_my_settings",
+      "play": true,
+      "route": "POST /api/voice/agents/reset",
+      "title": "Reset an agent's own settings"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
         "destructiveHint": true,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -4447,7 +4475,7 @@
         "readOnlyHint": false,
         "title": "Save notes about the player"
       },
-      "description": "Write down something about the player for the next time, such as a sound that means yes. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. A note is one short line, and is added to what is there unless replace is true.",
+      "description": "Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -4460,6 +4488,11 @@
             "description": "What cheers the player on.",
             "maxLength": 500,
             "type": "string"
+          },
+          "for_everyone": {
+            "default": false,
+            "description": "true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone.",
+            "type": "boolean"
           },
           "means_no": {
             "description": "The sounds, words or signs that mean no.",
@@ -5272,7 +5305,7 @@
         "readOnlyHint": false,
         "title": "Change how the game speaks"
       },
-      "description": "Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
+      "description": "Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -5314,6 +5347,11 @@
               "excited"
             ],
             "type": "string"
+          },
+          "for_everyone": {
+            "default": false,
+            "description": "true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone.",
+            "type": "boolean"
           },
           "game_id": {
             "description": "The table a change for one game is for.",

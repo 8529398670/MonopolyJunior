@@ -10,6 +10,7 @@ pub mod words;
 use macros::schema;
 use serde::{ Deserialize , Serialize };
 
+use super::agent::Own;
 use crate::db::{ Tx , VOICE_DAYS , VOICE_SETTINGS };
 use crate::errors::Result;
 use crate::time::Time;
@@ -264,16 +265,27 @@ impl Settings {
 
 	/// How the game speaks at a table.
 	pub fn style_at( &self , game_id: &str ) -> Style {
-		let mut change = self.style.clone();
-		if let Some( here ) = self.change_at( game_id ) {
-			change.take( here.clone() );
-		}
-		change.decided()
+		self.style_for( None , Some( game_id ) )
 	}
 
 	/// How it speaks where nothing else was asked for.
 	pub fn style_kept( &self ) -> Style {
 		self.style.clone().decided()
+	}
+
+	/// How one agent speaks: its own settings over the ones for everyone.
+	pub fn style_for( &self , own: Option<&Own> , game_id: Option<&str> ) -> Style {
+		let mut change = self.style.clone();
+		if let Some( here ) = game_id.and_then( |id| self.change_at( id ) ) {
+			change.take( here.clone() );
+		}
+		if let Some( own ) = own {
+			change.take( own.style.clone() );
+			if let Some( here ) = own.game_style.as_ref().filter( |here| Some( here.game_id.as_str() ) == game_id ) {
+				change.take( here.change.clone() );
+			}
+		}
+		change.decided()
 	}
 
 	/// What holds at this table only.
@@ -288,24 +300,12 @@ impl Settings {
 
 	/// Changes how it speaks: from now on, or at one table only.
 	pub fn set_style( &mut self , change: Change , only_at: Option<&str> ) {
-		let Some( game_id ) = only_at else {
-			// It has to be heard at once, so the table's own change gives way.
-			if let Some( here ) = &mut self.game_style {
-				here.change.yield_to( &change );
-			}
-			self.style.take( change );
-			return;
-		};
-		let mut here = self.change_at( game_id ).cloned().unwrap_or_default();
-		here.take( change );
-		self.game_style = Some( ForGame { game_id: game_id.to_string() , change: here } );
+		style::set( &mut self.style , &mut self.game_style , change , only_at );
 	}
 
 	/// Settles the change of one table: it holds from now on, or is gone.
 	pub fn settle_style( &mut self , keep: bool ) {
-		if let Some( here ) = self.game_style.take().filter( |_| keep ) {
-			self.style.take( here.change );
-		}
+		style::settle( &mut self.style , &mut self.game_style , keep );
 	}
 
 	/// Whether rolling is asked about right now.

@@ -238,7 +238,7 @@ mod tests {
 	fn the_play_set_is_what_the_guide_needs() {
 		let guide = include_str!( "../static/voice-agent.md" );
 		let play: Vec<&str> = TOOLS.tools.iter().filter( |tool| tool.play ).map( |tool| tool.name.as_str() ).collect();
-		assert_eq!( play.len() , 15 );
+		assert_eq!( play.len() , 16 );
 		// Whatever the guide tells an agent to call, up to what it must not.
 		let does = guide.split( "## Never" ).next().unwrap();
 		for tool in TOOLS.tools.iter().filter( |tool| does.contains( &format!( "`{}`" , tool.name ) ) ) {

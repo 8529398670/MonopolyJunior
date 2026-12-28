@@ -377,6 +377,58 @@
         ],
         "type": "object"
       },
+      "AgentOwn": {
+        "properties": {
+          "key_id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "The name of its API key.",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/AgentOwnNotes"
+          },
+          "only_one_game": {
+            "description": "Whether it also has a tone for one table only.",
+            "type": "boolean"
+          },
+          "style": {
+            "$ref": "#/components/schemas/VoiceStyleChange",
+            "description": "Its tone, where it is not the one for everyone."
+          }
+        },
+        "required": [
+          "key_id",
+          "name",
+          "notes",
+          "only_one_game",
+          "style"
+        ],
+        "type": "object"
+      },
+      "AgentOwnNotes": {
+        "properties": {
+          "cheer": {
+            "description": "What cheers the player on when this agent says it.",
+            "type": "string"
+          },
+          "other": {
+            "description": "Anything else.",
+            "type": "string"
+          },
+          "talk": {
+            "description": "How this agent talks to the player.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cheer",
+          "other",
+          "talk"
+        ],
+        "type": "object"
+      },
       "Avatar": {
         "properties": {
           "color": {
@@ -25906,7 +25958,7 @@
                     },
                     "notes": {
                       "$ref": "#/components/schemas/AgentNotes",
-                      "description": "What the player's helpers wrote about them."
+                      "description": "What the player's helpers wrote about them, for every agent."
                     },
                     "ok": {
                       "type": "boolean"
@@ -25915,12 +25967,16 @@
                       "description": "Whether the game asks this account yes or no questions.",
                       "type": "boolean"
                     },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets."
+                    },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
-                      "description": "How the game speaks, from now on."
+                      "description": "How the game speaks, from now on. An agent gets its own tone here."
                     }
                   },
                   "required": [
@@ -26016,7 +26072,7 @@
                     },
                     "notes": {
                       "$ref": "#/components/schemas/AgentNotes",
-                      "description": "What the player's helpers wrote about them."
+                      "description": "What the player's helpers wrote about them, for every agent."
                     },
                     "ok": {
                       "type": "boolean"
@@ -26025,12 +26081,16 @@
                       "description": "Whether the game asks this account yes or no questions.",
                       "type": "boolean"
                     },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets."
+                    },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
-                      "description": "How the game speaks, from now on."
+                      "description": "How the game speaks, from now on. An agent gets its own tone here."
                     }
                   },
                   "required": [
@@ -26102,6 +26162,10 @@
                     },
                     "ok": {
                       "type": "boolean"
+                    },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets. A person signed in has none."
                     }
                   },
                   "required": [
@@ -26245,6 +26309,10 @@
                     },
                     "ok": {
                       "type": "boolean"
+                    },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets. A person signed in has none."
                     }
                   },
                   "required": [
@@ -26286,6 +26354,138 @@
           "Yes or no play"
         ],
         "x-mcp-http": "An agent does not change what it may do. save_notes writes the notes."
+      }
+    },
+    "/api/voice/agents": {
+      "get": {
+        "description": "The agents that have settings of their own: one for each API key. The others follow the settings for everyone.",
+        "operationId": "get_api_voice_agents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "agents": {
+                      "items": {
+                        "$ref": "#/components/schemas/AgentOwn"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "agents",
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List the agents' own settings",
+        "tags": [
+          "Yes or no play"
+        ],
+        "x-mcp-http": "For the player's helpers. An agent sees its own in get_agent_instructions."
+      }
+    },
+    "/api/voice/agents/reset": {
+      "post": {
+        "description": "Let go of everything an agent has set for itself, so that it follows the settings for everyone again.",
+        "operationId": "post_api_voice_agents_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key_id": {
+                    "description": "The API key of the agent. An agent leaves it out: it can only reset its own.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Reset an agent's own settings",
+        "tags": [
+          "Yes or no play"
+        ]
       }
     },
     "/api/voice/day": {
@@ -26398,7 +26598,7 @@
                     },
                     "notes": {
                       "$ref": "#/components/schemas/AgentNotes",
-                      "description": "What the player's helpers wrote about them."
+                      "description": "What the player's helpers wrote about them, for every agent."
                     },
                     "ok": {
                       "type": "boolean"
@@ -26407,12 +26607,16 @@
                       "description": "Whether the game asks this account yes or no questions.",
                       "type": "boolean"
                     },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets."
+                    },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
-                      "description": "How the game speaks, from now on."
+                      "description": "How the game speaks, from now on. An agent gets its own tone here."
                     }
                   },
                   "required": [
@@ -26459,7 +26663,7 @@
     },
     "/api/voice/notes": {
       "post": {
-        "description": "Write down something about the player for the next time, such as a sound that means yes. What is left out stays.",
+        "description": "Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays.",
         "operationId": "post_api_voice_notes",
         "requestBody": {
           "content": {
@@ -26480,6 +26684,11 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
+                  },
+                  "for_everyone": {
+                    "default": false,
+                    "description": "true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone.",
+                    "type": "boolean"
                   },
                   "means_no": {
                     "description": "The sounds, words or signs that mean no.",
@@ -26523,10 +26732,15 @@
                       "type": "integer"
                     },
                     "notes": {
-                      "$ref": "#/components/schemas/AgentNotes"
+                      "$ref": "#/components/schemas/AgentNotes",
+                      "description": "The notes for everyone."
                     },
                     "ok": {
                       "type": "boolean"
+                    },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets."
                     }
                   },
                   "required": [
@@ -26641,7 +26855,7 @@
                     },
                     "notes": {
                       "$ref": "#/components/schemas/AgentNotes",
-                      "description": "What the player's helpers wrote about them."
+                      "description": "What the player's helpers wrote about them, for every agent."
                     },
                     "ok": {
                       "type": "boolean"
@@ -26650,12 +26864,16 @@
                       "description": "Whether the game asks this account yes or no questions.",
                       "type": "boolean"
                     },
+                    "own_notes": {
+                      "$ref": "#/components/schemas/AgentOwnNotes",
+                      "description": "Your own notes, which no other agent gets."
+                    },
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
-                      "description": "How the game speaks, from now on."
+                      "description": "How the game speaks, from now on. An agent gets its own tone here."
                     }
                   },
                   "required": [
@@ -26876,7 +27094,7 @@
                         },
                         "notes": {
                           "$ref": "#/components/schemas/AgentNotes",
-                          "description": "What the player's helpers wrote about them."
+                          "description": "What the player's helpers wrote about them, for every agent."
                         },
                         "ok": {
                           "type": "boolean"
@@ -26885,12 +27103,16 @@
                           "description": "Whether the game asks this account yes or no questions.",
                           "type": "boolean"
                         },
+                        "own_notes": {
+                          "$ref": "#/components/schemas/AgentOwnNotes",
+                          "description": "Your own notes, which no other agent gets."
+                        },
                         "pace": {
                           "$ref": "#/components/schemas/VoicePace"
                         },
                         "style": {
                           "$ref": "#/components/schemas/VoiceStyle",
-                          "description": "How the game speaks, from now on."
+                          "description": "How the game speaks, from now on. An agent gets its own tone here."
                         }
                       },
                       "required": [
@@ -27039,7 +27261,7 @@
     },
     "/api/voice/style": {
       "post": {
-        "description": "Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.",
+        "description": "Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it.",
         "operationId": "post_api_voice_style",
         "requestBody": {
           "content": {
@@ -27075,6 +27297,11 @@
                   },
                   "energy": {
                     "$ref": "#/components/schemas/VoiceEnergy"
+                  },
+                  "for_everyone": {
+                    "default": false,
+                    "description": "true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone.",
+                    "type": "boolean"
                   },
                   "game_id": {
                     "description": "The table a change for one game is for.",

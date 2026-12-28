@@ -136,6 +136,28 @@ pub struct ForGame {
 	pub change: Change,
 }
 
+/// Changes a style that is kept, or only what holds at one table.
+pub fn set( kept: &mut Change , game: &mut Option<ForGame> , change: Change , only_at: Option<&str> ) {
+	let Some( game_id ) = only_at else {
+		// It has to be heard at once, so the table's own change gives way.
+		if let Some( here ) = game {
+			here.change.yield_to( &change );
+		}
+		kept.take( change );
+		return;
+	};
+	let mut here = game.take().filter( |here| here.game_id == game_id ).map( |here| here.change ).unwrap_or_default();
+	here.take( change );
+	*game = Some( ForGame { game_id: game_id.to_string() , change: here } );
+}
+
+/// Settles the change of one table: it holds from now on, or is gone.
+pub fn settle( kept: &mut Change , game: &mut Option<ForGame> , keep: bool ) {
+	if let Some( here ) = game.take().filter( |_| keep ) {
+		kept.take( here.change );
+	}
+}
+
 /// The most nicknames one player may have, and how long one may be.
 const NICKNAMES: usize = 10;
 const NICKNAME_LENGTH: usize = 40;
@@ -205,6 +227,22 @@ impl Change {
 		}
 		self.nicknames = self.nicknames.map( clean_names ).transpose()?;
 		Ok( self )
+	}
+
+	/// The first field in it that says something about the player or the game,
+	/// and so is the same for every agent. The rest is an agent's own tone.
+	pub fn shared_field( &self ) -> Option<&'static str> {
+		let shared = [
+			( "nicknames" , self.nicknames.is_some() ),
+			( "say_account_name" , self.say_account_name.is_some() ),
+			( "hello" , self.hello.is_some() ),
+			( "praise" , self.praise.is_some() ),
+			( "ask_roll_words" , self.ask_roll_words.is_some() ),
+			( "ask_place_words" , self.ask_place_words.is_some() ),
+			( "player" , self.player.is_some() ),
+			( "roll_no" , self.roll_no.is_some() ),
+		];
+		shared.into_iter().find( |( _ , is_set )| *is_set ).map( |( field , _ )| field )
 	}
 
 	/// Lays a later change over this one.

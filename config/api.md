@@ -6765,6 +6765,8 @@ Text, as `image/png`.
 | POST | [`/api/voice`](#post-apivoice) | Change your yes or no settings | browser session or API key, anyone signed in |
 | GET | [`/api/voice/agent`](#get-apivoiceagent) | Get the agent instructions | browser session or API key, anyone signed in |
 | POST | [`/api/voice/agent`](#post-apivoiceagent) | Change the agent instructions | browser session only, anyone signed in |
+| GET | [`/api/voice/agents`](#get-apivoiceagents) | List the agents' own settings | browser session only, anyone signed in |
+| POST | [`/api/voice/agents/reset`](#post-apivoiceagentsreset) | Reset an agent's own settings | browser session or API key, anyone signed in |
 | GET | [`/api/voice/day`](#get-apivoiceday) | See today's answers | browser session or API key, anyone signed in |
 | POST | [`/api/voice/mode`](#post-apivoicemode) | Change how it asks right now | browser session or API key, anyone signed in |
 | POST | [`/api/voice/notes`](#post-apivoicenotes) | Save notes about the player | browser session or API key, anyone signed in |
@@ -7062,11 +7064,12 @@ Every yes or no setting of your account in one reply: the pace today, how the ga
 | `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
 | `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
 | `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
-| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them, for every agent. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### POST /api/voice
 
@@ -7096,11 +7099,12 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 | `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
 | `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
 | `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
-| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them, for every agent. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### GET /api/voice/agent
 
@@ -7123,6 +7127,7 @@ How to play for the player whose account this is: the guide, the notes about the
 | `may` | [`AgentMay`](#agentmay) | yes |  |  |
 | `notes` | [`AgentNotes`](#agentnotes) | yes |  | What this player's helpers wrote about them. |
 | `ok` | boolean | yes |  |  |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. A person signed in has none. |
 
 ### POST /api/voice/agent
 
@@ -7164,6 +7169,51 @@ Change the notes and the switches; what is left out stays. Only a person signed 
 | `instructions_version` | integer | yes |  | Goes up with every change. get_questions has it too: when it differs there, read these again. |
 | `may` | [`AgentMay`](#agentmay) | yes |  |  |
 | `notes` | [`AgentNotes`](#agentnotes) | yes |  | What this player's helpers wrote about them. |
+| `ok` | boolean | yes |  |  |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. A person signed in has none. |
+
+### GET /api/voice/agents
+
+List the agents' own settings
+
+The agents that have settings of their own: one for each API key. The others follow the settings for everyone.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| MCP tool | None, HTTP only: For the player's helpers. An agent sees its own in get_agent_instructions. |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `agents` | array of [`AgentOwn`](#agentown) | yes |  |  |
+| `ok` | boolean | yes |  |  |
+
+### POST /api/voice/agents/reset
+
+Reset an agent's own settings
+
+Let go of everything an agent has set for itself, so that it follows the settings for everyone again.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`reset_my_settings`](mcp.md#reset_my_settings) |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key_id` | string | no |  | The API key of the agent. An agent leaves it out: it can only reset its own. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
 
 ### GET /api/voice/day
@@ -7213,17 +7263,18 @@ Change how the game asks, right now: when it is not working, or when the player 
 | `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
 | `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
 | `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
-| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them, for every agent. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### POST /api/voice/notes
 
 Save notes about the player
 
-Write down something about the player for the next time, such as a sound that means yes. What is left out stays.
+Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays.
 
 |  |  |
 |---|---|
@@ -7238,6 +7289,7 @@ Write down something about the player for the next time, such as a sound that me
 | `avoid` | string | no | at most 500 characters | What to avoid. |
 | `cheer` | string | no | at most 500 characters | What cheers the player on. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `for_everyone` | boolean | no | default `false` | true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone. |
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
@@ -7249,8 +7301,9 @@ Write down something about the player for the next time, such as a sound that me
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `instructions_version` | integer | yes |  |  |
-| `notes` | [`AgentNotes`](#agentnotes) | yes |  |  |
+| `notes` | [`AgentNotes`](#agentnotes) | yes |  | The notes for everyone. |
 | `ok` | boolean | yes |  |  |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 
 ### POST /api/voice/pace
 
@@ -7284,11 +7337,12 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 | `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
 | `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
 | `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
-| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
+| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them, for every agent. |
 | `ok` | boolean | yes |  |  |
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 
 ### GET /api/voice/start
 
@@ -7335,11 +7389,12 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `settings.game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
 | `settings.game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
 | `settings.may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
-| `settings.notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them. |
+| `settings.notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them, for every agent. |
 | `settings.ok` | boolean | yes |  |  |
 | `settings.on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
+| `settings.own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `settings.pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `settings.style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. |
+| `settings.style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 | `starter_version` | integer | yes |  | The newest version of the starter instructions. When yours has a lower number, tell the assistant that get_starter_instructions has a newer text. |
 | `tables` | array of [`PlayTable`](#playtable) | yes |  | The games being played with the player in them. With more than one, ask the assistant which. |
 
@@ -7376,7 +7431,7 @@ The text to paste once into an agent's own instructions, with the player's name 
 
 Change how the game speaks
 
-Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it.
+Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it.
 
 |  |  |
 |---|---|
@@ -7395,6 +7450,7 @@ Change how the game speaks to the player: their nicknames, the words, the tone a
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | no |  |  |
 | `energy` | [`VoiceEnergy`](#voiceenergy) | no |  |  |
+| `for_everyone` | boolean | no | default `false` | true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone. |
 | `game_id` | string | no |  | The table a change for one game is for. |
 | `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
@@ -7492,6 +7548,24 @@ The shapes the routes above refer to by name.
 | `means_yes` | string | yes |  | The sounds, words or signs that mean yes. |
 | `other` | string | yes |  | Anything else. |
 | `talk` | string | yes |  | What to call the player, and how to talk to them. |
+
+### AgentOwn
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key_id` | string | yes |  |  |
+| `name` | string | yes |  | The name of its API key. |
+| `notes` | [`AgentOwnNotes`](#agentownnotes) | yes |  |  |
+| `only_one_game` | boolean | yes |  | Whether it also has a tone for one table only. |
+| `style` | [`VoiceStyleChange`](#voicestylechange) | yes |  | Its tone, where it is not the one for everyone. |
+
+### AgentOwnNotes
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cheer` | string | yes |  | What cheers the player on when this agent says it. |
+| `other` | string | yes |  | Anything else. |
+| `talk` | string | yes |  | How this agent talks to the player. |
 
 ### Avatar
 

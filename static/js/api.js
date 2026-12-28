@@ -96,6 +96,8 @@ const Api = {
 	setVoiceMode( mode )         { return this.post( "/api/voice/mode" , { mode: mode } ); },
 	agentInstructions()          { return this.request( "/api/voice/agent" ); },
 	setAgentInstructions( change ) { return this.post( "/api/voice/agent" , change ); },
+	agentsOwn()                  { return this.request( "/api/voice/agents" ); },
+	resetAgent( id )             { return this.post( "/api/voice/agents/reset" , { key_id: id } ); },
 	voiceDay()                   { return this.request( "/api/voice/day" ); },
 	setVoiceStyle( change )      { return this.post( "/api/voice/style" , change ); },
 	voiceStarter( player )       { return this.request( "/api/voice/starter" + this.query( { player: player } ) ); },

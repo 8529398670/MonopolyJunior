@@ -43,6 +43,8 @@ pub struct ApiKey {
 	pub minted_by_key: String,
 	/// It made itself for a short job (KEY-31).
 	pub agent_key: bool,
+	/// What the agent that uses this key has set for itself.
+	pub own: super::agent::Own,
 	pub deleted_at: Option<Time>,
 	pub deleted_by: u64,
 }

@@ -241,6 +241,22 @@ const VoiceSettings = {
 		this.may.forEach( ( name ) => { Dom.get( "agent-may-" + name ).checked = out.may[ name ]; } );
 	},
 
+	// What each agent has set for itself, with a way back to the settings for everyone.
+	renderOwn( agents ) {
+		Dom.show( Dom.get( "agent-own-none" ) , agents.length === 0 );
+		const line = ( label , value ) => Dom.el( "div" , { text: Words.fill( "voice.own_line" , { name: I18n.get( label ) , value: value } ) } );
+		Dom.get( "agent-own" ).replaceChildren( ...agents.map( ( agent ) => {
+			const tone = this.choices.filter( ( [ , field ] ) => agent.style[ field ] ).map( ( [ , field , , key ] ) => line( "voice.own_field." + field , I18n.get( key + agent.style[ field ] ) ) );
+			const simple = agent.style.simple == null ? [] : [ line( "voice.own_field.simple" , I18n.get( agent.style.simple ? "voice.own_simple_on" : "voice.own_simple_off" ) ) ];
+			const notes = [ "talk" , "cheer" , "other" ].filter( ( name ) => agent.notes[ name ] ).map( ( name ) => line( "voice.notes." + name , agent.notes[ name ] ) );
+			const game = agent.only_one_game ? [ Dom.el( "div" , { text: I18n.get( "voice.own_game" ) } ) ] : [];
+			return Dom.el( "li" , { class: "d-flex flex-column gap-1" , children: [
+				Dom.el( "strong" , { text: agent.name } ), ...tone , ...simple , ...notes , ...game ,
+				Dom.el( "div" , { children: [ Dom.el( "button" , { class: "btn btn-sm btn-outline-secondary" , text: Words.fill( "voice.own_reset" , { name: agent.name } ) , attrs: { type: "button" } , on: { click: () => this.run( () => Api.resetAgent( agent.key_id ) ) } } ) ] } ),
+			] } );
+		} ) );
+	},
+
 	async save( change ) { await this.run( () => Api.setVoice( change ) ); },
 	async pace( change ) { await this.run( () => Api.setVoicePace( change ) ); },
 
@@ -255,11 +271,12 @@ const VoiceSettings = {
 
 	async refresh() {
 		try {
-			const [ today , agent , games ] = await Promise.all( [ Api.voiceDay() , Api.agentInstructions() , Api.games() ] );
+			const [ today , agent , games , own ] = await Promise.all( [ Api.voiceDay() , Api.agentInstructions() , Api.games() , Api.agentsOwn() ] );
 			this.tables = games.games.filter( ( game ) => game.status === "playing" && game.seats.some( ( seat ) => seat.user_id === Games.me.id ) );
 			await Voice.load();
 			this.renderDay( today.day , today.heard || [] );
 			this.renderAgent( agent );
+			this.renderOwn( own.agents );
 			await this.loadStarter();
 		} catch ( error ) {
 			App.showError( error.message );

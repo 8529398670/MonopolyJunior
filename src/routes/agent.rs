@@ -3,11 +3,12 @@
 use macros::{ route , schema };
 use serde_json::json;
 
-use crate::errors::{ Result , invalid_field };
+use crate::errors::{ Refusal , Result , code , forbidden , invalid_field , not_found };
 use crate::http::Ctx;
 use crate::logs::Kind;
-use crate::models::agent::{ self , AgentSettings , May , Notes };
-use crate::models::voice::{ self , style::PlayerType };
+use crate::models::agent::{ self , AgentSettings , May , Notes , Own , OwnNotes };
+use crate::models::api_keys;
+use crate::models::voice::{ self , style::{ Change , PlayerType } };
 
 /// How to play with somebody who answers yes or no: the same for every player.
 pub( super ) const GUIDE: &str = include_str!( "../../static/voice-agent.md" );
@@ -21,18 +22,42 @@ pub struct AgentOut {
 	pub guide: String,
 	/// What this player's helpers wrote about them.
 	pub notes: Notes,
+	/// Your own notes, which no other agent gets. A person signed in has none.
+	#[field( omit )]
+	pub own_notes: Option<OwnNotes>,
 	pub may: May,
 }
 
-fn out( settings: AgentSettings ) -> AgentOut {
-	AgentOut { ok: true , instructions_version: settings.version , guide: GUIDE.into() , notes: settings.notes , may: settings.may }
+fn out( settings: AgentSettings , own: Option<Own> ) -> AgentOut {
+	let instructions_version = version_of( &settings , own.as_ref() );
+	AgentOut { ok: true , instructions_version , guide: GUIDE.into() , notes: settings.notes , own_notes: own.map( |own| own.notes ) , may: settings.may }
+}
+
+/// What the agent that asks has set for itself: None for a person signed in.
+pub( super ) fn own_of( c: &Ctx ) -> Result<Option<Own>> {
+	Ok( c.actor()?.key().map( |key| key.own.clone() ) )
+}
+
+/// The key whose own settings a change is for: None when it is for everyone.
+/// A person's change always is.
+pub( super ) fn only_for( c: &Ctx , for_everyone: bool ) -> Result<Option<String>> {
+	Ok( c.actor()?.key().filter( |_| !for_everyone ).map( |key| key.id.clone() ) )
+}
+
+/// Both only go up, so their sum changes whenever one of them does.
+pub( super ) fn version_of( settings: &AgentSettings , own: Option<&Own> ) -> u64 {
+	settings.version + own.map_or( 0 , |own| own.version )
+}
+
+pub( super ) fn is_shared( field: &str ) -> Refusal {
+	invalid_field( field , format!( "{field} is the same for every agent: ask the helper whether to change it for everyone, and send for_everyone true only if they say so" ) )
 }
 
 /// How to play for the player whose account this is: the guide, the notes about them, and what you may
 /// do. Read it before anything else, and follow it.
 #[route( "GET /api/voice/agent" , summary = "Get the agent instructions" , tag = "Yes or no play" , mcp = "get_agent_instructions" , mcp_play )]
 fn get_agent( c: &Ctx ) -> Result<AgentOut> {
-	Ok( out( c.actor()?.user.agent.clone() ) )
+	Ok( out( c.actor()?.user.agent.clone() , own_of( c )? ) )
 }
 
 #[schema]
@@ -124,7 +149,7 @@ fn set_agent( c: &Ctx , input: SetAgentIn ) -> Result<AgentOut> {
 	c.app.changes.publish( &c.scope()?.id , super::voice::TOPIC );
 	// The notes are about a person: the log says only that they changed.
 	c.audit( Kind::Ui , "changed the agent instructions" , json!( { "version": settings.version , "may": settings.may } ) );
-	Ok( out( settings ) )
+	Ok( out( settings , None ) )
 }
 
 #[schema]
@@ -150,13 +175,21 @@ pub struct SaveNotesIn {
 	/// true puts the text in place of the note. Otherwise it goes on a new line under what is there.
 	#[field( default = false )]
 	pub replace: bool,
+	/// true changes it for every agent and for the game itself, and only when a helper has said that it is
+	/// for everyone. Otherwise it is only yours. A person signed in always changes it for everyone.
+	#[field( default = false )]
+	pub for_everyone: bool,
 }
 
 #[schema]
 pub struct NotesOut {
 	pub ok: bool,
 	pub instructions_version: u64,
+	/// The notes for everyone.
 	pub notes: Notes,
+	/// Your own notes, which no other agent gets.
+	#[field( omit )]
+	pub own_notes: Option<OwnNotes>,
 }
 
 /// A note with a line added to it, unless it is there already.
@@ -167,49 +200,147 @@ fn with_line( now: &str , line: &str ) -> String {
 	if line.is_empty() || now.lines().any( |had| had.trim() == line ) { now.to_string() } else { format!( "{now}\n{line}" ) }
 }
 
-/// Write down something about the player for the next time, such as a sound that means yes. What is left
-/// out stays.
+/// Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk,
+/// cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is
+/// left out stays.
 #[route(
 	"POST /api/voice/notes",
 	summary = "Save notes about the player",
 	tag = "Yes or no play",
 	mcp = "save_notes",
 	mcp_play,
-	mcp_note = "Only what an assistant tells you, or what they agree to when you ask them. A note is one short line, and is added to what is there unless replace is true.",
+	mcp_note = "Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.",
 )]
 fn save_notes( c: &Ctx , input: SaveNotesIn ) -> Result<NotesOut> {
 	let user_id = c.user_id()?;
-	let mut too_long = None;
-	let settings = c.store()?.write( |tx| {
-		let settings = agent::change( tx , user_id , |agent| {
-			let notes = &mut agent.notes;
-			for ( field , note , sent , most ) in [
-				( "means_yes" , &mut notes.means_yes , &input.means_yes , 500 ),
-				( "means_no" , &mut notes.means_no , &input.means_no , 500 ),
-				( "talk" , &mut notes.talk , &input.talk , 500 ),
-				( "cheer" , &mut notes.cheer , &input.cheer , 500 ),
-				( "avoid" , &mut notes.avoid , &input.avoid , 500 ),
-				( "other" , &mut notes.other , &input.other , 2000 ),
-			] {
-				let Some( sent ) = sent.as_deref().map( str::trim ) else { continue };
-				let text = if input.replace { sent.to_string() } else { with_line( note , sent ) };
-				if text.chars().count() > most {
-					too_long = Some( ( field , most ) );
-				}
-				*note = text;
+	let key = only_for( c , input.for_everyone )?;
+	let ( settings , own ) = c.store()?.write( |tx| {
+		let mut too_long = None;
+		let mut write = |field: &'static str , note: &mut String , sent: &Option<String> , most: usize| {
+			let Some( sent ) = sent.as_deref().map( str::trim ) else { return };
+			let text = if input.replace { sent.to_string() } else { with_line( note , sent ) };
+			if text.chars().count() > most {
+				too_long = Some( ( field , most ) );
 			}
-		} )?;
+			*note = text;
+		};
+		let ( mut settings , mut own ) = ( c.actor()?.user.agent.clone() , own_of( c )? );
+		if let Some( key ) = &key {
+			let shared = [ ( "means_yes" , &input.means_yes ) , ( "means_no" , &input.means_no ) , ( "avoid" , &input.avoid ) ];
+			if let Some( ( field , _ ) ) = shared.into_iter().find( |( _ , sent )| sent.is_some() ) {
+				return Err( is_shared( field ).into() );
+			}
+			own = Some( agent::change_own( tx , key , |own| {
+				write( "talk" , &mut own.notes.talk , &input.talk , 500 );
+				write( "cheer" , &mut own.notes.cheer , &input.cheer , 500 );
+				write( "other" , &mut own.notes.other , &input.other , 2000 );
+			} )? );
+		} else {
+			settings = agent::change( tx , user_id , |agent| {
+				let notes = &mut agent.notes;
+				write( "means_yes" , &mut notes.means_yes , &input.means_yes , 500 );
+				write( "means_no" , &mut notes.means_no , &input.means_no , 500 );
+				write( "talk" , &mut notes.talk , &input.talk , 500 );
+				write( "cheer" , &mut notes.cheer , &input.cheer , 500 );
+				write( "avoid" , &mut notes.avoid , &input.avoid , 500 );
+				write( "other" , &mut notes.other , &input.other , 2000 );
+			} )?;
+		}
 		// An error undoes all of it.
 		match too_long {
 			Some( ( field , most ) ) => {
 				Err( invalid_field( field , format!( "{field} would be over {most} characters: send the whole note, shorter, with replace true" ) ).into() )
 			}
-			None => Ok( settings ),
+			None => Ok( ( settings , own ) ),
 		}
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , super::voice::TOPIC );
-	c.audit( Kind::Ui , "saved notes for the agents" , json!( { "version": settings.version } ) );
-	Ok( NotesOut { ok: true , instructions_version: settings.version , notes: settings.notes } )
+	let version = version_of( &settings , own.as_ref() );
+	c.audit( Kind::Ui , "saved notes for the agents" , json!( { "version": version , "for_everyone": key.is_none() } ) );
+	Ok( NotesOut { ok: true , instructions_version: version , notes: settings.notes , own_notes: own.map( |own| own.notes ) } )
+}
+
+/// What one agent has set for itself.
+#[schema( name = "AgentOwn" )]
+pub struct AgentOwn {
+	pub key_id: String,
+	/// The name of its API key.
+	pub name: String,
+	pub notes: OwnNotes,
+	/// Its tone, where it is not the one for everyone.
+	pub style: Change,
+	/// Whether it also has a tone for one table only.
+	pub only_one_game: bool,
+}
+
+#[schema]
+pub struct AgentsOut {
+	pub ok: bool,
+	pub agents: Vec<AgentOwn>,
+}
+
+/// The agents that have settings of their own: one for each API key. The others follow the settings for
+/// everyone.
+#[route(
+	"GET /api/voice/agents",
+	summary = "List the agents' own settings",
+	tag = "Yes or no play",
+	access = SESSION_ONLY,
+	mcp_http = "For the player's helpers. An agent sees its own in get_agent_instructions.",
+)]
+fn list_agents( c: &Ctx ) -> Result<AgentsOut> {
+	let user_id = c.user_id()?;
+	let keys = c.store()?.read( |tx| api_keys::list_for_user( tx , user_id ) )?;
+	let agents = keys.into_iter().filter( |key| !key.is_dead() && !key.own.is_empty() ).map( |key| AgentOwn {
+		key_id: key.id,
+		name: key.name,
+		notes: key.own.notes,
+		style: key.own.style,
+		only_one_game: key.own.game_style.is_some(),
+	} );
+	Ok( AgentsOut { ok: true , agents: agents.collect() } )
+}
+
+#[schema]
+pub struct ResetAgentIn {
+	/// The API key of the agent. An agent leaves it out: it can only reset its own.
+	#[field( omit )]
+	pub key_id: Option<String>,
+}
+
+#[schema]
+pub struct ResetAgentOut {
+	pub ok: bool,
+}
+
+/// Let go of everything an agent has set for itself, so that it follows the settings for everyone again.
+#[route(
+	"POST /api/voice/agents/reset",
+	summary = "Reset an agent's own settings",
+	tag = "Yes or no play",
+	errors = [ 403 , 404 ],
+	mcp = "reset_my_settings",
+	mcp_play,
+	mcp_note = "Only when a helper asks for it. It clears your own notes and tone, and nothing of any other agent.",
+)]
+fn reset_agent( c: &Ctx , input: ResetAgentIn ) -> Result<ResetAgentOut> {
+	let user_id = c.user_id()?;
+	let mine = only_for( c , false )?;
+	let key_id = match ( mine , input.key_id ) {
+		( Some( mine ) , Some( other ) ) if mine != other => {
+			return Err( forbidden( code::FORBIDDEN , "an agent can only reset its own settings" ).into() );
+		}
+		( Some( mine ) , _ ) => mine,
+		( None , Some( key_id ) ) => key_id,
+		( None , None ) => return Err( invalid_field( "key_id" , "key_id says which agent to reset" ).into() ),
+	};
+	c.store()?.write( |tx| {
+		api_keys::get( tx , &key_id )?.filter( |key| key.user_id == user_id ).ok_or_else( || not_found( "no such API key" ) )?;
+		agent::reset_own( tx , &key_id )
+	} )?;
+	c.app.changes.publish( &c.scope()?.id , super::voice::TOPIC );
+	c.audit( Kind::Ui , "reset an agent's own settings" , json!( { "key_id": key_id } ) );
+	Ok( ResetAgentOut { ok: true } )
 }
 
 /// The text an agent is given before it ever connects. Line one is its version.

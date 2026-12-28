@@ -115,6 +115,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`rename_game`](#rename_game) | [`POST /api/games/{id}/rename`](api.md#post-apigamesidrename) | any key | Rename a table |
 | [`request_seat`](#request_seat) | [`POST /api/games/{id}/seat-request`](api.md#post-apigamesidseat-request) | any key | Ask for a computer player's seat |
+| [`reset_my_settings`](#reset_my_settings) | [`POST /api/voice/agents/reset`](api.md#post-apivoiceagentsreset) | any key | Reset an agent's own settings |
 | [`restart_game`](#restart_game) | [`POST /api/games/{id}/restart`](api.md#post-apigamesidrestart) | any key | Restart the game |
 | [`restore_game`](#restore_game) | [`POST /api/games/{id}/restore`](api.md#post-apigamesidrestore) | any key | Restore a table |
 | [`resume_game`](#resume_game) | [`POST /api/games/{id}/resume`](api.md#post-apigamesidresume) | any key | Resume the game |
@@ -1976,6 +1977,22 @@ Ask to play on for a computer player in a game that has started. It keeps playin
 | `id` | string | yes | at least 1 characters |  |
 | `seat` | integer | yes |  | The computer player's seat, counted from 0. |
 
+## reset_my_settings
+
+Let go of everything an agent has set for itself, so that it follows the settings for everyone again. Only when a helper asks for it. It clears your own notes and tone, and nothing of any other agent.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/agents/reset`](api.md#post-apivoiceagentsreset) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `key_id` | string | no |  | The API key of the agent. An agent leaves it out: it can only reset its own. |
+
 ## restart_game
 
 Start a game over at the same table: same players and settings, everyone's money and stalls back to the start. A finished game can be restarted too. game_undo brings the old game back. Only the host or an admin may.
@@ -2075,7 +2092,7 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 
 ## save_notes
 
-Write down something about the player for the next time, such as a sound that means yes. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. A note is one short line, and is added to what is there unless replace is true.
+Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.
 
 |  |  |
 |---|---|
@@ -2089,6 +2106,7 @@ Write down something about the player for the next time, such as a sound that me
 |---|---|---|---|---|
 | `avoid` | string | no | at most 500 characters | What to avoid. |
 | `cheer` | string | no | at most 500 characters | What cheers the player on. |
+| `for_everyone` | boolean | no | default `false` | true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone. |
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
@@ -2383,7 +2401,7 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 
 ## set_voice_style
 
-Change how the game speaks to the player: their nicknames, the words, the tone and how much it encourages. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
+Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
 
 |  |  |
 |---|---|
@@ -2401,6 +2419,7 @@ Change how the game speaks to the player: their nicknames, the words, the tone a
 | `change` | string | no | one of `keep`, `drop` | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
 | `encouragement` | string | no | one of `none`, `some`, `a_lot` |  |
 | `energy` | string | no | one of `calm`, `warm`, `excited` |  |
+| `for_everyone` | boolean | no | default `false` | true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone. |
 | `game_id` | string | no |  | The table a change for one game is for. |
 | `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
@@ -2492,6 +2511,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/me`](api.md#get-apime) | whoami has the short form, and all of this with full. |
 | [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
 | [`GET /api/people/{user_id}/avatar.png`](api.md#get-apipeopleuser_idavatarpng) | Picture bytes: MCP messages are JSON. GET this address with the same key. |
+| [`GET /api/voice/agents`](api.md#get-apivoiceagents) | For the player's helpers. An agent sees its own in get_agent_instructions. |
 | [`GET /metrics`](api.md#get-metrics) | Scraped by Prometheus over HTTP. |
 | [`POST /api/account/avatar/image`](api.md#post-apiaccountavatarimage) | Picture bytes: MCP messages are JSON. Send the file to this address with the same key. |
 | [`POST /api/admin/keys/{key_id}/revoke`](api.md#post-apiadminkeyskey_idrevoke) | Manages API keys, which no MCP tool does. |

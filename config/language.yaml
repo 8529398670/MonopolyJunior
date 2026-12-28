@@ -1690,7 +1690,7 @@ voice:
   call_2: "Set its tools to \"Always allow\", so that no question stops the game."
   call_3: "Open the table on the player's screen, so that the voice waits for the moves."
   # The notes. Each has an example in its empty box.
-  notes_heading: "Notes about the player"
+  notes_heading: "Notes for every agent"
   notes:
     means_yes: "What means yes"
     means_yes_example: "For example: \"Buh\", a hum, a thumb up"
@@ -1706,6 +1706,19 @@ voice:
     other_example: "For example: She tires after about ten minutes. Then switch to Easy."
   notes_help: "Write only what helps with playing. Every agent and person signed in to this account can read it."
   notes_save: "Save notes"
+  own_heading: "Each agent's own settings"
+  own_help: "An agent can change how it talks, for itself only. The rest follows the settings for everyone, and it changes those only when a helper says that it is for everyone. Give each agent its own API key: agents that share a key share these too."
+  own_none: "No agent has changed anything for itself."
+  own_line: "{name}: {value}"
+  own_game: "Also has a tone for one game only."
+  own_reset: "Reset {name}"
+  own_simple_on: "On"
+  own_simple_off: "Off"
+  own_field:
+    energy: "Energy"
+    encouragement: "Cheering on"
+    style: "Way of asking"
+    simple: "Simple speech"
   may_heading: "What an agent may do"
   may_help: "The game refuses the rest. Sending the player's yes or no always works. These hold for everything connected with this account's API keys, and not for people."
   may:
