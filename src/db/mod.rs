@@ -73,6 +73,12 @@ pub const AVATARS: Bucket = Bucket( "avatars" );
 pub const VOICE_SETTINGS: Bucket = Bucket( "voice_settings" );
 /// Yes or no answers, a record for each account and day.
 pub const VOICE_DAYS: Bucket = Bucket( "voice_days" );
+pub const CALL_SETTINGS: Bucket = Bucket( "call_settings" );
+/// The keys of the live call providers, sealed.
+pub const CALL_KEYS: Bucket = Bucket( "call_keys" );
+pub const CALL_CLIPS: Bucket = Bucket( "call_clips" );
+/// The sound of each clip, apart from it so that a list reads none.
+pub const CALL_SOUNDS: Bucket = Bucket( "call_sounds" );
 /// The registry of instances. Only `control.db` uses it.
 pub const INSTANCES: Bucket = Bucket( "instances" );
 
@@ -103,6 +109,10 @@ pub const BUCKETS: &[ Bucket ] = &[
 	AVATARS,
 	VOICE_SETTINGS,
 	VOICE_DAYS,
+	CALL_SETTINGS,
+	CALL_KEYS,
+	CALL_CLIPS,
+	CALL_SOUNDS,
 ];
 
 /// A record's key: an account id, or text (DATA-6).

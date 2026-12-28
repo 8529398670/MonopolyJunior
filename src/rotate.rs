@@ -39,6 +39,7 @@ pub fn sealed_fields() -> Vec<SealedField> {
 	fields.push( SealedField { bucket: crate::db::USERS , field: "totp_pending" , purpose: "totp" } );
 	fields.push( crate::models::webhooks::SEALED_FIELD );
 	fields.push( crate::models::files::SEALED_FIELD );
+	fields.push( crate::models::calls::SEALED_FIELD );
 	fields
 }
 

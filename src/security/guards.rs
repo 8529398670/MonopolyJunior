@@ -195,7 +195,8 @@ pub fn viewer_may_call( method: &str , path: &str ) -> bool {
 }
 
 /// What someone looking through a view link may not even read: the sign-in
-/// settings (AUTH-66), and direct messages, which are another person's too.
+/// settings (AUTH-66), direct messages, which are another person's too, and the
+/// recordings of live calls.
 const HIDDEN_FROM_VIEWS: &[ &str ] = &[
 	"/api/account/sessions",
 	"/api/bulk/account/sessions",
@@ -207,6 +208,7 @@ const HIDDEN_FROM_VIEWS: &[ &str ] = &[
 	"/api/keys",
 	"/api/bulk/keys",
 	"/api/conversations",
+	"/api/calls",
 ];
 
 fn view_link_may_call( method: &str , path: &str ) -> bool {

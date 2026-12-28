@@ -8,6 +8,7 @@ mod agent;
 mod api_keys;
 mod appearance;
 mod avatar;
+mod calls;
 mod changes;
 mod direct;
 mod files;

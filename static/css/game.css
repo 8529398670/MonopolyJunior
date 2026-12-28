@@ -242,6 +242,10 @@ g.tile-well .tile-price { text-anchor: start; }
 .choice-button .art { width: 2.2rem; height: 2.2rem; }
 /* Yes or no play. While a question is up, only it and the last line show. */
 /* The seconds to answer, typed on the Yes or no play screen. */
+.call-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+.call-bar[hidden] { display: none; }
+.call-status:empty { display: none; }
+.call-status { padding: 0.25rem 0.6rem; border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; font-size: 0.95rem; }
 .voice-seconds { width: 5rem; }
 .voice-panel { display: flex; flex-direction: column; align-items: center; gap: clamp(0.5rem, calc(var(--cell) * 0.2), 1.2rem); width: 100%; max-width: 40rem; padding: clamp(0.5rem, calc(var(--cell) * 0.2), 1.2rem); border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; }
 .voice-panel[hidden] { display: none; }

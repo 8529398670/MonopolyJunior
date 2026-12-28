@@ -2383,6 +2383,22 @@
             "maxLength": 300,
             "type": "string"
           },
+          "how": {
+            "description": "For the game's own page: how the answer came.",
+            "oneOf": [
+              {
+                "enum": [
+                  "tap",
+                  "words",
+                  "hidden"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "minLength": 1,
             "type": "string"

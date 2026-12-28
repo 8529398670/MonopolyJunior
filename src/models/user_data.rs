@@ -421,6 +421,13 @@ fn app_parts() -> Vec<Part> {
 		None,
 	) );
 	parts.push( Part::not_copied(
+		"calls",
+		"the recordings are of one person's own voice",
+		None,
+		None,
+		None,
+	) );
+	parts.push( Part::not_copied(
 		"play_settings",
 		"how the table looks and sounds is each account's own choice",
 		None,

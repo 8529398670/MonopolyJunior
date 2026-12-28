@@ -403,6 +403,12 @@
 												</div>
 											</div>
 											<button id="voice-tap" type="button" class="btn btn-light" data-i18n="voice.tap" hidden></button>
+											<!-- A live call (js/call.js). -->
+											<div id="call-bar" class="call-bar" role="group" data-i18n-attr="aria-label:call.heading" data-write hidden>
+												<button id="call-toggle" type="button" class="btn btn-light"><i class="bi bi-telephone-fill" aria-hidden="true"></i> <span id="call-label"></span></button>
+												<span id="call-status" class="call-status" role="status"></span>
+												<audio id="call-audio" autoplay playsinline></audio>
+											</div>
 											<button id="table-resume" type="button" class="btn btn-light" data-write data-i18n="table.resume" hidden></button>
 											<div id="table-card" class="surprise-card" hidden></div>
 											<div id="table-info" class="table-info card" role="dialog" aria-labelledby="table-info-name" hidden>
@@ -663,6 +669,76 @@
 							</div>
 							<div><button id="voice-try" type="button" class="btn btn-outline-secondary" data-i18n="voice.try"></button></div>
 							<p class="form-text mb-0" data-i18n="voice.pace_help"></p>
+						</div>
+					</section>
+					<!-- Live calls (js/call_settings.js). -->
+					<section class="card" id="call-card" hidden>
+						<div class="card-body d-flex flex-column gap-3">
+							<h3 class="card-title mb-0" data-i18n="call.heading"></h3>
+							<p class="mb-0" data-i18n="call.intro"></p>
+							<div>
+								<div class="voice-pace"><span id="call-provider-label" data-i18n="call.provider"></span><div id="call-provider" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-provider-label" aria-describedby="call-provider-help" data-write></div></div>
+								<div id="call-provider-help" class="form-text"></div>
+							</div>
+							<div id="call-keys" class="d-flex flex-column gap-3" data-write hidden>
+								<form id="call-key-openai-form" autocomplete="off">
+									<label for="call-key-openai" class="form-label" data-i18n="call.key_openai"></label>
+									<div class="input-group">
+										<input id="call-key-openai" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="call-key-openai-help" />
+										<button type="submit" class="btn btn-primary" data-i18n="call.key_save"></button>
+										<button id="call-key-openai-remove" type="button" class="btn btn-outline-secondary" data-i18n="call.key_remove" hidden></button>
+									</div>
+									<div id="call-key-openai-help" class="form-text" data-i18n="call.key_openai_help"></div>
+								</form>
+								<form id="call-key-gemini-form" autocomplete="off">
+									<label for="call-key-gemini" class="form-label" data-i18n="call.key_gemini"></label>
+									<div class="input-group">
+										<input id="call-key-gemini" class="form-control" type="password" maxlength="400" autocomplete="off" spellcheck="false" aria-describedby="call-key-gemini-help" />
+										<button type="submit" class="btn btn-primary" data-i18n="call.key_save"></button>
+										<button id="call-key-gemini-remove" type="button" class="btn btn-outline-secondary" data-i18n="call.key_remove" hidden></button>
+									</div>
+									<div id="call-key-gemini-help" class="form-text" data-i18n="call.key_gemini_help"></div>
+								</form>
+								<div class="form-text mt-0" data-i18n="call.keys_help"></div>
+							</div>
+							<div>
+								<div class="voice-pace"><span id="call-filter-label" data-i18n="call.filter"></span><div id="call-filter" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-filter-label" aria-describedby="call-filter-help" data-write></div></div>
+								<div id="call-filter-help" class="form-text"></div>
+							</div>
+							<div class="form-check form-switch" data-write>
+								<input id="call-keep" class="form-check-input" type="checkbox" role="switch" aria-describedby="call-keep-help" />
+								<label for="call-keep" class="form-check-label" data-i18n="call.keep"></label>
+								<div id="call-keep-help" class="form-text" data-i18n="call.keep_help"></div>
+							</div>
+							<div class="voice-pace">
+								<label for="call-minutes" data-i18n="call.minutes"></label>
+								<input id="call-minutes" class="form-control voice-seconds" type="number" min="5" max="120" step="5" inputmode="numeric" data-write />
+							</div>
+							<h4 class="fs-6 fw-semibold mb-0" data-i18n="call.device_heading"></h4>
+							<div class="voice-pace"><span id="call-device-label" data-i18n="call.device"></span><div id="call-device" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="call-device-label"></div></div>
+							<div class="voice-pace">
+								<label for="call-microphone" data-i18n="call.microphone"></label>
+								<select id="call-microphone" class="form-select w-auto mw-100"></select>
+							</div>
+							<div>
+								<button id="call-check" type="button" class="btn btn-outline-secondary" data-i18n="call.check"></button>
+								<div id="call-check-help" class="form-text" data-i18n="call.check_help"></div>
+								<div id="call-check-box" class="mt-2 d-flex flex-column gap-1" hidden>
+									<div id="call-check-name"></div>
+									<meter id="call-check-level" class="w-100" min="0" max="1" value="0" data-i18n-attr="aria-label:call.check_level"></meter>
+									<div id="call-check-count"></div>
+								</div>
+							</div>
+							<div id="call-unsupported" class="form-text text-danger-emphasis" data-i18n="call.unsupported" hidden></div>
+						</div>
+					</section>
+					<section class="card" id="call-clips-card" hidden>
+						<div class="card-body d-flex flex-column gap-2">
+							<h3 class="card-title mb-0" data-i18n="call.clips_heading"></h3>
+							<p class="mb-0" data-i18n="call.clips_help"></p>
+							<p id="call-score" class="fw-semibold mb-0"></p>
+							<audio id="call-clip-player" class="w-100" controls hidden></audio>
+							<ul id="call-clips" class="list-unstyled mb-0 d-flex flex-column gap-3"></ul>
 						</div>
 					</section>
 					<section class="card">
@@ -2019,6 +2095,11 @@
 	<script src="/js/direct.js"></script>
 	<script src="/js/play.js"></script>
 	<script src="/js/voice_settings.js"></script>
+	<script src="/js/call_sound.js"></script>
+	<script src="/js/call_openai.js"></script>
+	<script src="/js/call_gemini.js"></script>
+	<script src="/js/call.js"></script>
+	<script src="/js/call_settings.js"></script>
 	<script src="/js/voice.js"></script>
 	<script src="/js/games.js"></script>
 	<script src="/js/rules.js"></script>

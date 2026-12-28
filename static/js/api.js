@@ -99,6 +99,22 @@ const Api = {
 	voiceDay()                   { return this.request( "/api/voice/day" ); },
 	setVoiceStyle( change )      { return this.post( "/api/voice/style" , change ); },
 	voiceStarter( player )       { return this.request( "/api/voice/starter" + this.query( { player: player } ) ); },
+	// Live calls. A clip's body is its own bytes, as a picture's is.
+	calls()                      { return this.request( "/api/calls" ); },
+	setCalls( change )           { return this.post( "/api/calls" , change ); },
+	setCallKey( provider , key ) { return this.post( "/api/calls/keys" , { provider: provider , key: key } ); },
+	startCall( id , sdp )        { return this.gameDo( id , "call" , { sdp: sdp } ); },
+	hearClip( id , about , wav ) {
+		return this.request( this.gamePath( id ) + "/clip" + this.query( about ) , {
+			method: "POST",
+			headers: { "Content-Type": "application/octet-stream" , "X-CSRF-Token": this.csrfToken },
+			raw: wav,
+		} );
+	},
+	callClips()                  { return this.request( "/api/calls/clips" ); },
+	clipSound( id )              { return "/api/calls/clips/" + id + "/audio.wav"; },
+	markClip( id , mark )        { return this.post( "/api/calls/clips/" + id + "/mark" , { mark: mark } ); },
+	deleteClip( id )             { return this.post( "/api/calls/clips/" + id + "/delete" ); },
 	messages( id )               { return this.request( this.gamePath( id ) + "/messages" ); },
 
 	// People, their avatars, and direct messages. A picture's body is its own

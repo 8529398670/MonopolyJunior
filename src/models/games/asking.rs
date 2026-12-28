@@ -11,7 +11,7 @@ use crate::db::Tx;
 use crate::engine::{ self , Action , Phase , State , SystemDice };
 use crate::errors::{ Result , conflict , invalid_field };
 use crate::models::voice::style::RollNo;
-use crate::models::voice::{ self , Answer , Answerer , Entry , Mode };
+use crate::models::voice::{ self , Answer , Answerer , Entry , How , Mode };
 use crate::time::Time;
 
 /// Where a no to rolling may pause the game, the first one asks again and this
@@ -67,6 +67,7 @@ pub struct Reply<'a> {
 	pub heard: &'a str,
 	/// The question before it had "say yes" in it.
 	pub prompted: bool,
+	pub how: Option<How>,
 }
 
 /// `place_12` is the kind `place` at space 12.
@@ -215,6 +216,7 @@ fn entry( id: &str , reply: &Reply , answer: Answer ) -> Entry {
 		ms: reply.ms,
 		heard: reply.heard.to_string(),
 		prompted: reply.prompted,
+		how: reply.how,
 	}
 }
 
@@ -249,7 +251,7 @@ pub fn late_answer( tx: &Tx , id: &str , user_id: u64 , by_name: &str , yes: boo
 		game.make( seat , &wanted )
 	} )?;
 	let answer = if yes { Answer::LateYes } else { Answer::LateNo };
-	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 , heard: "" , prompted: false };
+	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 , heard: "" , prompted: false , how: None };
 	if !game.practice {
 		voice::record( tx , user_id , entry( id , &reply , answer ) )?;
 	}

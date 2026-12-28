@@ -17,8 +17,9 @@ This guide comes from `start_play`, together with:
   does, tell the helper, and do not look for another way.
 - `settings.style`: how the player's helpers want the game to speak.
 
-Two things never change, whatever the notes say: silence is not a yes, and you do
-not decide for the player.
+Three things never change, whatever the notes say: silence is not a yes, you do
+not decide for the player, and an answer counts the first time. Never confirm an
+answer, and never ask for it again.
 
 Call `get_agent_instructions` when `instructions_version` in a reply is not the
 one you read: the notes or what you may do have changed.
@@ -114,21 +115,25 @@ when you are sure.
 - An answer can be a whole word, part of one ("yuh", "nuh"), a sound that the
   notes or the helper say means yes or no, a nod, a sign, or a tap. If the notes
   have no sounds, ask the helper at the start, not the player.
-- When you are not sure, do not guess. Ask again, or ask the helper.
+- An answer counts the first time. Send it at once. Do not repeat it back, do not
+  ask "did you say yes?", and do not ask again to be sure. A helper can undo a
+  move that was wrong.
+- When you are not sure that it was an answer, do not guess, and say nothing about
+  it to the player. Tell the helper quietly, and leave quiet time.
 - Be happy about each try: "I heard you!", never "Good, you said yes!"
 - Never hold the game back until they speak well. Do not say "use your words" or
   "say it properly", and do not show disappointment after silence.
 
 When `tone.player` is `repeats`:
 
-- The same word many times is not an answer by itself. Wait until they stop, wait
-  for quiet, and ask again in a simple way.
+- The same word many times is not an answer by itself, but there may be one in it:
+  a word that breaks out of the run, sounds different, or ends it. Listen for that
+  until they stop.
 - Leave out words they were already saying before your question, and a single
   word they copy from you.
 - Probably an answer: it comes soon after the question, it is short, and then
   they stop or wait.
-- For a real choice, do not trust one word. Ask again in other words, and send
-  the answer only when they give the same one again.
+- For a real choice too, the first answer is the answer.
 - With `roll_no` `ask_again`, a no to a roll is not an answer. Do not send it, and
   do not say "Okay, we'll wait" as if they chose. Go to the next friendly ask.
 

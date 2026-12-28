@@ -10,7 +10,7 @@ use super::agent::{ GUIDE , starter_version };
 use super::games::{ GameOut , change , changed };
 use crate::db::Tx;
 use crate::engine::{ Phase , State };
-use crate::errors::{ Result , invalid_field };
+use crate::errors::{ Result , conflict , invalid_field };
 use crate::http::Ctx;
 use crate::logs::Kind;
 use crate::models::agent::{ May , Notes };
@@ -18,7 +18,7 @@ use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
 use crate::models::voice::style::{ clean_names , Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
 use crate::models::voice::words::{ self , Ask };
-use crate::models::voice::{ self , Answer , Answerer , Day , Heard , Mode , Pace , Settings , Step , Summary };
+use crate::models::voice::{ self , Answer , Answerer , Day , Heard , How , Mode , Pace , Settings , Step , Summary };
 use crate::models::{ Role , users };
 use crate::speakers::{ Place , Screen , Shows };
 use crate::tables;
@@ -277,6 +277,16 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 	Ok( out )
 }
 
+/// The words of the question that is open, for one who heard something after
+/// it, and whether the table is for practice.
+pub( super ) fn open_question( c: &Ctx , id: &str , user_id: u64 , version: u64 , action: &str ) -> Result<( String , bool )> {
+	let game = c.store()?.read( |tx| games::get( tx , id ) )?;
+	let out = questions_of( c , &game , user_id , None )?;
+	let question = out.questions.into_iter().next().filter( |question| version == out.version && question.action == action );
+	let question = question.ok_or_else( || conflict( "that question is not open any more" ) )?;
+	Ok( ( question.ask , game.practice ) )
+}
+
 fn you_of( state: &State , seat: usize ) -> You {
 	let player = &state.players[ seat ];
 	let spaces = state.park.spaces();
@@ -378,6 +388,9 @@ pub struct AnswerQuestionIn {
 	/// Whether the question before the answer had "say yes" in it.
 	#[field( default = false )]
 	pub prompted: bool,
+	/// For the game's own page: how the answer came.
+	#[field( omit , nullable )]
+	pub how: Option<How>,
 	/// Wait up to this many seconds, 0 to 50, for the next question to open, and answer as soon as one
 	/// does. Left out, an MCP tool waits 20 and anything else 0.
 	#[field( omit , nullable , minimum = 0 , maximum = 50 , error = "wait_seconds must be 0 to 50" )]
@@ -434,6 +447,7 @@ fn answer_question( c: &Ctx , input: AnswerQuestionIn ) -> Result<QuestionsOut> 
 			wording,
 			heard: input.heard.trim(),
 			prompted: input.prompted && answer == Answer::Yes,
+			how: input.how.filter( |_| answer != Answer::Silence ),
 		};
 		let done = asking::answer( tx , &input.id , user_id , reply )?;
 		by_game = done.by_game;

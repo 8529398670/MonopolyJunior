@@ -306,6 +306,16 @@ mod tests {
 	}
 
 	#[test]
+	fn an_answer_is_never_asked_for_again() {
+		assert!( GUIDE.contains( "an answer counts the first time" ) );
+		let text = [ GUIDE , STARTER ].join( "\n" ).replace( "\n  " , " " );
+		for old in [ "do not trust one word" , "same answer again." , "same one again" , "Ask again, or ask the helper" ] {
+			let said = text.replace( "Do not ask for the same answer again." , "" );
+			assert!( !said.contains( old ) , "{old}" );
+		}
+	}
+
+	#[test]
 	fn a_note_grows_by_lines() {
 		assert_eq!( with_line( "" , "mm" ) , "mm" );
 		assert_eq!( with_line( "mm" , "buh" ) , "mm\nbuh" );

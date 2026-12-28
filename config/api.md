@@ -20,6 +20,7 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Chat](#chat)
 - [Games](#games)
 - [Instances](#instances)
+- [Live calls](#live-calls)
 - [Messages](#messages)
 - [Yes or no play](#yes-or-no-play)
 - [Schemas](#schemas)
@@ -6252,6 +6253,265 @@ The disk, and each instance's share
 | `instances[].bytes` | integer | yes |  | Everything in the instance's folder: database, files and log. |
 | `instances[].iid` | string | yes |  |  |
 
+## Live calls
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| GET | [`/api/calls`](#get-apicalls) | See your call settings | browser session only, anyone signed in |
+| POST | [`/api/calls`](#post-apicalls) | Change your call settings | browser session only, anyone signed in |
+| GET | [`/api/calls/clips`](#get-apicallsclips) | List your clips | browser session only, anyone signed in |
+| GET | [`/api/calls/clips/{clip_id}/audio.wav`](#get-apicallsclipsclip_idaudiowav) | Hear a clip | browser session only, anyone signed in |
+| POST | [`/api/calls/clips/{clip_id}/delete`](#post-apicallsclipsclip_iddelete) | Delete a clip | browser session only, anyone signed in |
+| POST | [`/api/calls/clips/{clip_id}/mark`](#post-apicallsclipsclip_idmark) | Mark a clip | browser session only, anyone signed in |
+| POST | [`/api/calls/keys`](#post-apicallskeys) | Set a provider's key | browser session only, the owner |
+| POST | [`/api/games/{id}/call`](#post-apigamesidcall) | Start a live call | browser session only, anyone signed in |
+| POST | [`/api/games/{id}/clip`](#post-apigamesidclip) | Listen for a hidden answer | browser session only, anyone signed in |
+
+### GET /api/calls
+
+See your call settings
+
+Your live call settings, and which providers are ready.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `filter` | [`CallFilter`](#callfilter) | yes |  |  |
+| `keep_clips` | boolean | yes |  | Whether clips are kept for a helper to mark. Unmarked ones go after 30 days. |
+| `max_minutes` | integer | yes |  | A call ends by itself after this long. |
+| `may_set_keys` | boolean | yes |  | Whether you may set the keys: only the owner. |
+| `ok` | boolean | yes |  |  |
+| `provider` | [`CallProvider`](#callprovider) | yes |  |  |
+| `ready` | [`CallReady`](#callready) | yes |  |  |
+
+### POST /api/calls
+
+Change your call settings
+
+Change your live call settings; what is left out stays. A new filter works at once, also during a call.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `filter` | [`CallFilter`](#callfilter) | no |  |  |
+| `keep_clips` | boolean | no |  |  |
+| `max_minutes` | integer | no | 5 to 120 |  |
+| `provider` | [`CallProvider`](#callprovider) | no |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `filter` | [`CallFilter`](#callfilter) | yes |  |  |
+| `keep_clips` | boolean | yes |  | Whether clips are kept for a helper to mark. Unmarked ones go after 30 days. |
+| `max_minutes` | integer | yes |  | A call ends by itself after this long. |
+| `may_set_keys` | boolean | yes |  | Whether you may set the keys: only the owner. |
+| `ok` | boolean | yes |  |  |
+| `provider` | [`CallProvider`](#callprovider) | yes |  |  |
+| `ready` | [`CallReady`](#callready) | yes |  |  |
+
+### GET /api/calls/clips
+
+List your clips
+
+What was heard in your calls, for a helper to mark.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 401, 403, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `clips` | array of [`CallClip`](#callclip) | yes |  | The newest 100, newest first. |
+| `ok` | boolean | yes |  |  |
+| `score` | [`CallScore`](#callscore) | yes |  |  |
+
+### GET /api/calls/clips/{clip_id}/audio.wav
+
+Hear a clip
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `clip_id` | path | integer | yes | at least 1 |  |
+
+**Reply 200**: Mono, 16 bits, 16000 samples a second
+
+Text, as `audio/wav`.
+
+### POST /api/calls/clips/{clip_id}/delete
+
+Delete a clip
+
+Delete a clip now. It cannot be brought back.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `clip_id` | path | integer | yes | at least 1 |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/calls/clips/{clip_id}/mark
+
+Mark a clip
+
+Say what a clip was. A marked clip is kept, and is used as an example when the next ones are listened to. It changes nothing in a game.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `clip_id` | path | integer | yes | at least 1 |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `mark` | [`CallVerdict`](#callverdict) or null | yes |  | What it was, or null to take the mark away. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/calls/keys
+
+Set a provider's key
+
+Set or remove a provider's key. The provider is asked whether it knows a new one. Every account of this instance can then make calls with it.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, the owner |
+| Errors | 400, 403, 404, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `key` | string | yes | at most 500 characters | The provider's API key, or empty to remove the one that is there. It is never shown again. |
+| `provider` | [`CallProvider`](#callprovider) | yes |  |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `checked` | boolean | yes |  | Whether the provider said that it knows the key. false when it could not be asked. |
+| `ok` | boolean | yes |  |  |
+| `ready` | [`CallReady`](#callready) | yes |  |  |
+
+### POST /api/games/{id}/call
+
+Start a live call
+
+Start a live call for your seat at a table, with the provider in your settings. The sound goes between the browser and the provider; the key stays here.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `sdp` | string | yes |  | The browser's WebRTC offer. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+| `provider` | [`CallProvider`](#callprovider) | yes |  |  |
+| `sdp` | string | yes |  | The provider's WebRTC answer. |
+
+### POST /api/games/{id}/clip
+
+Listen for a hidden answer
+
+Listen for an answer in what the player said, all of it, with nothing filtered out. The body is a WAV file: mono, 16 bits, 16000 samples a second, at most 12 seconds. It changes nothing in the game. The csrf token goes in the X-CSRF-Token header.
+
+|  |  |
+|---|---|
+| Who may call | browser session only, anyone signed in |
+| Errors | 400, 401, 403, 404, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `id` | path | string | yes | at least 1 characters |  |
+| `version` | query | integer | no |  | The version of the question it came after. |
+| `move` | query | string | no |  |  |
+| `early` | query | boolean | no |  | Whether it began before the question was over. |
+| `X-CSRF-Token` | header | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Request body**
+
+Raw bytes, as `application/octet-stream`.
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `heard` | string | yes |  | The words heard, or empty. |
+| `ok` | boolean | yes |  |  |
+| `verdict` | [`CallVerdict`](#callverdict) or null | yes |  | What it holds, or null when nobody could listen. |
+
 ## Messages
 
 | Method | Path | Summary | Who may call |
@@ -6539,6 +6799,7 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `by` | string | yes | one of `player`, `assistant`, `game` | Who gave it: player, assistant for one who reports the player's own answer, or game for default. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `heard` | string | no | at most 300 characters; default `` | The words you heard, as you heard them, for the player's helpers. Up to 300 characters. |
+| `how` | [`VoiceHow`](#voicehow) or null | no |  | For the game's own page: how the answer came. |
 | `move` | string | yes |  | The move of the question being answered: the first of questions. |
 | `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
 | `prompted` | boolean | no | default `false` | Whether the question before the answer had "say yes" in it. |
@@ -7284,6 +7545,45 @@ String.
 | `reply` | object | no |  | When it worked: the route's own reply, if it has one. |
 | `request_id` | string | no |  | On a 5xx: the reference that finds this failure in the log. |
 | `status` | integer | no |  | When it failed: the status the route would have answered. |
+
+### CallClip
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `at` | string (date-time) | yes |  |  |
+| `heard` | string | yes |  |  |
+| `id` | integer | yes |  |  |
+| `kind` | string | yes |  | roll, buy or place. |
+| `mark` | [`CallVerdict`](#callverdict) or null | yes |  | What a helper says it was, or null. |
+| `ms` | integer | yes |  | How long it is, in milliseconds. |
+| `question` | string | yes |  | The question it came after. |
+| `verdict` | [`CallVerdict`](#callverdict) or null | yes |  | What was heard in it, or null when nobody listened. |
+
+### CallFilter
+
+String.
+
+### CallProvider
+
+String.
+
+### CallReady
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `gemini` | boolean | yes |  |  |
+| `openai` | boolean | yes |  |  |
+
+### CallScore
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `marked` | integer | yes |  |  |
+| `right` | integer | yes |  |  |
+
+### CallVerdict
+
+String.
 
 ### Conversation
 
@@ -8032,8 +8332,13 @@ String.
 | `answer` | [`VoiceAnswer`](#voiceanswer) | yes |  |  |
 | `at` | string (date-time) | yes |  |  |
 | `heard` | string | yes |  | What the agent heard, or empty when it did not say. |
+| `how` | [`VoiceHow`](#voicehow) or null | yes |  | How the answer came, or null when it is not known. |
 | `kind` | string | yes |  | roll, buy or place. |
 | `prompted` | boolean | yes |  | Whether the question before it had "say yes" in it. |
+
+### VoiceHow
+
+String.
 
 ### VoiceManner
 

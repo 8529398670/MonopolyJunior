@@ -334,6 +334,7 @@ const VoiceSettings = {
 			Dom.el( "span" , { text: I18n.get( "voice.heard.kind." + one.kind ) } ),
 			Dom.el( "strong" , { text: I18n.get( "voice.heard.answer." + one.answer ) } ),
 			...( one.heard ? [ Dom.el( "span" , { text: Words.fill( "voice.heard.quoted" , { heard: one.heard } ) } ) ] : [] ),
+			...( one.how === "words" || one.how === "hidden" ? [ Dom.el( "span" , { class: "badge text-bg-info" , text: I18n.get( "voice.heard.how." + one.how ) } ) ] : [] ),
 			...( one.prompted ? [ Dom.el( "span" , { class: "badge text-bg-secondary" , text: I18n.get( "voice.heard.prompted" ) } ) ] : [] ),
 		] } ) ) );
 	},

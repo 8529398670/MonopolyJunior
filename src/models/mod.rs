@@ -28,6 +28,7 @@ pub mod view_links;
 
 pub mod agent;
 pub mod appearance;
+pub mod calls;
 pub mod files;
 pub mod ip_names;
 pub mod invite_links;

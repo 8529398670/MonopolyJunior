@@ -339,6 +339,7 @@ pub fn delete( tx: &Tx , by: &By , user_id: u64 ) -> Result<Change> {
 	tx.delete( USERS , user_id )?;
 	super::avatar::forget( tx , user_id )?;
 	super::direct::account_gone( tx , user_id )?;
+	super::calls::account_gone( tx , user_id )?;
 	Ok( Change { after: before.clone() , before , ended } )
 }
 

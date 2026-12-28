@@ -513,6 +513,119 @@
         ],
         "type": "object"
       },
+      "CallClip": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "heard": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "description": "roll, buy or place.",
+            "type": "string"
+          },
+          "mark": {
+            "description": "What a helper says it was, or null.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ms": {
+            "description": "How long it is, in milliseconds.",
+            "type": "integer"
+          },
+          "question": {
+            "description": "The question it came after.",
+            "type": "string"
+          },
+          "verdict": {
+            "description": "What was heard in it, or null when nobody listened.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at",
+          "heard",
+          "id",
+          "kind",
+          "mark",
+          "ms",
+          "question",
+          "verdict"
+        ],
+        "type": "object"
+      },
+      "CallFilter": {
+        "enum": [
+          "everything",
+          "gentle",
+          "calm"
+        ],
+        "type": "string"
+      },
+      "CallProvider": {
+        "enum": [
+          "openai",
+          "gemini"
+        ],
+        "type": "string"
+      },
+      "CallReady": {
+        "properties": {
+          "gemini": {
+            "type": "boolean"
+          },
+          "openai": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "gemini",
+          "openai"
+        ],
+        "type": "object"
+      },
+      "CallScore": {
+        "properties": {
+          "marked": {
+            "type": "integer"
+          },
+          "right": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "marked",
+          "right"
+        ],
+        "type": "object"
+      },
+      "CallVerdict": {
+        "enum": [
+          "yes",
+          "no",
+          "not_an_answer",
+          "unsure"
+        ],
+        "type": "string"
+      },
       "Conversation": {
         "properties": {
           "can_write": {
@@ -3404,6 +3517,17 @@
             "description": "What the agent heard, or empty when it did not say.",
             "type": "string"
           },
+          "how": {
+            "description": "How the answer came, or null when it is not known.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VoiceHow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "description": "roll, buy or place.",
             "type": "string"
@@ -3417,10 +3541,19 @@
           "answer",
           "at",
           "heard",
+          "how",
           "kind",
           "prompted"
         ],
         "type": "object"
+      },
+      "VoiceHow": {
+        "enum": [
+          "tap",
+          "words",
+          "hidden"
+        ],
+        "type": "string"
       },
       "VoiceManner": {
         "enum": [
@@ -12375,6 +12508,565 @@
       },
       "x-feature": "files"
     },
+    "/api/calls": {
+      "get": {
+        "description": "Your live call settings, and which providers are ready.",
+        "operationId": "get_api_calls",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "filter": {
+                      "$ref": "#/components/schemas/CallFilter"
+                    },
+                    "keep_clips": {
+                      "description": "Whether clips are kept for a helper to mark. Unmarked ones go after 30 days.",
+                      "type": "boolean"
+                    },
+                    "max_minutes": {
+                      "description": "A call ends by itself after this long.",
+                      "type": "integer"
+                    },
+                    "may_set_keys": {
+                      "description": "Whether you may set the keys: only the owner.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "$ref": "#/components/schemas/CallProvider"
+                    },
+                    "ready": {
+                      "$ref": "#/components/schemas/CallReady"
+                    }
+                  },
+                  "required": [
+                    "filter",
+                    "keep_clips",
+                    "max_minutes",
+                    "may_set_keys",
+                    "ok",
+                    "provider",
+                    "ready"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "See your call settings",
+        "tags": [
+          "Live calls"
+        ]
+      },
+      "post": {
+        "description": "Change your live call settings; what is left out stays. A new filter works at once, also during a call.",
+        "operationId": "post_api_calls",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "filter": {
+                    "$ref": "#/components/schemas/CallFilter"
+                  },
+                  "keep_clips": {
+                    "type": "boolean"
+                  },
+                  "max_minutes": {
+                    "maximum": 120,
+                    "minimum": 5,
+                    "type": "integer"
+                  },
+                  "provider": {
+                    "$ref": "#/components/schemas/CallProvider"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "filter": {
+                      "$ref": "#/components/schemas/CallFilter"
+                    },
+                    "keep_clips": {
+                      "description": "Whether clips are kept for a helper to mark. Unmarked ones go after 30 days.",
+                      "type": "boolean"
+                    },
+                    "max_minutes": {
+                      "description": "A call ends by itself after this long.",
+                      "type": "integer"
+                    },
+                    "may_set_keys": {
+                      "description": "Whether you may set the keys: only the owner.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "$ref": "#/components/schemas/CallProvider"
+                    },
+                    "ready": {
+                      "$ref": "#/components/schemas/CallReady"
+                    }
+                  },
+                  "required": [
+                    "filter",
+                    "keep_clips",
+                    "max_minutes",
+                    "may_set_keys",
+                    "ok",
+                    "provider",
+                    "ready"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change your call settings",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
+    "/api/calls/clips": {
+      "get": {
+        "description": "What was heard in your calls, for a helper to mark.",
+        "operationId": "get_api_calls_clips",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "clips": {
+                      "description": "The newest 100, newest first.",
+                      "items": {
+                        "$ref": "#/components/schemas/CallClip"
+                      },
+                      "type": "array"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "score": {
+                      "$ref": "#/components/schemas/CallScore"
+                    }
+                  },
+                  "required": [
+                    "clips",
+                    "ok",
+                    "score"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List your clips",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
+    "/api/calls/clips/{clip_id}/audio.wav": {
+      "get": {
+        "operationId": "get_api_calls_clips_clip_id_audio_wav",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Mono, 16 bits, 16000 samples a second"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Hear a clip",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
+    "/api/calls/clips/{clip_id}/delete": {
+      "post": {
+        "description": "Delete a clip now. It cannot be brought back.",
+        "operationId": "post_api_calls_clips_clip_id_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Delete a clip",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
+    "/api/calls/clips/{clip_id}/mark": {
+      "post": {
+        "description": "Say what a clip was. A marked clip is kept, and is used as an example when the next ones are listened to. It changes nothing in a game.",
+        "operationId": "post_api_calls_clips_clip_id_mark",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clip_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "mark": {
+                    "description": "What it was, or null to take the mark away.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/CallVerdict"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "mark"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Mark a clip",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
+    "/api/calls/keys": {
+      "post": {
+        "description": "Set or remove a provider's key. The provider is asked whether it knows a new one. Every account of this instance can then make calls with it.",
+        "operationId": "post_api_calls_keys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The provider's API key, or empty to remove the one that is there. It is never shown again.",
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "provider": {
+                    "$ref": "#/components/schemas/CallProvider"
+                  }
+                },
+                "required": [
+                  "key",
+                  "provider"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "checked": {
+                      "description": "Whether the provider said that it knows the key. false when it could not be asked.",
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "ready": {
+                      "$ref": "#/components/schemas/CallReady"
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "ok",
+                    "ready"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Set a provider's key",
+        "tags": [
+          "Live calls"
+        ],
+        "x-required-role": "owner"
+      }
+    },
     "/api/changes": {
       "get": {
         "operationId": "get_api_changes",
@@ -14378,6 +15070,17 @@
                     "maxLength": 300,
                     "type": "string"
                   },
+                  "how": {
+                    "description": "For the game's own page: how the answer came.",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/VoiceHow"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "move": {
                     "description": "The move of the question being answered: the first of questions.",
                     "type": "string"
@@ -15118,6 +15821,106 @@
         ]
       }
     },
+    "/api/games/{id}/call": {
+      "post": {
+        "description": "Start a live call for your seat at a table, with the provider in your settings. The sound goes between the browser and the provider; the key stays here.",
+        "operationId": "post_api_games_id_call",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "sdp": {
+                    "description": "The browser's WebRTC offer.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "sdp"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "provider": {
+                      "$ref": "#/components/schemas/CallProvider"
+                    },
+                    "sdp": {
+                      "description": "The provider's WebRTC answer.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "provider",
+                    "sdp"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Start a live call",
+        "tags": [
+          "Live calls"
+        ]
+      }
+    },
     "/api/games/{id}/character": {
       "post": {
         "description": "Choose who you play as, before the game starts. No two players can be the same.",
@@ -15248,6 +16051,132 @@
         "summary": "Choose your character",
         "tags": [
           "Games"
+        ]
+      }
+    },
+    "/api/games/{id}/clip": {
+      "post": {
+        "description": "Listen for an answer in what the player said, all of it, with nothing filtered out. The body is a WAV file: mono, 16 bits, 16000 samples a second, at most 12 seconds. It changes nothing in the game. The csrf token goes in the X-CSRF-Token header.",
+        "operationId": "post_api_games_id_clip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version of the question it came after.",
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "move",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether it began before the question was over.",
+            "in": "query",
+            "name": "early",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "From GET /api/me. Browser sessions only.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "heard": {
+                      "description": "The words heard, or empty.",
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "verdict": {
+                      "description": "What it holds, or null when nobody could listen.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/CallVerdict"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "heard",
+                    "ok",
+                    "verdict"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Listen for a hidden answer",
+        "tags": [
+          "Live calls"
         ]
       }
     },
@@ -26531,6 +27460,9 @@
     },
     {
       "name": "Instances"
+    },
+    {
+      "name": "Live calls"
     },
     {
       "name": "Messages"

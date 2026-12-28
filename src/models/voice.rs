@@ -83,6 +83,17 @@ pub enum Answerer {
 	Game,
 }
 
+/// How the game got an answer.
+#[schema( name = "VoiceHow" )]
+pub enum How {
+	/// A tap, or a key.
+	Tap,
+	/// A clear word in a live call.
+	Words,
+	/// Found in repeated words, in a live call.
+	Hidden,
+}
+
 #[schema( name = "VoiceAnswer" )]
 pub enum Answer {
 	Yes,
@@ -153,6 +164,9 @@ pub struct Entry {
 	/// The question before it had "say yes" in it.
 	#[serde( default )]
 	pub prompted: bool,
+	/// How it came, when the page said so.
+	#[serde( default )]
+	pub how: Option<How>,
 }
 
 #[derive( Debug , Clone , Default , Serialize , Deserialize )]
@@ -209,6 +223,8 @@ pub struct Heard {
 	pub heard: String,
 	/// Whether the question before it had "say yes" in it.
 	pub prompted: bool,
+	/// How the answer came, or null when it is not known.
+	pub how: Option<How>,
 }
 
 impl Answer {
@@ -436,7 +452,7 @@ impl Day {
 			.rev()
 			.filter( |entry| !entry.heard.is_empty() || entry.prompted )
 			.take( HEARD )
-			.map( |entry| Heard { at: entry.at , kind: entry.kind.clone() , answer: entry.answer , heard: entry.heard.clone() , prompted: entry.prompted } )
+			.map( |entry| Heard { at: entry.at , kind: entry.kind.clone() , answer: entry.answer , heard: entry.heard.clone() , prompted: entry.prompted , how: entry.how } )
 			.collect();
 		rows.reverse();
 		rows
@@ -496,8 +512,14 @@ pub fn record( tx: &Tx , user_id: u64 , entry: Entry ) -> Result<()> {
 mod tests {
 	use super::*;
 
+	#[test]
+	fn an_answer_from_before_calls_still_loads() {
+		let old = r#"{"at":"2026-12-01T10:00:00Z","game":"g","kind":"roll","wording":1,"answer":"yes","by":"player","ms":900}"#;
+		assert_eq!( serde_json::from_str::<Entry>( old ).unwrap().how , None );
+	}
+
 	fn entry( answer: Answer , ms: Option<u32> ) -> Entry {
-		Entry { at: Time::now() , game: "g".into() , kind: "roll".into() , wording: 1 , answer , by: Answerer::Player , ms , heard: String::new() , prompted: false }
+		Entry { at: Time::now() , game: "g".into() , kind: "roll".into() , wording: 1 , answer , by: Answerer::Player , ms , heard: String::new() , prompted: false , how: None }
 	}
 
 	fn day( entries: Vec<Entry> ) -> Day {

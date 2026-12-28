@@ -14,6 +14,8 @@ const Voice = {
 	// Whether this browser asks out loud.
 	aloud: false,
 	speaks: false,
+	// A live call has ended by itself: this page speaks in its place.
+	standIn: false,
 	// Goes up to stop whatever is being asked.
 	run: 0,
 	// The table's id, version and rev last looked at, and the question they gave.
@@ -24,6 +26,9 @@ const Voice = {
 	heard: null,
 	heardAt: null,
 	askedAt: 0,
+	// When the open question was first asked, from its first word to its last, and
+	// when its latest ask ended.
+	asking: null,
 	// Whether the question asked last had "say yes" in it.
 	prompted: false,
 	sending: false,
@@ -68,6 +73,7 @@ const Voice = {
 
 	setAloud( on ) {
 		this.aloud = on;
+		this.standIn = false;
 		try { window.localStorage.setItem( this.key , on ? "on" : "off" ); } catch ( error ) { /* this visit only */ }
 		this.again();
 	},
@@ -86,12 +92,18 @@ const Voice = {
 		this.update();
 	},
 
+	// Cuts off whatever is being said.
+	hush() {
+		Speech.stop();
+		Call.hush();
+	},
+
 	stop() {
 		this.run += 1;
 		this.out = this.late = null;
 		this.seen = this.signature = "";
 		this.heard = null;
-		Speech.stop();
+		this.hush();
 		this.release();
 		this.render();
 	},
@@ -109,6 +121,7 @@ const Voice = {
 		if ( Table.running ) return;
 		if ( this.heardAt !== game.id ) {
 			this.heard = this.out = this.late = null;
+			this.standIn = false;
 			this.heardAt = game.id;
 		}
 		const seen = [ game.id , Table.live.version , game.rev ].join( "|" );
@@ -153,7 +166,7 @@ const Voice = {
 		this.run += 1;
 		this.out = null;
 		this.seen = this.signature = "";
-		Speech.stop();
+		this.hush();
 		this.render();
 	},
 
@@ -163,6 +176,9 @@ const Voice = {
 		const first = this.heard == null;
 		this.out = out;
 		this.askedAt = 0;
+		// Asked before, by a call that has ended: an answer to it still counts.
+		const question = out.questions[ 0 ];
+		if ( this.asking && !( question && this.asking.game === Table.game.id && this.asking.version === out.version && this.asking.move === question.move ) ) this.asking = null;
 		if ( out.state === "ask" ) this.late = null;
 		this.render();
 		if ( !( await this.claim() ) || gone() ) return;
@@ -178,26 +194,63 @@ const Voice = {
 		if ( out.state === "default" ) await this.send( "default" , out.default );
 		if ( out.state !== "ask" ) return;
 
-		await this.wait( out.ask_after_ms );
-		const question = out.questions[ 0 ];
+		await this.listen( out.ask_after_ms , gone );
 		const asks = [ { text: question.ask , prompts_yes: question.prompts_yes } , ...question.other_asks ];
 		// A helper may take the time limit away while a question is open.
 		const forever = () => this.settings.pace.mode === "no_limit";
 		for ( let count = 0; forever() || count < ( out.pace.asks || 2 ); count += 1 ) {
 			if ( gone() ) return;
 			const ask = asks[ count % asks.length ];
+			await Call.quiet( gone );
+			if ( gone() ) return;
 			this.point( question );
+			if ( !this.asking ) {
+				this.asking = { game: Table.game.id , version: out.version , move: question.move , began: Date.now() , ended: 0 };
+				CallSound.fresh();
+			}
 			await this.say( ( count === 1 ? question.reason + " " : "" ) + ask.text , gone );
 			if ( gone() ) return;
 			this.prompted = ask.prompts_yes;
 			this.askedAt = Date.now();
+			if ( !this.asking.ended ) this.asking.ended = this.askedAt;
+			this.asking.latest = this.askedAt;
 			this.claim( question );
-			await this.wait( forever() ? Math.min( out.pace.wait_ms * Math.pow( 1.5 , count ) , Math.max( this.quietMs , out.pace.wait_ms ) ) : out.pace.wait_ms );
+			await this.listen( forever() ? Math.min( out.pace.wait_ms * Math.pow( 1.5 , count ) , Math.max( this.quietMs , out.pace.wait_ms ) ) : out.pace.wait_ms , gone );
 		}
 		if ( !gone() ) await this.send( "default" , question.move );
 	},
 
 	wait( ms ) { return new Promise( ( resolve ) => window.setTimeout( resolve , ms ) ); },
+
+	// Gives the player time. During a call it does not pass while there is sound or
+	// something is being listened to, and some quiet always comes after that.
+	async listen( ms , gone ) {
+		let left = ms;
+		while ( !gone() && ( left > 0 || Call.holds() ) ) {
+			const step = Call.live() || Call.holds() ? 100 : left;
+			await this.wait( step );
+			left = Call.holds() ? Math.max( left , Math.min( ms , 4000 ) ) : left - step;
+		}
+	},
+
+	// The question the player may be answering now, for js/call.js.
+	asked() { return this.late ? this.late.asking : this.asking; },
+	isOpen( asked ) {
+		if ( this.sending || !asked || !this.shows() ) return false;
+		return this.late ? asked === this.late.asking : asked === this.asking && this.out.version === asked.version;
+	},
+
+	// An answer heard in a call. A no to a roll that changes nothing is not sent:
+	// the next ask comes in its own time.
+	hear( answer , asked , more ) {
+		if ( !this.isOpen( asked ) ) return;
+		if ( this.late ) {
+			this.sendLate( answer );
+			return;
+		}
+		if ( answer === "no" && asked.move === "roll" && this.out.tone.roll_no === "ask_again" ) return;
+		this.send( answer , asked.move , more );
+	},
 
 	// Says a text once what is being said is done, unless it is out of date by
 	// then. In simple speech each sentence has a pause after it.
@@ -206,6 +259,12 @@ const Voice = {
 		this.saying = this.saying.then( async () => {
 			if ( gone && gone() ) return;
 			if ( started ) started();
+			if ( Call.live() ) {
+				await Call.quiet( gone || ( () => false ) );
+				if ( gone && gone() ) return;
+				await Call.say( text.trim() , this.settings.pace.speech_rate );
+				return;
+			}
 			const simple = this.out ? this.out.tone.simple : this.settings.style.simple;
 			const parts = simple ? text.trim().split( /(?<=[.!?])\s+/ ) : [ text ];
 			for ( let at = 0; at < parts.length; at += 1 ) {
@@ -225,7 +284,8 @@ const Voice = {
 
 	// Asks to be the page that speaks; asked is a question just finished.
 	async claim( asked ) {
-		if ( !this.aloud || !Speech.supported() || !Speech.unlocked || !this.active() ) {
+		const canSpeak = Call.live() || ( ( this.aloud || this.standIn ) && Speech.supported() && Speech.unlocked );
+		if ( !canSpeak || !this.active() ) {
 			this.release();
 			return false;
 		}
@@ -243,7 +303,7 @@ const Voice = {
 
 	// Keeps the voice, or takes it over from a page that has gone.
 	async renew() {
-		if ( this.sending || !this.aloud || !this.active() ) return;
+		if ( this.sending || !( this.aloud || this.standIn || Call.live() ) || !this.active() ) return;
 		const had = this.speaks;
 		if ( await this.claim() && !had ) this.again();
 	},
@@ -261,24 +321,28 @@ const Voice = {
 		return true;
 	},
 
-	async send( answer , move ) {
+	async send( answer , move , more ) {
 		if ( this.sending || !this.out ) return;
 		const question = this.out.questions[ 0 ];
 		const askedAt = this.askedAt;
+		const asking = this.asking;
+		// What is still being said belongs to this answer, not to the next question.
+		this.asking = null;
 		const id = Table.game.id;
 		this.run += 1;
 		this.sending = true;
-		if ( answer !== "default" ) Speech.stop();
+		if ( answer !== "default" ) this.hush();
 		this.render();
 		try {
 			const body = { version: this.out.version , move: move , answer: answer , by: answer === "default" ? "game" : "player" };
 			if ( answer !== "default" ) body.ms = askedAt ? Date.now() - askedAt : 0;
+			if ( answer !== "default" ) Object.assign( body , { how: "tap" } , more );
 			if ( answer === "yes" ) body.prompted = askedAt > 0 && this.prompted;
 			const out = await Api.gameDo( id , "answer" , body );
 			// Only the page that speaks has asked, and answers in words.
 			if ( this.speaks ) this.say( out.praise , () => !this.active() );
 			this.say( out.said , () => !this.active() );
-			this.keepLate( answer === "default" ? question : null , askedAt );
+			this.keepLate( answer === "default" ? question : null , askedAt , asking );
 		} catch ( error ) {
 			// Answered somewhere else meanwhile: the newer table has the next question.
 			if ( error.status !== 409 ) App.showError( error.message );
@@ -287,10 +351,11 @@ const Voice = {
 	},
 
 	// The buttons stay up for a while after the game moved by itself.
-	keepLate( question , askedAt ) {
-		this.late = question ? { question: question , askedAt: askedAt } : null;
+	keepLate( question , askedAt , asking ) {
+		this.late = question ? { question: question , askedAt: askedAt , asking: asking } : null;
 		const late = this.late;
-		if ( late ) window.setTimeout( () => {
+		if ( late ) window.setTimeout( async () => {
+			await Call.quiet( () => this.late !== late );
 			if ( this.late !== late ) return;
 			this.late = null;
 			this.render();
@@ -302,7 +367,7 @@ const Voice = {
 		this.late = null;
 		this.sending = true;
 		this.run += 1;
-		Speech.stop();
+		this.hush();
 		try {
 			await Api.gameDo( Table.game.id , "late-answer" , { answer: answer , by: "player" , ms: Date.now() - late.askedAt } );
 		} catch ( error ) {

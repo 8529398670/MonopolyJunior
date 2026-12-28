@@ -107,6 +107,7 @@ struct Counts {
 	challenges: usize,
 	webhook_rows: usize,
 	games: usize,
+	clips: usize,
 }
 
 impl Counts {
@@ -120,6 +121,7 @@ impl Counts {
 		self.challenges += other.challenges;
 		self.webhook_rows += other.webhook_rows;
 		self.games += other.games;
+		self.clips += other.clips;
 	}
 
 	fn note( &self ) -> String {
@@ -132,6 +134,7 @@ impl Counts {
 			format!( ", {} challenges" , self.challenges ),
 			format!( ", {} webhook rows" , self.webhook_rows ),
 			format!( ", {} games" , self.games ),
+			format!( ", {} clips" , self.clips ),
 		];
 		note.extend( more );
 		note
@@ -167,6 +170,7 @@ fn purge_store( store: &Store ) -> Result<Counts> {
 		challenges: step( "challenges" , &crate::models::two_factor::purge ),
 		webhook_rows: step( "webhook rows" , &crate::models::webhooks::purge ),
 		games: step( "games" , &crate::models::games::purge ),
+		clips: step( "clips" , &crate::models::calls::purge ),
 		..Counts::default()
 	};
 	if problems.is_empty() { Ok( counts ) } else { Err( anyhow::anyhow!( problems.join( "; " ) ) ) }

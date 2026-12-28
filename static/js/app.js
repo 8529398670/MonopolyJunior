@@ -338,7 +338,8 @@ const App = {
 			Play.init( me );
 			PlaySettings.init( me );
 			VoiceSettings.init();
-			loading.push( Voice.init( me ) );
+			CallSettings.init();
+			loading.push( Voice.init( me ).then( () => Call.init() ) );
 			loading.push( Games.init( me ) );
 			Rules.init();
 		} else {

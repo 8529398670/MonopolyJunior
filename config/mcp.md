@@ -1023,6 +1023,7 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `answer` | string | yes | one of `yes`, `no`, `default` | yes, no, or default for the default move after silence. Silence is not a yes. |
 | `by` | string | yes | one of `player`, `assistant`, `game` | Who gave it: player, assistant for one who reports the player's own answer, or game for default. |
 | `heard` | string | no | at most 300 characters; default `` | The words you heard, as you heard them, for the player's helpers. Up to 300 characters. |
+| `how` | string or null | no | one of `tap`, `words`, `hidden` | For the game's own page: how the answer came. |
 | `id` | string | yes | at least 1 characters |  |
 | `move` | string | yes |  | The move of the question being answered: the first of questions. |
 | `ms` | integer or null | no |  | How long the player took from the end of the question, in milliseconds, when you know it. |
