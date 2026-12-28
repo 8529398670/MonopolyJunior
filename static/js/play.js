@@ -34,6 +34,11 @@ const Play = {
 			this.renderPlayers();
 		} );
 		window.addEventListener( "nav" , () => this.onNav() );
+		// A device that slept, or was in another app, may have lost its stream
+		// without the browser saying so.
+		document.addEventListener( "visibilitychange" , () => {
+			if ( !document.hidden && this.game && Nav.current() === "play" ) this.load();
+		} );
 	},
 
 	onNav() {

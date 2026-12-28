@@ -103,8 +103,10 @@ const Voice = {
 			if ( this.out || this.speaks ) this.stop();
 			return;
 		}
-		if ( Table.running || this.sending ) return;
+		if ( this.sending ) return;
 		const game = Table.game;
+		if ( this.answered( game ) ) this.withdraw();
+		if ( Table.running ) return;
 		if ( this.heardAt !== game.id ) {
 			this.heard = this.out = this.late = null;
 			this.heardAt = game.id;
@@ -122,14 +124,37 @@ const Voice = {
 		}
 		if ( seen !== this.seen || !this.active() ) return;
 		if ( out.version !== Table.live.version ) {
-			// It has moved on since: the newer table is on its way here.
+			// It has moved on since. The nudge about it may have been lost, so the
+			// newer table is fetched rather than waited for.
 			this.seen = "";
+			if ( out.version > Table.live.version ) Play.load();
 			return;
+		}
+		if ( this.late && !out.late_move ) {
+			// The late answer has come from somewhere else, or is of no use now.
+			this.late = null;
+			this.render();
 		}
 		const signature = [ game.id , out.version , out.state , out.questions.length ? out.questions[ 0 ].move + out.questions[ 0 ].ask : "" , out.ask_after_ms > 0 ].join( "|" );
 		if ( signature === this.signature ) return;
 		this.signature = signature;
 		this.begin( out );
+	},
+
+	// Whether the open question was settled somewhere else, by an agent or on
+	// another page: the table has moved on from the one it was asked about.
+	answered( game ) {
+		return Boolean( this.out && this.out.state === "ask" && ( this.heardAt !== game.id || this.out.version !== Table.live.version ) );
+	},
+
+	// Takes the open question away at once, not after the board has shown the
+	// move, and stops asking it.
+	withdraw() {
+		this.run += 1;
+		this.out = null;
+		this.seen = this.signature = "";
+		Speech.stop();
+		this.render();
 	},
 
 	async begin( out ) {
