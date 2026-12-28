@@ -318,6 +318,14 @@ backups:
 metrics:
   enabled: true                    # [live]
 
+# Live voice calls. A key set here works in every instance, before one saved on
+# the Yes or no play screen. Everyone with an account can then make calls with
+# it. The Settings screen says only whether a key is set.
+calls:
+  openai_key: ""                   # [live]
+  # Use a key from a project with billing: Google may use free-tier audio.
+  gemini_key: ""                   # [live]
+
 # Events sent to the endpoints on the owner's Webhooks screen.
 webhooks:
   # false hides the screen, makes its routes answer 404, queues no new events

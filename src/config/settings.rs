@@ -153,9 +153,9 @@ pub fn snapshot( live: &Live ) -> Result<SettingsSnapshot> {
 							pending_restart: key.apply == Apply::Restart
 								&& !pinned
 								&& value != booted,
-							running: booted.to_json(),
+							running: shown( key.is_secret() , booted ),
 							kind: key.kind.name().into(),
-							value: value.to_json(),
+							value: shown( key.is_secret() , value ),
 						}
 					} )
 					.collect(),
@@ -173,6 +173,14 @@ pub fn snapshot( live: &Live ) -> Result<SettingsSnapshot> {
 			version: version_of( &text ),
 		} )
 	} )
+}
+
+/// A value as the form gets it: of a secret, only that there is one.
+fn shown( is_secret: bool , value: &SettingValue ) -> Value {
+	match value {
+		SettingValue::Text( text ) if is_secret && !text.is_empty() => Value::from( "(set)" ),
+		_ => value.to_json(),
+	}
 }
 
 /// Set when the file has to be rewritten in place (CFG-36).
@@ -268,7 +276,7 @@ pub fn change( live: &Live , input: &SettingsInput ) -> Result<SettingsResult> {
 					.into() );
 			};
 			if key.file_only() {
-				return Err( forbidden( code::FILE_ONLY , format!( "{path} names a path: change it in config.yaml by hand" ) ).into() );
+				return Err( forbidden( code::FILE_ONLY , format!( "{path} can only be changed in config.yaml by hand" ) ).into() );
 			}
 			if IN_CONTAINER && key.locked_in_container() {
 				return Err( forbidden( code::LOCKED , format!( "{path} is fixed by the container and cannot be changed here" ) ).into() );
@@ -445,6 +453,14 @@ mod tests {
 		assert_eq!( ( refusal.status , refusal.code ) , ( 409 , Some( code::CHANGED ) ) );
 		assert_eq!( refusal.extra[ "version" ] , json!( version_of( &edited ) ) );
 		assert_eq!( std::fs::read_to_string( &path ).unwrap() , edited );
+	}
+
+	#[test]
+	fn a_providers_key_is_never_shown() {
+		let secret = SettingValue::Text( "sk-something".into() );
+		assert_eq!( shown( true , &secret ) , json!( "(set)" ) );
+		assert_eq!( shown( true , &SettingValue::Text( String::new() ) ) , json!( "" ) );
+		assert!( Schema::embedded().keys().filter( |key| key.path.starts_with( "calls." ) ).all( |key| key.file_only() && key.is_secret() ) );
 	}
 
 	#[test]

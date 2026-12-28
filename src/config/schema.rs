@@ -46,13 +46,15 @@ impl Apply {
 	}
 }
 
-/// Keys that name a path: the Settings screen refuses them (CFG-33).
+/// Keys that name a path, and keys that are secrets: the Settings screen refuses them (CFG-33).
 pub const FILE_ONLY: &[ &str ] = &[
 	"server.app_dir",
 	"server.static_dir",
 	"server.language_file",
 	"docker.data_dir",
 	"build.output_dir",
+	"calls.openai_key",
+	"calls.gemini_key",
 ];
 
 /// Keys the container image pins (CFG-34, CFG-50).
@@ -79,6 +81,11 @@ pub struct KeySchema {
 }
 
 impl KeySchema {
+	/// A provider's key: no screen or reply shows it.
+	pub fn is_secret( &self ) -> bool {
+		self.path.starts_with( "calls." )
+	}
+
 	pub fn file_only( &self ) -> bool {
 		FILE_ONLY.contains( &self.path.as_str() )
 	}

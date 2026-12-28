@@ -43,7 +43,20 @@ pub struct CallsOut {
 }
 
 fn ready( c: &Ctx ) -> Result<Ready> {
-	c.store()?.read( |tx| Ok( Ready { openai: calls::has_key( tx , Provider::OpenAi )? , gemini: calls::has_key( tx , Provider::Gemini )? } ) )
+	Ok( Ready { openai: key_for( c , Provider::OpenAi )?.is_some() , gemini: key_for( c , Provider::Gemini )?.is_some() } )
+}
+
+/// The key in config.yaml, which every instance uses, or this instance's own.
+fn key_for( c: &Ctx , provider: Provider ) -> Result<Option<String>> {
+	let config = c.config();
+	let set = match provider {
+		Provider::OpenAi => &config.calls.openai_key,
+		Provider::Gemini => &config.calls.gemini_key,
+	};
+	if let Ok( key ) = calls::clean_key( set ) {
+		return Ok( Some( key ) );
+	}
+	c.store()?.read( |tx| calls::key( tx , provider ) )
 }
 
 fn calls_out( c: &Ctx , settings: Settings ) -> Result<CallsOut> {
@@ -180,7 +193,7 @@ fn start_call( c: &Ctx , input: StartCallIn ) -> Result<StartCallOut> {
 		return Err( conflict( "you are not playing at this table" ).into() );
 	}
 	let provider = settings.provider;
-	let key = c.store()?.read( |tx| calls::key( tx , provider ) )?;
+	let key = key_for( c , provider )?;
 	let key = key.ok_or_else( || conflict( "this provider has no key yet: the owner sets it on the Yes or no play screen" ) )?;
 	let text = {
 		let actor = c.actor()?;
@@ -234,7 +247,7 @@ fn hear_clip( c: &Ctx , input: HearClipIn ) -> Result<HearClipOut> {
 	let ( settings , examples , style ) = store.read( |tx| {
 		Ok( ( calls::settings( tx , user_id )? , calls::examples( tx , user_id )? , voice::settings( tx , user_id )?.style_at( &input.id ) ) )
 	} )?;
-	let key = c.store()?.read( |tx| calls::key( tx , Provider::OpenAi ) )?;
+	let key = key_for( c , Provider::OpenAi )?;
 	let ( notes , account ) = {
 		let actor = c.actor()?;
 		( actor.user.agent.notes.clone() , actor.user.display_name.clone() )

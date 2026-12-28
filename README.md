@@ -92,6 +92,7 @@ The switches:
 - The page that asks out loud also keeps the time. With none open, the game waits.
 - The time to answer starts at 6 seconds and follows the player's latest answers, between 4 and 10. After four silences in a row the game asks once per question instead of twice, until the next answer.
 - A live call, started with **Start call** at the table, puts a voice from OpenAI (`gpt-live-1.2`) or Gemini (`gemini-live-duplex-1`) in place of the browser's own. It talks and listens at the same time. The game still picks the question, keeps the time and makes the moves, and the Yes and No buttons work throughout. A call that fails or drops leaves the browser's voice to go on from the same question.
+- The simplest way to set the keys is `calls.openai_key` and `calls.gemini_key` in `config.yaml`. They apply while the server runs, in every instance.
 - `manage set-call-key --provider openai` saves a key read from stdin, without signing in.
 - Calls need a provider's API key. The owner enters it on the Yes or no play screen; it is sealed in the database of that instance, never shown again, and every account there can use it. The page must be served over https (or from localhost), or the browser gives no microphone.
 - In a call an answer counts the first time: nothing confirms it or asks for it again. While the player makes sound, or a recording is being listened to, the game neither asks nor makes its default move. After a recording that may have held an answer it stays quiet for 20 seconds more, and the table says so for a helper.

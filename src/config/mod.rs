@@ -292,6 +292,10 @@ settings! {
 	metrics: Metrics {
 		enabled: bool,
 	}
+	calls: Calls {
+		openai_key: String,
+		gemini_key: String,
+	}
 	webhooks: Webhooks {
 		enabled: bool,
 		timeout_seconds: i64,
