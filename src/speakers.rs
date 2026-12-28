@@ -57,9 +57,10 @@ impl Speakers {
 		}
 	}
 
-	/// Whether this page is the one that speaks.
-	pub fn is_page( &self , place: &Place , page: &str ) -> bool {
-		self.all().get( place ).is_some_and( |speaker| speaker.page == page && speaker.until > Instant::now() )
+	/// Whether this page is the one that speaks, in place of an agent. One that
+	/// spoke for itself before is not.
+	pub fn is_backup( &self , place: &Place , page: &str ) -> bool {
+		self.all().get( place ).is_some_and( |speaker| speaker.page == page && speaker.is_backup && speaker.until > Instant::now() )
 	}
 
 	/// The agent is back: a page that only stood in for it stops. Says whether
@@ -164,6 +165,14 @@ impl Screens {
 		slowest.filter( |page| page.moving ).map_or( Duration::ZERO , |page| page.came.elapsed() )
 	}
 
+	/// Whether a page still has something to show or to say of a table that is at
+	/// `version`.
+	pub fn is_behind( &self , place: &Place , version: u64 ) -> bool {
+		let now = Instant::now();
+		let all = self.all();
+		all.get( place ).is_some_and( |watched| watched.pages.values().any( |page| page.until > now && ( page.version < version || page.moving ) ) )
+	}
+
 	/// What is shown of a table that is at `version`. A page that has not come
 	/// further for as long as `allowance` is not waited for.
 	pub fn look( &self , place: &Place , version: u64 , allowance: Duration ) -> Screen {
@@ -222,6 +231,9 @@ impl Told {
 /// An agent that has been away for this long has left the game: the page does
 /// not begin to speak in its place.
 const LEFT_AFTER: Duration = Duration::from_secs( 30 * 60 );
+/// An agent that has called within this time is playing with the player. Its
+/// longest wait takes most of a minute.
+const AGENT_NEAR: Duration = Duration::from_secs( 90 );
 /// What is known of a place is dropped after this long without news.
 const FORGET_AFTER: Duration = Duration::from_secs( 6 * 60 * 60 );
 
@@ -243,6 +255,10 @@ struct Silence {
 	open: Open,
 	/// By when the agent should have come back.
 	due: Option<Instant>,
+	/// Until when the agent is telling the player what it was told last.
+	tells: Option<Instant>,
+	/// When an agent was here last.
+	agent: Option<Instant>,
 	seen: Instant,
 }
 
@@ -261,7 +277,7 @@ impl Silences {
 		let mut all = self.all();
 		all.retain( |_ , silence| silence.seen + FORGET_AFTER > now );
 		let fresh = Open { first: now , latest: now , done: 0 , is_long: false };
-		let silence = all.entry( place.clone() ).or_insert_with( || Silence { version , question: question.to_string() , open: fresh , due: None , seen: now } );
+		let silence = all.entry( place.clone() ).or_insert_with( || Silence { version , question: question.to_string() , open: fresh , due: None , tells: None , agent: None , seen: now } );
 		silence.seen = now;
 		if ( silence.version , silence.question.as_str() ) != ( version , question ) {
 			( silence.version , silence.question , silence.open ) = ( version , question.to_string() , fresh );
@@ -283,13 +299,26 @@ impl Silences {
 		}
 	}
 
-	/// The agent is here, or with a time, should be back by then.
-	pub fn expect_agent( &self , place: &Place , due: Option<Instant> ) {
+	/// The agent is here, or with a time, should be back by then. `tells` is until
+	/// when it is telling the news it has just got.
+	pub fn expect_agent( &self , place: &Place , due: Option<Instant> , tells: Option<Instant> ) {
 		let now = Instant::now();
 		let fresh = Open { first: now , latest: now , done: 0 , is_long: false };
 		let mut all = self.all();
-		let silence = all.entry( place.clone() ).or_insert_with( || Silence { version: 0 , question: String::new() , open: fresh , due: None , seen: now } );
-		( silence.due , silence.seen ) = ( due , now );
+		let silence = all.entry( place.clone() ).or_insert_with( || Silence { version: 0 , question: String::new() , open: fresh , due: None , tells: None , agent: None , seen: now } );
+		( silence.due , silence.tells , silence.agent , silence.seen ) = ( due , tells , Some( now ) , now );
+	}
+
+	/// Whether an agent is telling the player something right now.
+	pub fn is_telling( &self , place: &Place , now: Instant ) -> bool {
+		self.all().get( place ).and_then( |silence| silence.tells ).is_some_and( |until| until > now )
+	}
+
+	/// Whether an agent plays with the player here: it has been heard from, and
+	/// not too long ago.
+	pub fn has_agent( &self , place: &Place , now: Instant ) -> bool {
+		let all = self.all();
+		all.get( place ).and_then( |silence| silence.agent ).is_some_and( |seen| now.saturating_duration_since( seen ) < AGENT_NEAR )
 	}
 
 	/// How long the agent has been overdue, when the page may stand in for it.
@@ -324,7 +353,7 @@ mod tests {
 		let speakers = Speakers::default();
 		let place = ( "home".to_string() , "g".to_string() , 1 );
 		assert!( speakers.claim( place.clone() , "a" , None , false ) && !speakers.end_backup( &place ) );
-		assert!( speakers.claim( place.clone() , "a" , None , true ) && speakers.is_page( &place , "a" ) );
+		assert!( speakers.claim( place.clone() , "a" , None , true ) && speakers.is_backup( &place , "a" ) );
 		assert!( speakers.end_backup( &place ) && !speakers.is_spoken( &place ) );
 	}
 
@@ -349,9 +378,9 @@ mod tests {
 		let start = Instant::now();
 		let at = |seconds: u64| silences.overdue( &place , start + Duration::from_secs( seconds ) ).is_some();
 		assert!( !at( 60 ) , "no agent was ever here" );
-		silences.expect_agent( &place , Some( start + Duration::from_secs( 20 ) ) );
+		silences.expect_agent( &place , Some( start + Duration::from_secs( 20 ) ) , None );
 		assert_eq!( ( at( 10 ) , at( 21 ) , at( 40 * 60 ) ) , ( false , true , false ) );
-		silences.expect_agent( &place , None );
+		silences.expect_agent( &place , None , None );
 		assert!( !at( 21 ) );
 	}
 
@@ -375,5 +404,42 @@ mod tests {
 		assert_eq!( look( 5 , long ) , Shows::Shown );
 		screens.report( place.clone() , "a" , None );
 		assert_eq!( look( 5 , long ) , Shows::NoPage );
+	}
+
+	#[test]
+	fn a_page_that_spoke_for_itself_is_no_stand_in() {
+		let speakers = Speakers::default();
+		let place = ( "home".to_string() , "g".to_string() , 1 );
+		assert!( speakers.claim( place.clone() , "a" , None , false ) );
+		assert!( !speakers.is_backup( &place , "a" ) , "it has to ask anew, and only an agent that is overdue lets it" );
+		assert!( speakers.claim( place.clone() , "a" , None , true ) && speakers.is_backup( &place , "a" ) );
+		assert!( !speakers.is_backup( &place , "b" ) );
+	}
+
+	#[test]
+	fn an_agent_is_telling_until_it_is_back_or_its_time_is_over() {
+		let silences = Silences::default();
+		let place = ( "home".to_string() , "g".to_string() , 1 );
+		let now = Instant::now();
+		assert!( !silences.is_telling( &place , now ) && !silences.has_agent( &place , now ) );
+		silences.expect_agent( &place , None , Some( now + Duration::from_secs( 5 ) ) );
+		assert!( silences.is_telling( &place , now ) && silences.has_agent( &place , now ) );
+		assert!( !silences.is_telling( &place , now + Duration::from_secs( 6 ) ) , "a limit, or a lost agent would stop the game" );
+		assert!( !silences.has_agent( &place , now + Duration::from_secs( 200 ) ) );
+		silences.expect_agent( &place , None , None );
+		assert!( !silences.is_telling( &place , Instant::now() ) );
+	}
+
+	#[test]
+	fn a_page_is_behind_while_it_shows_or_says_a_move() {
+		let screens = Screens::default();
+		let place = ( "home".to_string() , "g".to_string() , 1 );
+		assert!( !screens.is_behind( &place , 3 ) , "with no page there is nothing to wait for" );
+		screens.report( place.clone() , "a" , Some( ( 2 , false ) ) );
+		assert!( screens.is_behind( &place , 3 ) );
+		screens.report( place.clone() , "a" , Some( ( 3 , true ) ) );
+		assert!( screens.is_behind( &place , 3 ) , "it is still saying the last line" );
+		screens.report( place.clone() , "a" , Some( ( 3 , false ) ) );
+		assert!( !screens.is_behind( &place , 3 ) );
 	}
 }

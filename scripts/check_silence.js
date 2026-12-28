@@ -44,7 +44,7 @@ async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" ,
 			gameDo: async ( id , what , body ) => {
 				if ( what === "quiet" ) sent.push( [ ( now - start ) / 1000 , body.event , body.seconds ] );
 				if ( what === "answer" || what === "pause" ) sent.push( [ ( now - start ) / 1000 , what , body.answer || "" ] );
-				return what === "speaking" ? { speaks: true } : { praise: "" , said: "" };
+				return what === "speaking" ? { speaks: true , agent_here: false } : { praise: "" , said: "" };
 			},
 		},
 	};
@@ -52,7 +52,7 @@ async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" ,
 	vm.createContext( world );
 	vm.runInContext( source + "\nglobalThis.Voice = Voice; globalThis.Call = Call;" , world );
 	const { Voice , Call } = world;
-	Voice.settings = { on: true , ask_roll: true , pace: pace , style: { simple: false } , silence: { backup: true , hold_seconds: 15 , long_minutes: 5 } , notes: {} };
+	Voice.settings = { on: true , talker: call ? "call" : "device" , sync: "board_waits" , ask_roll: true , pace: pace , style: { simple: false } , silence: { backup: true , hold_seconds: 15 , long_minutes: 5 } , notes: {} };
 	Voice.aloud = true;
 	Voice.heard = 3;
 	Voice.heardAt = "g";

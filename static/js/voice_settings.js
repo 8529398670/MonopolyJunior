@@ -15,9 +15,15 @@ const VoiceSettings = {
 	choices: [
 		[ "voice-energy" , "energy" , [ "calm" , "warm" , "excited" ] , "voice.talks.energy_" ],
 		[ "voice-encouragement" , "encouragement" , [ "none" , "some" , "a_lot" ] , "voice.talks.encouragement_" ],
+		[ "voice-narration" , "narration" , [ "lively" , "short" ] , "voice.talks.narration_" ],
 		[ "voice-kind" , "style" , [ "mix" , "ask" , "lead" , "remind" , "cheer" ] , "voice.talks.kind_" ],
 		[ "voice-player" , "player" , [ "clear" , "repeats" , "sounds" ] , "voice.talks.player_" ],
 		[ "voice-roll-no" , "roll_no" , [ "ask_again" , "pause" ] , "voice.talks.roll_no_" ],
+	],
+	// The same for the account's own settings.
+	switches: [
+		[ "voice-talker" , "talker" , [ "agent" , "call" , "device" , "nobody" ] , "voice.talker." ],
+		[ "voice-sync" , "sync" , [ "board_waits" , "voice_keeps_up" ] , "voice.sync." ],
 	],
 	players: [ "clear" , "repeats" , "sounds" ],
 	hold: "always",
@@ -55,6 +61,12 @@ const VoiceSettings = {
 			Dom.get( id ).replaceChildren( ...values.map( ( value ) => Dom.el( "button" , {
 				class: "btn btn-outline-primary" , text: I18n.get( key + value ) , attrs: { type: "button" , "data-value": value } ,
 				on: { click: () => this.style( { [ field ]: value } ) } ,
+			} ) ) );
+		} );
+		this.switches.forEach( ( [ id , field , values , key ] ) => {
+			Dom.get( id ).replaceChildren( ...values.map( ( value ) => Dom.el( "button" , {
+				class: "btn btn-outline-primary" , text: I18n.get( key + value ) , attrs: { type: "button" , "data-value": value } ,
+				on: { click: () => this.save( { [ field ]: value } ) } ,
 			} ) ) );
 		} );
 		Dom.get( "voice-simple" ).addEventListener( "change" , ( event ) => this.style( { simple: event.target.checked } ) );
@@ -328,6 +340,12 @@ const VoiceSettings = {
 		const seconds = Dom.get( "voice-wait-seconds" );
 		if ( force || document.activeElement !== seconds ) seconds.value = settings.pace.wait_ms ? String( Math.round( settings.pace.wait_ms / 1000 ) ) : "";
 		Dom.get( "voice-on" ).checked = settings.on;
+		this.switches.forEach( ( [ id , field , values , key ] ) => {
+			this.mark( id , settings[ field ] );
+			Dom.text( Dom.get( id + "-help" ) , I18n.get( key + "help." + settings[ field ] ) );
+		} );
+		Dom.show( Dom.get( "voice-aloud-box" ) , settings.talker === "device" );
+		Dom.text( Dom.get( "voice-narration-help" ) , I18n.get( "voice.talks.narration_help." + settings.style.narration ) );
 		Dom.get( "voice-ask-roll" ).checked = settings.ask_roll;
 		Dom.get( "voice-aloud" ).checked = Voice.aloud;
 		Dom.get( "voice-aloud" ).disabled = !Speech.supported();

@@ -3841,6 +3841,27 @@
         ],
         "type": "string"
       },
+      "VoiceLine": {
+        "properties": {
+          "line": {
+            "description": "The number of the log's line.",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of the move.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "text",
+          "version"
+        ],
+        "type": "object"
+      },
       "VoiceManner": {
         "enum": [
           "ask",
@@ -3858,6 +3879,13 @@
           "one_ask",
           "easy",
           "no_limit"
+        ],
+        "type": "string"
+      },
+      "VoiceNarration": {
+        "enum": [
+          "lively",
+          "short"
         ],
         "type": "string"
       },
@@ -4037,6 +4065,10 @@
             "description": "The hello before a question, or empty for the game's own.",
             "type": "string"
           },
+          "narration": {
+            "$ref": "#/components/schemas/VoiceNarration",
+            "description": "How much is told of the game. simple decides only how long the sentences are."
+          },
           "nicknames": {
             "description": "Other names the player goes by. The game takes turns with them, one for each turn.",
             "items": {
@@ -4073,6 +4105,7 @@
           "encouragement",
           "energy",
           "hello",
+          "narration",
           "nicknames",
           "player",
           "praise",
@@ -4105,6 +4138,10 @@
             "description": "The hello before a question, such as \"Hey {name}!\", up to 80 characters. Empty goes back to the game's own.",
             "maxLength": 80,
             "type": "string"
+          },
+          "narration": {
+            "$ref": "#/components/schemas/VoiceNarration",
+            "description": "How much is told of the game: lively tells every step of every player, short only each roll and what came of it. lively unless it is changed."
           },
           "nicknames": {
             "description": "The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be.",
@@ -4141,6 +4178,22 @@
         },
         "type": "object"
       },
+      "VoiceSync": {
+        "enum": [
+          "board_waits",
+          "voice_keeps_up"
+        ],
+        "type": "string"
+      },
+      "VoiceTalker": {
+        "enum": [
+          "agent",
+          "call",
+          "device",
+          "nobody"
+        ],
+        "type": "string"
+      },
       "VoiceTone": {
         "properties": {
           "encouragement": {
@@ -4148,6 +4201,10 @@
           },
           "energy": {
             "$ref": "#/components/schemas/VoiceEnergy"
+          },
+          "narration": {
+            "$ref": "#/components/schemas/VoiceNarration",
+            "description": "How much to tell of the game: lively, every step with your own small comments, or short."
           },
           "player": {
             "$ref": "#/components/schemas/VoicePlayer"
@@ -4166,6 +4223,7 @@
         "required": [
           "encouragement",
           "energy",
+          "narration",
           "player",
           "roll_no",
           "simple",
@@ -15445,6 +15503,13 @@
                         "null"
                       ]
                     },
+                    "lines": {
+                      "description": "For the game's own page: what is in happened, step by step.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceLine"
+                      },
+                      "type": "array"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -17048,6 +17113,13 @@
                         "null"
                       ]
                     },
+                    "lines": {
+                      "description": "For the game's own page: what is in happened, step by step.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceLine"
+                      },
+                      "type": "array"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -18263,6 +18335,13 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "lines": {
+                      "description": "For the game's own page: what is in happened, step by step.",
+                      "items": {
+                        "$ref": "#/components/schemas/VoiceLine"
+                      },
+                      "type": "array"
                     },
                     "ok": {
                       "type": "boolean"
@@ -19860,6 +19939,10 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "agent_here": {
+                      "description": "Whether an agent has been heard from at this table in the last minute and a half.",
+                      "type": "boolean"
+                    },
                     "ok": {
                       "type": "boolean"
                     },
@@ -19869,6 +19952,7 @@
                     }
                   },
                   "required": [
+                    "agent_here",
                     "ok",
                     "speaks"
                   ],
@@ -20259,6 +20343,13 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "lines": {
+                              "description": "For the game's own page: what is in happened, step by step.",
+                              "items": {
+                                "$ref": "#/components/schemas/VoiceLine"
+                              },
+                              "type": "array"
                             },
                             "ok": {
                               "type": "boolean"
@@ -26612,13 +26703,23 @@
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
                       "description": "How the game speaks, from now on. An agent gets its own tone here."
+                    },
+                    "sync": {
+                      "$ref": "#/components/schemas/VoiceSync",
+                      "description": "Whether the board waits for the voice."
+                    },
+                    "talker": {
+                      "$ref": "#/components/schemas/VoiceTalker",
+                      "description": "Who talks with the player."
                     }
                   },
                   "required": [
                     "ask_roll",
                     "ok",
                     "on",
-                    "pace"
+                    "pace",
+                    "sync",
+                    "talker"
                   ],
                   "type": "object"
                 }
@@ -26675,6 +26776,14 @@
                   "on": {
                     "description": "Ask yes or no questions on the page, with large buttons.",
                     "type": "boolean"
+                  },
+                  "sync": {
+                    "$ref": "#/components/schemas/VoiceSync",
+                    "description": "board_waits: the next step waits until the voice has said the last one. voice_keeps_up: the board goes on, and the voice leaves out what is old."
+                  },
+                  "talker": {
+                    "$ref": "#/components/schemas/VoiceTalker",
+                    "description": "Who talks with the player: agent, call for the live call at the table, device for the device's own voice, or nobody."
                   }
                 },
                 "type": "object"
@@ -26730,13 +26839,23 @@
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
                       "description": "How the game speaks, from now on. An agent gets its own tone here."
+                    },
+                    "sync": {
+                      "$ref": "#/components/schemas/VoiceSync",
+                      "description": "Whether the board waits for the voice."
+                    },
+                    "talker": {
+                      "$ref": "#/components/schemas/VoiceTalker",
+                      "description": "Who talks with the player."
                     }
                   },
                   "required": [
                     "ask_roll",
                     "ok",
                     "on",
-                    "pace"
+                    "pace",
+                    "sync",
+                    "talker"
                   ],
                   "type": "object"
                 }
@@ -27273,13 +27392,23 @@
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
                       "description": "How the game speaks, from now on. An agent gets its own tone here."
+                    },
+                    "sync": {
+                      "$ref": "#/components/schemas/VoiceSync",
+                      "description": "Whether the board waits for the voice."
+                    },
+                    "talker": {
+                      "$ref": "#/components/schemas/VoiceTalker",
+                      "description": "Who talks with the player."
                     }
                   },
                   "required": [
                     "ask_roll",
                     "ok",
                     "on",
-                    "pace"
+                    "pace",
+                    "sync",
+                    "talker"
                   ],
                   "type": "object"
                 }
@@ -27539,13 +27668,23 @@
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
                       "description": "How the game speaks, from now on. An agent gets its own tone here."
+                    },
+                    "sync": {
+                      "$ref": "#/components/schemas/VoiceSync",
+                      "description": "Whether the board waits for the voice."
+                    },
+                    "talker": {
+                      "$ref": "#/components/schemas/VoiceTalker",
+                      "description": "Who talks with the player."
                     }
                   },
                   "required": [
                     "ask_roll",
                     "ok",
                     "on",
-                    "pace"
+                    "pace",
+                    "sync",
+                    "talker"
                   ],
                   "type": "object"
                 }
@@ -27762,6 +27901,13 @@
                                 "null"
                               ]
                             },
+                            "lines": {
+                              "description": "For the game's own page: what is in happened, step by step.",
+                              "items": {
+                                "$ref": "#/components/schemas/VoiceLine"
+                              },
+                              "type": "array"
+                            },
                             "ok": {
                               "type": "boolean"
                             },
@@ -27903,13 +28049,23 @@
                         "style": {
                           "$ref": "#/components/schemas/VoiceStyle",
                           "description": "How the game speaks, from now on. An agent gets its own tone here."
+                        },
+                        "sync": {
+                          "$ref": "#/components/schemas/VoiceSync",
+                          "description": "Whether the board waits for the voice."
+                        },
+                        "talker": {
+                          "$ref": "#/components/schemas/VoiceTalker",
+                          "description": "Who talks with the player."
                         }
                       },
                       "required": [
                         "ask_roll",
                         "ok",
                         "on",
-                        "pace"
+                        "pace",
+                        "sync",
+                        "talker"
                       ],
                       "type": "object"
                     },
@@ -28105,6 +28261,10 @@
                   "keep": {
                     "description": "true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on.",
                     "type": "boolean"
+                  },
+                  "narration": {
+                    "$ref": "#/components/schemas/VoiceNarration",
+                    "description": "How much is told of the game: lively tells every step of every player, short only each roll and what came of it. lively unless it is changed."
                   },
                   "nicknames": {
                     "description": "The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be.",

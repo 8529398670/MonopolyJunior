@@ -8,7 +8,6 @@
 use std::time::{ Duration , Instant };
 
 use macros::schema;
-use serde::{ Deserialize , Serialize };
 
 use crate::errors::{ Refusal , invalid_field };
 use crate::speakers::Open;

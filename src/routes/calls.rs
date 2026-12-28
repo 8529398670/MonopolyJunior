@@ -11,7 +11,7 @@ use crate::http::{ Ctx , Response };
 use crate::logs::Kind;
 use crate::models::calls::providers::{ self , About , Hosts };
 use crate::models::calls::{ self , Clip , Filter , Provider , Score , Settings , Verdict };
-use crate::models::voice::style::Style;
+use crate::models::voice::style::{ Narration , Style };
 use crate::models::{ games , voice };
 use crate::models::agent::Notes;
 use crate::time::Time;
@@ -149,7 +149,12 @@ fn set_call_key( c: &Ctx , input: SetCallKeyIn ) -> Result<SetCallKeyOut> {
 
 /// What a call's voice is told about this player.
 fn instructions( style: &Style , notes: &Notes , account: &str ) -> String {
-	let mut out = format!( "{GUIDE}\nThe player goes by: {}.\nSound {}." , style.names( account ).join( ", " ) , style.energy );
+	let comments = match style.narration {
+		Narration::Lively => "After a line that is not a question you may add a few happy words of your own about it, such as \"Ooh, look at that!\" Never about what to answer, and never about what may come next.",
+		Narration::Short => "Add nothing of your own to a line.",
+	};
+	let guide = GUIDE.replace( "{comments}" , comments );
+	let mut out = format!( "{guide}\nThe player goes by: {}.\nSound {}." , style.names( account ).join( ", " ) , style.energy );
 	if style.simple {
 		out.push_str( " Use sentences of about five words, one fact at a time, and speak slowly." );
 	}
@@ -385,6 +390,7 @@ mod tests {
 		let text = instructions( &voice::Settings::default().style_kept() , &notes , "Ann" );
 		assert!( text.contains( "An answer counts the first time" ) && text.contains( "never ask for it again" ) );
 		assert!( text.contains( "Ann" ) && text.contains( "Call her Bee." ) );
+		assert!( text.contains( "a few happy words of your own" ) && !text.contains( "{comments}" ) );
 	}
 
 	#[test]

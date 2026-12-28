@@ -3,12 +3,13 @@
 
 use std::collections::{ HashMap , HashSet };
 use std::sync::{ Arc , Mutex , Weak };
-use std::time::Duration;
+use std::time::{ Duration , Instant };
 
 use crate::app::App;
 use crate::errors::Result;
 use crate::engine::{ LogEntry , Phase , State };
 use crate::models::games::{ self , Game };
+use crate::models::voice::{ self , Sync , Talker };
 
 /// The change topic of every table in an instance.
 pub const TOPIC: &str = "games";
@@ -71,6 +72,10 @@ fn play( app: &Weak<App> , table: &( String , String ) ) -> Result<()> {
 			return Ok( () );
 		}
 		std::thread::sleep( pause_before_next( &game ) );
+		let until = Instant::now() + VOICE_MOST;
+		while Instant::now() < until && app.upgrade().map( |app| is_told( &app , table , &game ) ).transpose()? == Some( true ) {
+			std::thread::sleep( VOICE_LOOK );
+		}
 		let Some( app ) = app.upgrade() else { return Ok( () ) };
 		let Some( scope ) = app.instances.enter( &table.0 )? else { return Ok( () ) };
 		let moved = scope.store.write( |tx| match games::get( tx , &table.1 ) {
@@ -84,6 +89,30 @@ fn play( app: &Weak<App> , table: &( String , String ) ) -> Result<()> {
 			app.changes.publish( &table.0 , TOPIC );
 		}
 	}
+}
+
+/// The longest a table waits for a voice to finish, and how often it looks.
+const VOICE_MOST: Duration = Duration::from_secs( 20 );
+const VOICE_LOOK: Duration = Duration::from_millis( 100 );
+
+/// Whether somebody at the table is still being told of the last move, and
+/// wants the board to wait for that: by a page that speaks, which shows and
+/// says one step after the other, or by an agent that has not come back yet.
+fn is_told( app: &App , table: &( String , String ) , game: &Game ) -> Result<bool> {
+	let Some( scope ) = app.instances.enter( &table.0 )? else { return Ok( false ) };
+	let now = Instant::now();
+	for user_id in game.seats.iter().filter( |seat| !seat.bot ).map( |seat| seat.user_id ) {
+		let place = ( table.0.clone() , table.1.clone() , user_id );
+		let is_telling = app.silences.is_telling( &place , now ) || app.speakers.is_spoken( &place ) && app.screens.is_behind( &place , game.version() );
+		if !is_telling {
+			continue;
+		}
+		let settings = scope.store.read( |tx| voice::settings( tx , user_id ) )?;
+		if settings.on && settings.sync == Sync::BoardWaits && settings.talker != Talker::Nobody {
+			return Ok( true );
+		}
+	}
+	Ok( false )
 }
 
 /// How long the computer waits before its next move: the table's pace, or as

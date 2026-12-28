@@ -40,6 +40,15 @@ pub enum Manner {
 	Mix,
 }
 
+/// How much the voice tells of the game.
+#[schema( name = "VoiceNarration" )]
+pub enum Narration {
+	/// Every step of every player's move, with a small comment now and then.
+	Lively,
+	/// Every player's roll and the one thing that came of it.
+	Short,
+}
+
 /// How the player answers.
 #[schema( name = "VoicePlayer" )]
 pub enum PlayerType {
@@ -82,6 +91,8 @@ pub struct Style {
 	pub style: Manner,
 	/// Very short sentences, one fact at a time.
 	pub simple: bool,
+	/// How much is told of the game. simple decides only how long the sentences are.
+	pub narration: Narration,
 	pub player: PlayerType,
 	pub roll_no: RollNo,
 }
@@ -122,6 +133,10 @@ pub struct Change {
 	/// Very short sentences, one fact at a time. On unless it is turned off.
 	#[field( omit )]
 	pub simple: Option<bool>,
+	/// How much is told of the game: lively tells every step of every player, short only each roll and
+	/// what came of it. lively unless it is changed.
+	#[field( omit )]
+	pub narration: Option<Narration>,
 	/// How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others.
 	#[field( omit )]
 	pub player: Option<PlayerType>,
@@ -266,6 +281,7 @@ impl Change {
 		lay( &mut self.encouragement , later.encouragement );
 		lay( &mut self.style , later.style );
 		lay( &mut self.simple , later.simple );
+		lay( &mut self.narration , later.narration );
 		lay( &mut self.player , later.player );
 		lay( &mut self.roll_no , later.roll_no );
 	}
@@ -287,6 +303,7 @@ impl Change {
 		drop( &mut self.encouragement , &later.encouragement );
 		drop( &mut self.style , &later.style );
 		drop( &mut self.simple , &later.simple );
+		drop( &mut self.narration , &later.narration );
 		drop( &mut self.roll_no , &later.roll_no );
 		if later.player.is_some() {
 			( self.player , self.roll_no ) = ( None , None );
@@ -307,6 +324,7 @@ impl Change {
 			encouragement: self.encouragement.unwrap_or( Encouragement::Some ),
 			style: self.style.unwrap_or( Manner::Mix ),
 			simple: self.simple.unwrap_or( true ),
+			narration: self.narration.unwrap_or( Narration::Lively ),
 			player,
 			roll_no: self.roll_no.unwrap_or( usual ),
 		}

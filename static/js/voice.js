@@ -16,6 +16,8 @@ const Voice = {
 	// Whether this browser asks out loud.
 	aloud: false,
 	speaks: false,
+	// Whether an agent has been heard from at this table lately.
+	agentHere: true,
 	// A live call has ended by itself: this page speaks in its place.
 	standIn: false,
 	// This page speaks because the agent has gone quiet.
@@ -76,7 +78,7 @@ const Voice = {
 		const was = this.settings;
 		this.settings = await Api.voice();
 		VoiceSettings.render();
-		if ( !was || was.on !== this.settings.on || this.asksRoll( was ) !== this.asksRoll( this.settings ) ) this.again();
+		if ( !was || was.on !== this.settings.on || was.talker !== this.settings.talker || this.asksRoll( was ) !== this.asksRoll( this.settings ) ) this.again();
 		else if ( this.isBackup ) this.renew();
 	},
 
@@ -307,6 +309,16 @@ const Voice = {
 		return minutes >= plan.long_minutes ? Words.fill( "voice.silence.long" , { minutes: minutes } ) : "";
 	},
 
+	// The one who should talk is not there yet: what the helper can do about it.
+	absent() {
+		const talker = this.settings ? this.settings.talker : "";
+		if ( !this.shows() || this.speaks || Call.state !== "off" ) return "";
+		if ( talker === "agent" && !this.agentHere ) return I18n.get( "voice.talker.absent_agent" );
+		if ( talker === "call" && Call.settings && !Call.possible() ) return I18n.get( "voice.talker.absent_call" );
+		if ( talker === "device" && !this.aloud ) return I18n.get( "voice.talker.absent_device" );
+		return "";
+	},
+
 	wait( ms ) { return new Promise( ( resolve ) => window.setTimeout( resolve , ms ) ); },
 
 	// Gives the player time, until the moment at() gives. During a call a sound that
@@ -345,14 +357,15 @@ const Voice = {
 	},
 
 	// Says a text once what is being said is done, unless it is out of date by
-	// then. In simple speech each sentence has a pause after it.
-	say( text , gone , started ) {
+	// then. In simple speech each sentence has a pause after it. What goes with a
+	// move on the screen (isNews) does not wait for the player to be quiet.
+	say( text , gone , started , isNews ) {
 		if ( !text || !text.trim() ) return Promise.resolve();
 		this.saying = this.saying.then( async () => {
 			if ( gone && gone() ) return;
 			if ( started ) started();
 			if ( Call.live() ) {
-				await Call.quiet( gone || ( () => false ) , Call.gapMs );
+				if ( !isNews ) await Call.quiet( gone || ( () => false ) , Call.gapMs );
 				if ( gone && gone() ) return;
 				await Call.say( text.trim() , this.settings.pace.speech_rate );
 				return;
@@ -377,18 +390,20 @@ const Voice = {
 	// Asks to be the page that speaks; asked is a question just finished.
 	async claim( asked ) {
 		const canSay = Speech.supported() && Speech.unlocked;
-		const isOwn = Call.live() || ( ( this.aloud || this.standIn ) && canSay );
-		if ( !( isOwn || ( canSay && this.settings.silence.backup ) ) || !this.active() ) {
+		const talker = this.settings.talker;
+		const isOwn = Call.live() || ( canSay && ( this.standIn || ( this.aloud && talker === "device" ) ) );
+		if ( !( isOwn || talker === "agent" ) || !this.active() ) {
 			this.release();
 			return false;
 		}
 		// Without a voice of its own the page only stands in, when the server says so.
-		const body = { page: this.page , on: true , backup: !isOwn , utc_offset_min: -new Date().getTimezoneOffset() };
+		const body = { page: this.page , on: isOwn || ( canSay && this.settings.silence.backup ) , backup: !isOwn , utc_offset_min: -new Date().getTimezoneOffset() };
 		if ( asked ) Object.assign( body , { version: this.out.version , move: asked.move } );
 		try {
 			const out = await Api.gameDo( Table.game.id , "speaking" , body );
 			this.claimed = Table.game ? Table.game.id : null;
 			this.speaks = out.speaks;
+			this.agentHere = out.agent_here;
 			this.isBackup = out.speaks && !isOwn;
 		} catch ( error ) {
 			// A request that got lost does not end the asking.
@@ -408,6 +423,7 @@ const Voice = {
 			this.hush();
 			this.render();
 		}
+		Call.render();
 	},
 
 	release() {
@@ -500,7 +516,7 @@ const Voice = {
 		[ "voice-yes" , "voice-no" ].forEach( ( id ) => { Dom.get( id ).disabled = this.sending; } );
 		Dom.get( "voice-panel" ).classList.toggle( "is-late" , Boolean( this.late ) );
 		Dom.get( "felt" ).classList.toggle( "is-asking" , on );
-		Dom.show( Dom.get( "voice-tap" ) , this.active() && this.aloud && Speech.supported() && !Speech.unlocked );
+		Dom.show( Dom.get( "voice-tap" ) , this.active() && this.aloud && this.settings.talker === "device" && Speech.supported() && !Speech.unlocked );
 		if ( Table.shown ) Table.renderPrompt();
 	},
 };

@@ -175,10 +175,18 @@ const Table = {
 				this.snap( view );
 				return;
 			}
+			await Narrate.load( version );
+			if ( run !== this.run ) return;
 			for ( const entry of lines ) {
+				// A roll is told when the die lies still, and a walk at its end.
+				if ( entry.kind !== "rolled" && ( entry.kind !== "moved" || entry.args.carried ) ) Narrate.seen( entry );
 				await ( Steady.beat() ? Steady : this ).step( entry , view );
 				if ( run !== this.run ) return;
+				Narrate.seen( entry );
+				await Narrate.done();
+				if ( run !== this.run ) return;
 			}
+			Narrate.told( version );
 			this.shown.version = version;
 			Shown.tell();
 			if ( !Steady.beat() ) this.shown.round = view.round;
@@ -243,7 +251,7 @@ const Table = {
 		case "rolled":
 			this.hideCard();
 			this.paint();
-			await this.tumble( args.die );
+			await this.tumble( args.die , () => Narrate.seen( entry ) );
 			break;
 		case "moved":
 			await this.walk( entry.seat , args , run );
@@ -375,7 +383,7 @@ const Table = {
 		die.setAttribute( "aria-label" , Words.fill( "table.die_label" , { die: value } ) );
 	},
 
-	async tumble( value ) {
+	async tumble( value , landed ) {
 		const die = Dom.get( "table-die" );
 		Sound.play( "roll" );
 		if ( !this.still() ) {
@@ -392,6 +400,7 @@ const Table = {
 		}
 		this.face( value );
 		this.soften( die );
+		landed();
 		await this.wait( 420 );
 	},
 

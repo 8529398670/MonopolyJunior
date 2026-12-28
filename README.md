@@ -97,13 +97,25 @@ same screen. The page, a live call and every agent follow it:
 - The card lists what happened in the day's silences, with the seconds.
 - `node scripts/check_silence.js` plays long silences, with and without noise, through the page's own code.
 
+Who talks is one choice:
+
+| Who talks | What it is |
+|---|---|
+| My agent (at first) | An agent over MCP, on a call or in a voice chat |
+| Live call | A voice from OpenAI or Gemini, started at the table |
+| This device | The browser's own voice, on each device where it is turned on |
+| Nobody | Only the Yes and No buttons |
+
+- The voice tells the game while the board shows it. **Lively** (at first) has every step of every player's move and a happy word now and then; **Short** has each roll and what came of it. Simple speech decides only how long the sentences are.
+- **Board waits** (at first): the next step starts when the voice has said the last one. For an agent that is when it calls `get_questions` again. A step on the page waits 8 seconds at most, and a computer player 20. **Voice keeps up**: the board goes on, and the voice leaves out what is old.
+
 The switches:
 
 | Switch | Belongs to | Where | At first |
 |---|---|---|---|
 | Yes or no play | The account | Yes or no play screen | Off |
 | Ask before rolling | The account | Yes or no play screen | On |
-| Ask out loud on this device | The browser | Yes or no play screen | Off |
+| Ask out loud on this device | The browser | Yes or no play screen, with This device | Off |
 | Ask before buying a stall | The table | Games screen, and the table's options | Off |
 | Practice, which keeps no answers | The table | Games screen, and the table's options | Off |
 
@@ -120,12 +132,11 @@ The switches:
 - Another provider is one more file like `static/js/call_openai.js`, which names the parts it needs (`channel`, `open`, `say`, `hush`, `receive`, `close`), and one more case in `src/models/calls/providers.rs`. Moshi would fit there, but it takes no text and no tools, so the browser's voice would have to ask, and it needs a computer with a strong graphics card.
 - Outside a call the game does not use the microphone. To answer by voice with an agent, connect Claude to the game's MCP server and use its voice mode: Claude listens and sends yes or no with `answer_question`. It can also change the pace (`set_voice_pace`), pause the game (`pause_game`) and sum up the day (`get_day_summary`).
 - Agent Instructions, on the same screen, are for a voice agent. Each account has its own notes about the player, and switches for what an agent may do. The agent reads both over MCP with `get_agent_instructions`, together with the guide in [static/voice-agent.md](static/voice-agent.md), and may write the notes with `save_notes` while its switch is on. It can never change the switches. They hold for every request signed with one of the account's API keys, and not for people who are signed in. The screen has a text to paste into the agent's `CLAUDE.md` or custom instructions, for each way of answering ([static/starter.md](static/starter.md)). The agent must be connected with the player's own account, and only one agent plays for a player at a time.
-- Several agents can be connected, each with its own API key. The settings on this screen are for everyone. An agent can lay its own tone (energy, encouragement, how it asks, simple speech) and its own notes (talk, cheer, other) over them, and they are kept with its key. `set_voice_style` and `save_notes` change only those, unless `for_everyone` is true, which an agent sends only when a helper has said so. The game cannot check that. What means yes or no, what to avoid, the nicknames, the words and how the player answers are always for everyone, and so are the pace and the mode. The screen lists what each agent has set and can reset it.
+- Several agents can be connected, each with its own API key. The settings on this screen are for everyone. An agent can lay its own tone (energy, encouragement, how it asks, simple speech, how much it tells) and its own notes (talk, cheer, other) over them, and they are kept with its key. `set_voice_style` and `save_notes` change only those, unless `for_everyone` is true, which an agent sends only when a helper has said so. The game cannot check that. What means yes or no, what to avoid, the nicknames, the words and how the player answers are always for everyone, and so are the pace and the mode. The screen lists what each agent has set and can reset it.
 - How the game asks can change from minute to minute: Usual, More time, One ask, Easy or No time limit, on the same screen or by the agent with `set_voice_mode`. A mode ends by itself after 15 minutes, except No time limit, which stays until it is changed.
-- How the game talks is on the same screen, and with `set_voice_style`: the player's nicknames, which take turns with the account's name, its hello, praise and questions, the energy, how much it cheers the player on, simple speech, how the player answers, and what a no to rolling does. A change holds from now on or for one game, and works from the next question.
+- How the game talks is on the same screen, and with `set_voice_style`: the player's nicknames, which take turns with the account's name, its hello, praise and questions, the energy, how much it cheers the player on, how much it tells of the game, simple speech, how the player answers, and what a no to rolling does. A change holds from now on or for one game, and works from the next question.
 - On a call, the agent starts with `start_play`, which has everything it needs in one reply. `answer_question` and `get_questions` tell of every move as soon as it is made. While the open game page is still showing it (`static/js/shown.js`), `showing` has each part with the time until the player can see it, so that the agent can talk along. The times are estimates, from the same numbers as the computer's pause (`src/tables.rs`). Only the next question is held back until the page has shown every move, for up to 50 seconds. Without a page nothing is held back.
 - The address `/mcp?tools=play` offers only the tools a voice game needs. `/mcp` has all of them.
-- It is easiest with "Ask out loud on this device" on: the game then talks and keeps the time, and the agent only listens.
 - The Yes or no play screen has the pace controls and today's answers. It is meant for assistants, but anybody signed in to the account can use it.
 
 ### Run it
@@ -165,7 +176,7 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 | `src/routes/voice.rs`, `src/routes/agent.rs`, `src/speakers.rs` | Its API, the agent's instructions, which page speaks, the open silences, and what the pages have shown |
 | `src/models/calls.rs`, `src/models/calls/providers.rs`, `src/routes/calls.rs`, `static/call-agent.md` | Live calls: settings, keys, recordings, what is sent to the providers, and what the voice is told |
 | `static/js/call.js`, `call_sound.js`, `call_filter.js`, `call_openai.js`, `call_gemini.js`, `call_settings.js` | A call at the table, its microphone and filter, each provider's events, and the settings cards |
-| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `silence_settings.js`, `shown.js` | The voice, the questions at the table, the settings screen and its Silence card, and what the page has shown |
+| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `silence_settings.js`, `narrate.js`, `shown.js` | The voice, the questions at the table, the telling of each step, the settings screen and its Silence card, and what the page has shown |
 | `static/js/art.js` | The pictures drawn in code |
 | `static/js/board.js`, `table.js`, `steady.js`, `play.js` | The board, its animation, and the screen around it |
 | `config/language.yaml` | Every word on the screen, except the names in `layouts/` |

@@ -211,7 +211,7 @@ pub fn instructions( base_url: &str , api_doc: bool , only_play: bool ) -> Strin
 		their settings, their tables and the first question. Listen for their yes or no, send one final answer with \
 		answer_question, and go on from its reply: it comes at once, and showing has what the screen is about to show, with the \
 		time until each part. With state wait, say that and call get_questions with wait_seconds 50. \
-		When spoken_by is game, the game asks out loud: do not ask again. When it is you, say what happened, ask the first \
+		When spoken_by is game, the game asks out loud: do not ask again. When it is you, tell every step of what happened, for every player, ask the first \
 		question in the tone your instructions and the reply's tone ask for, then call wait_for_answer at once, do what it says, and call it again until there is an answer: a silence \
 		never ends your turn. Silence is not a yes. A helper \
 		can change how you both speak at any time: set_voice_style, set_voice_pace, set_voice_mode, \

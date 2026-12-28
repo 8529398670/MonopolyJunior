@@ -558,7 +558,11 @@
 				<section class="view view-full mw-100" data-view="voice" data-path="/yes-or-no" id="voice-settings-panel" hidden>
 					<p class="view-description" data-i18n="voice.intro"></p>
 					<section class="card">
-						<div class="card-body">
+						<div class="card-body d-flex flex-column gap-3">
+							<div>
+								<div class="voice-pace"><span id="voice-talker-label" class="fw-semibold" data-i18n="voice.talker.heading"></span><div id="voice-talker" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-talker-label" aria-describedby="voice-talker-help" data-write></div></div>
+								<div id="voice-talker-help" class="form-text"></div>
+							</div>
 							<div class="row row-cols-1 row-cols-lg-3 g-3">
 								<div class="col">
 									<div class="form-check form-switch" data-write>
@@ -567,7 +571,7 @@
 										<div id="voice-on-help" class="form-text" data-i18n="voice.on_help"></div>
 									</div>
 								</div>
-								<div class="col">
+								<div class="col" id="voice-aloud-box">
 									<div class="form-check form-switch">
 										<input id="voice-aloud" class="form-check-input" type="checkbox" role="switch" aria-describedby="voice-aloud-help" />
 										<label for="voice-aloud" class="form-check-label" data-i18n="voice.aloud"></label>
@@ -602,6 +606,14 @@
 											<button id="voice-style-keep" type="button" class="btn btn-sm btn-primary" data-i18n="voice.talks.changed_keep"></button>
 											<button id="voice-style-drop" type="button" class="btn btn-sm btn-outline-secondary" data-i18n="voice.talks.changed_drop"></button>
 										</div>
+									</div>
+									<div>
+										<div class="voice-pace"><span id="voice-narration-label" data-i18n="voice.talks.narration"></span><div id="voice-narration" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-narration-label" aria-describedby="voice-narration-help" data-write></div></div>
+										<div id="voice-narration-help" class="form-text"></div>
+									</div>
+									<div>
+										<div class="voice-pace"><span id="voice-sync-label" data-i18n="voice.sync.heading"></span><div id="voice-sync" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-sync-label" aria-describedby="voice-sync-help" data-write></div></div>
+										<div id="voice-sync-help" class="form-text"></div>
 									</div>
 									<div>
 										<div class="voice-pace"><span id="voice-energy-label" data-i18n="voice.talks.energy"></span><div id="voice-energy" class="d-flex flex-wrap gap-1" role="group" aria-labelledby="voice-energy-label" aria-describedby="voice-energy-help" data-write></div></div>
@@ -2182,6 +2194,7 @@
 	<script src="/js/speech.js"></script>
 	<script src="/js/board.js"></script>
 	<script src="/js/shown.js"></script>
+	<script src="/js/narrate.js"></script>
 	<script src="/js/table.js"></script>
 	<script src="/js/steady.js"></script>
 	<script src="/js/replay.js"></script>

@@ -77,6 +77,28 @@ pub enum Mode {
 	NoLimit,
 }
 
+/// Who talks with the player.
+#[schema( name = "VoiceTalker" )]
+pub enum Talker {
+	/// An agent over MCP, on a call or in a voice chat. An open game page stands in when it goes quiet.
+	Agent,
+	/// The live call that is started at the table.
+	Call,
+	/// The voice of the device, on each device where it is turned on.
+	Device,
+	/// Nobody: only the Yes and No buttons.
+	Nobody,
+}
+
+/// What keeps the voice and the board together.
+#[schema( name = "VoiceSync" )]
+pub enum Sync {
+	/// The next step waits until the voice has said the last one, for a limited time.
+	BoardWaits,
+	/// The board goes on at its own speed, and the voice leaves out what is old.
+	VoiceKeepsUp,
+}
+
 /// Who gave an answer.
 #[schema( name = "VoiceAnswerer" )]
 pub enum Answerer {
@@ -117,6 +139,8 @@ pub struct Settings {
 	pub on: bool,
 	/// Whether it asks before each roll, or rolls by itself.
 	pub ask_roll: bool,
+	pub talker: Talker,
+	pub sync: Sync,
 	/// A place in `SPEECH_RATES`.
 	speech: usize,
 	/// An assistant's own wait and number of asks, for the day they were set.
@@ -139,6 +163,8 @@ impl Default for Settings {
 		Settings {
 			on: false,
 			ask_roll: true,
+			talker: Talker::Agent,
+			sync: Sync::BoardWaits,
 			speech: SPEECH_NORMAL,
 			wait_ms: None,
 			asks: None,

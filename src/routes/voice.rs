@@ -18,9 +18,9 @@ use crate::models::agent::{ self , May , Notes , Own , OwnNotes };
 use crate::models::games::asking::{ self , Reply , parts };
 use crate::models::games::{ self , Game , Options , PACES , PACE_NORMAL , Status };
 use crate::models::voice::silence::{ self , After , Due , Limit , Plan , Prompts };
-use crate::models::voice::style::{ self , clean_names , Change , Encouragement , Energy , Manner , PlayerType , RollNo , Style };
+use crate::models::voice::style::{ self , clean_names , Change , Encouragement , Energy , Manner , Narration , PlayerType , RollNo , Style };
 use crate::models::voice::words::{ self , Ask };
-use crate::models::voice::{ self , Answer , Answerer , Day , Heard , How , Mode , Pace , Quiet , QuietEvent , Settings , Step , Summary };
+use crate::models::voice::{ self , Answer , Answerer , Day , Heard , How , Mode , Pace , Quiet , QuietEvent , Settings , Step , Summary , Sync , Talker };
 use crate::models::{ Role , users };
 use crate::speakers::{ Place , Screen , Shows };
 use crate::tables;
@@ -43,6 +43,9 @@ const WORD_MS: f64 = 400.0;
 const NORMAL_RATE: f64 = 0.9;
 /// An agent that has not come back this long after it should have is gone.
 const AGENT_EXTRA: Duration = Duration::from_secs( 10 );
+/// How much longer than the words take an agent may tell a move before the
+/// next one is made.
+const TELL_EXTRA: Duration = Duration::from_secs( 4 );
 /// How many of today's silences the helpers see.
 const QUIET_SHOWN: usize = 30;
 
@@ -83,6 +86,8 @@ pub struct Tone {
 	pub style: Manner,
 	/// Very short sentences, one fact at a time.
 	pub simple: bool,
+	/// How much to tell of the game: lively, every step with your own small comments, or short.
+	pub narration: Narration,
 	pub player: PlayerType,
 	pub roll_no: RollNo,
 }
@@ -94,6 +99,16 @@ pub struct Showing {
 	pub text: String,
 	/// How long from now until the player can see it, in milliseconds. An estimate.
 	pub in_ms: u64,
+}
+
+/// What to say about one step of a move, for a page that says it when it shows it.
+#[schema( name = "VoiceLine" )]
+pub struct Told {
+	/// The number of the log's line.
+	pub line: u64,
+	/// The version of the move.
+	pub version: u64,
+	pub text: String,
 }
 
 /// What the table waits for.
@@ -122,6 +137,9 @@ pub struct QuestionsOut {
 	pub praise: String,
 	/// What is new since your last call and already on the player's screen. Say it before the question.
 	pub happened: String,
+	/// For the game's own page: what is in happened, step by step.
+	#[field( omit )]
+	pub lines: Option<Vec<Told>>,
 	/// What is new and still on its way to the screen, the first to appear first. Say each one when its
 	/// in_ms has passed, not before. It is told once.
 	pub showing: Vec<Showing>,
@@ -220,6 +238,7 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		version: game.version(),
 		praise: String::new(),
 		happened: String::new(),
+		lines: None,
 		showing: Vec::new(),
 		said: String::new(),
 		questions: Vec::new(),
@@ -236,6 +255,7 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 			encouragement: style.encouragement,
 			style: style.style,
 			simple: style.simple,
+			narration: style.narration,
 			player: style.player,
 			roll_no: style.roll_no,
 		},
@@ -251,7 +271,11 @@ fn questions_of( c: &Ctx , game: &Game , user_id: u64 , since: Option<u64> ) -> 
 		( None , None ) => last_own( state , seat ),
 	};
 	let shown = if is_moving { out.screen.version.unwrap_or( 0 ).min( state.version ) } else { state.version };
-	out.happened = words::joined( &words::happened( language , state , seat , style , since , shown ) );
+	let news = words::happened( language , state , seat , style , since , shown );
+	out.happened = words::joined( &news );
+	if !is_tool {
+		out.lines = Some( news.into_iter().map( |said| Told { line: said.line , version: said.version , text: said.text } ).collect() );
+	}
 	if is_moving {
 		let times = tables::appears( state , game.pace_ms , shown , c.app.screens.since_started( &place ) );
 		let news = words::happened( language , state , seat , style , since.max( shown ) , state.version );
@@ -329,7 +353,7 @@ fn speech( text: &str , rate: f64 ) -> Duration {
 
 /// The agent is here. A page that asked in its place stops.
 fn agent_is_back( c: &Ctx , place: &Place ) -> Result<()> {
-	c.app.silences.expect_agent( place , None );
+	c.app.silences.expect_agent( place , None , None );
 	if c.app.speakers.end_backup( place ) {
 		c.app.changes.publish( &c.scope()?.id , TOPIC );
 	}
@@ -341,8 +365,12 @@ fn agent_is_back( c: &Ctx , place: &Place ) -> Result<()> {
 fn expect_agent( c: &Ctx , place: &Place , out: &QuestionsOut ) {
 	let now = Instant::now();
 	let rate = out.pace.speech_rate;
-	let shown = out.showing.iter().map( |showing| Duration::from_millis( showing.in_ms ) + speech( &showing.text , rate ) ).max().unwrap_or_default();
-	let said = now + shown + speech( &format!( "{} {} {}" , out.praise , out.said , out.happened ) , rate );
+	// One after the other, and none before its time.
+	let mut takes = speech( &format!( "{} {} {}" , out.praise , out.said , out.happened ) , rate );
+	for showing in &out.showing {
+		takes = takes.max( Duration::from_millis( showing.in_ms ) ) + speech( &showing.text , rate );
+	}
+	let said = now + takes;
 	let due = match out.state {
 		Waiting::Over | Waiting::Paused => None,
 		Waiting::Wait | Waiting::Default => Some( said ),
@@ -354,7 +382,9 @@ fn expect_agent( c: &Ctx , place: &Place , out: &QuestionsOut ) {
 		}
 	};
 	// While a page asks, the agent only listens.
-	c.app.silences.expect_agent( place , due.filter( |_| out.spoken_by == "you" ).map( |due| due + AGENT_EXTRA ) );
+	let is_mine = out.spoken_by == "you";
+	let has_news = !( out.happened.is_empty() && out.showing.is_empty() );
+	c.app.silences.expect_agent( place , due.filter( |_| is_mine ).map( |due| due + AGENT_EXTRA ) , ( is_mine && has_news ).then( || said + TELL_EXTRA ) );
 }
 
 /// Waits as `look_on` does. While an agent is in here it is not missed.
@@ -673,7 +703,7 @@ fn wait_for_answer( c: &Ctx , input: WaitIn ) -> Result<WaitOut> {
 					} );
 					let next = prompts.next( open.done + 1 , open.is_long ).map_or( pace.wait_ms , |( _ , ms )| ms );
 					let next = if limit.is_some() { pace.wait_ms } else { next };
-					c.app.silences.expect_agent( &place , Some( said + Duration::from_millis( next.into() ) + AGENT_EXTRA ) );
+					c.app.silences.expect_agent( &place , Some( said + Duration::from_millis( next.into() ) + AGENT_EXTRA ) , None );
 					note( QuietEvent::Asked , Some( prompt.does ) )?;
 					if prompt.does.asks() {
 						( out.state , out.say , out.prompts_yes ) = ( Doing::Say , prompt.text.clone() , prompt.prompts_yes );
@@ -686,7 +716,7 @@ fn wait_for_answer( c: &Ctx , input: WaitIn ) -> Result<WaitOut> {
 					c.app.silences.change( &place , |open| open.is_long = true );
 					note( QuietEvent::Long , None )?;
 					if now.settings.silence.long_does == After::KeepAsking {
-						c.app.silences.expect_agent( &place , Some( at + AGENT_EXTRA ) );
+						c.app.silences.expect_agent( &place , Some( at + AGENT_EXTRA ) , None );
 						( out.state , out.tell_helper ) = ( Doing::Tell , long );
 						return Ok( out );
 					}
@@ -722,7 +752,7 @@ fn wait_for_answer( c: &Ctx , input: WaitIn ) -> Result<WaitOut> {
 		}
 		if at >= until {
 			let due = is_mine.then( || due_at.max( at ) + AGENT_EXTRA );
-			c.app.silences.expect_agent( &place , due );
+			c.app.silences.expect_agent( &place , due , None );
 			return Ok( out );
 		}
 		std::thread::sleep( LOOK_EVERY.min( until - at ) );
@@ -852,6 +882,8 @@ pub struct SpeakingOut {
 	pub ok: bool,
 	/// Whether this page is the one that speaks. Another one may be.
 	pub speaks: bool,
+	/// Whether an agent has been heard from at this table in the last minute and a half.
+	pub agent_here: bool,
 }
 
 /// Say that this page speaks the questions of a table. It holds for 20 seconds.
@@ -865,9 +897,10 @@ pub struct SpeakingOut {
 fn speaking( c: &Ctx , input: SpeakingIn ) -> Result<SpeakingOut> {
 	let user_id = c.user_id()?;
 	let place = place( c , &input.id , user_id )?;
+	let agent_here = c.app.silences.has_agent( &place , Instant::now() );
 	if !input.on {
 		c.app.speakers.release( &place , &input.page );
-		return Ok( SpeakingOut { ok: true , speaks: false } );
+		return Ok( SpeakingOut { ok: true , speaks: false , agent_here } );
 	}
 	let settings = c.store()?.read( |tx| {
 		games::get( tx , &input.id )?;
@@ -876,16 +909,17 @@ fn speaking( c: &Ctx , input: SpeakingIn ) -> Result<SpeakingOut> {
 	if let Some( minutes ) = input.utc_offset_min.filter( |minutes| settings.is_elsewhere( *minutes ) ) {
 		c.store()?.write( |tx| voice::change_settings( tx , user_id , |settings , _| settings.set_utc_offset( minutes ) ) )?;
 	}
-	let is_new = input.backup && !c.app.speakers.is_page( &place , &input.page );
-	let overdue = c.app.silences.overdue( &place , Instant::now() ).filter( |_| settings.on && settings.silence.backup );
+	let is_new = input.backup && !c.app.speakers.is_backup( &place , &input.page );
+	let overdue = c.app.silences.overdue( &place , Instant::now() ).filter( |_| settings.on && settings.silence.backup && settings.talker == Talker::Agent );
 	if is_new && overdue.is_none() {
-		return Ok( SpeakingOut { ok: true , speaks: false } );
+		c.app.speakers.release( &place , &input.page );
+		return Ok( SpeakingOut { ok: true , speaks: false , agent_here } );
 	}
 	let speaks = c.app.speakers.claim( place , &input.page , input.version.zip( input.action.clone() ) , input.backup );
 	if let Some( late ) = overdue.filter( |_| is_new && speaks ) {
 		note_quiet( c , user_id , &input.id , input.action.as_deref().unwrap_or( "roll" ) , QuietEvent::AgentGone , None , ( late + AGENT_EXTRA ).as_secs() as u32 )?;
 	}
-	Ok( SpeakingOut { ok: true , speaks } )
+	Ok( SpeakingOut { ok: true , speaks , agent_here } )
 }
 
 #[schema]
@@ -937,6 +971,10 @@ pub struct VoiceOut {
 	pub on: bool,
 	/// Whether it asks before each roll. When false it rolls by itself.
 	pub ask_roll: bool,
+	/// Who talks with the player.
+	pub talker: Talker,
+	/// Whether the board waits for the voice.
+	pub sync: Sync,
 	pub pace: Pace,
 	/// How the game speaks, from now on. An agent gets its own tone here.
 	#[field( omit )]
@@ -978,6 +1016,8 @@ fn voice_out( c: &Ctx , user_id: u64 , settings: &Settings ) -> Result<VoiceOut>
 		ok: true,
 		on: settings.on,
 		ask_roll: settings.ask_roll,
+		talker: settings.talker,
+		sync: settings.sync,
 		pace: settings.pace_in( &day , &style ),
 		style: None,
 		game_change: None,
@@ -1035,6 +1075,14 @@ pub struct SetVoiceIn {
 	/// Ask before each roll. When false the game rolls by itself.
 	#[field( omit )]
 	pub ask_roll: Option<bool>,
+	/// Who talks with the player: agent, call for the live call at the table, device for the device's own
+	/// voice, or nobody.
+	#[field( omit )]
+	pub talker: Option<Talker>,
+	/// board_waits: the next step waits until the voice has said the last one. voice_keeps_up: the board
+	/// goes on, and the voice leaves out what is old.
+	#[field( omit )]
+	pub sync: Option<Sync>,
 }
 
 /// Turn yes or no play on or off for your account; what is left out stays. For the player's assistants
@@ -1046,10 +1094,12 @@ fn set_voice( c: &Ctx , input: SetVoiceIn ) -> Result<VoiceOut> {
 		voice::change_settings( tx , user_id , |settings , _| {
 			settings.on = input.on.unwrap_or( settings.on );
 			settings.ask_roll = input.ask_roll.unwrap_or( settings.ask_roll );
+			settings.talker = input.talker.unwrap_or( settings.talker );
+			settings.sync = input.sync.unwrap_or( settings.sync );
 		} )
 	} )?;
 	c.app.changes.publish( &c.scope()?.id , TOPIC );
-	c.audit( Kind::Ui , "changed yes or no play" , json!( { "on": settings.on , "ask_roll": settings.ask_roll } ) );
+	c.audit( Kind::Ui , "changed yes or no play" , json!( { "on": settings.on , "ask_roll": settings.ask_roll , "talker": settings.talker.as_str() , "sync": settings.sync.as_str() } ) );
 	voice_out( c , user_id , &settings )
 }
 
@@ -1219,7 +1269,7 @@ pub struct VoiceStyleOut {
 	errors = [ 404 ],
 	mcp = "set_voice_style",
 	mcp_play,
-	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
+	mcp_note = "For what an assistant says, at any time in a game. \"Call her Bee too\" is add_nickname; \"call her only Bee\" is nicknames with say_account_name false; \"be more cheerful\" is energy excited; \"calmer\" is energy calm; \"encourage her more\" is encouragement a_lot; \"just ask\" is style ask; \"tell me everything\" is narration lively; \"keep it short\" is narration short; \"when she says no, ask again\" is roll_no ask_again; \"a no should pause\" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For \"only for this game\" send game_id; at the end, ask the assistant whether to keep it.",
 )]
 fn set_voice_style( c: &Ctx , input: SetVoiceStyleIn ) -> Result<VoiceStyleOut> {
 	let user_id = c.user_id()?;

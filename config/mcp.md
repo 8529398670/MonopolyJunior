@@ -2427,10 +2427,12 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 |---|---|---|---|---|
 | `ask_roll` | boolean | no |  | Ask before each roll. When false the game rolls by itself. |
 | `on` | boolean | no |  | Ask yes or no questions on the page, with large buttons. |
+| `sync` | string | no | one of `board_waits`, `voice_keeps_up` | board_waits: the next step waits until the voice has said the last one. voice_keeps_up: the board goes on, and the voice leaves out what is old. |
+| `talker` | string | no | one of `agent`, `call`, `device`, `nobody` | Who talks with the player: agent, call for the live call at the table, device for the device's own voice, or nobody. |
 
 ## set_voice_style
 
-Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
+Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "tell me everything" is narration lively; "keep it short" is narration short; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
 
 |  |  |
 |---|---|
@@ -2452,6 +2454,7 @@ Change how you speak to the player: energy, encouragement, style and simple are 
 | `game_id` | string | no |  | The table a change for one game is for. |
 | `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
+| `narration` | string | no | one of `lively`, `short` | How much is told of the game: lively tells every step of every player, short only each roll and what came of it. lively unless it is changed. |
 | `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | string | no | one of `clear`, `repeats`, `sounds` | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
 | `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |

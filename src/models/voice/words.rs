@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::Day;
 use super::silence::{ Does , Plan , Prompt , Prompts , Step };
-use super::style::{ Encouragement , Energy , Manner , Style };
+use super::style::{ Encouragement , Energy , Manner , Narration , Style };
 use crate::engine::board::Kind;
 use crate::engine::{ LogEntry , Phase , State };
 use crate::language::{ Language , fill };
@@ -217,7 +217,7 @@ pub fn prompts( language: &Language , state: &State , kind: &str , at: Option<us
 	let first = asked.asks.first().map_or( String::new() , |ask| ask.text.clone() );
 	let others: Vec<String> = asked.asks.iter().skip( 1 ).map( |ask| ask.text.clone() ).collect();
 	let ( mut other , mut cheer , mut check ) = ( 0 , 0 , 0 );
-	let mut next = |turn: &mut usize| {
+	let next = |turn: &mut usize| {
 		*turn += 1;
 		*turn - 1
 	};
@@ -313,122 +313,156 @@ pub fn line( language: &Language , entry: &LogEntry , state: &State ) -> String 
 	)
 }
 
-/// A sentence or two of what happened, and the number of the log's line it is
-/// about. One that sums up several lines has the last of them.
+/// A sentence or two about one line of the log.
 pub struct Said {
+	/// The line's number.
 	pub line: u64,
+	/// The version of the move it belongs to.
+	pub version: u64,
 	pub text: String,
 }
 
+/// Of news that comes all at once, only so many of the last moves are told
+/// step by step. The ones before are told in short.
+const STEP_BY_STEP: u64 = 3;
+/// The most wordings a small comment has.
+const COMMENTS: usize = 5;
+/// One move of the others in so many gets a comment.
+const COMMENT_EVERY: u64 = 2;
+
 /// What happened after version `since` and up to `until` that is worth
-/// hearing, for the player in `seat`.
+/// hearing, for the player in `seat`: one text for each step, in order.
 pub fn happened( language: &Language , state: &State , seat: usize , style: &Style , since: u64 , until: u64 ) -> Vec<Said> {
 	let news: Vec<&LogEntry> = state.log.iter().filter( |entry| entry.v > since && entry.v <= until ).collect();
-	if style.simple {
-		let mut said = simply( language , state , seat , style , &news );
-		said.iter_mut().for_each( |said| said.text = toned( &said.text , style ) );
-		return said;
+	let mut said = Vec::new();
+	for of_move in news.chunk_by( |one , next| one.v == next.v ) {
+		let version = of_move[ 0 ].v;
+		let is_short = style.narration == Narration::Short || version + STEP_BY_STEP <= until;
+		// Of a move told in short: the roll, and the one thing that came of it.
+		let main = of_move.iter().filter_map( |entry| weight( entry ).map( |weight| ( weight , entry.n ) ) ).min().map( |( _ , line )| line );
+		let mut comment = if is_short { None } else { comment( language , state , seat , style , of_move ) };
+		let mut texts: Vec<Said> = Vec::new();
+		for entry in of_move {
+			if is_short && !( always( entry ) || entry.kind == "rolled" || main == Some( entry.n ) ) {
+				continue;
+			}
+			let mut text = tell( language , state , seat , style , is_short , entry );
+			if text.is_empty() {
+				continue;
+			}
+			let is_mine = entry.seat == Some( seat ) && entry.kind == "rolled";
+			if is_mine && style.energy == Energy::Excited && style.encouragement != Encouragement::None {
+				text = format!( "{} {text}" , language.get( "voice.tell.cheer" ) );
+			}
+			if comment.as_ref().is_some_and( |( line , _ )| *line == entry.n ) {
+				text = format!( "{text} {}" , comment.take().map( |( _ , words )| words ).unwrap_or_default() );
+			}
+			texts.push( Said { line: entry.n , version , text: toned( &text , style ) } );
+		}
+		said.append( &mut texts );
 	}
-	let is_heard = |entry: &&&LogEntry| match entry.kind.as_str() {
-		"moved" => entry.args[ "carried" ] == true,
-		"pocket_money" => entry.seat == Some( state.turn ),
-		"started" | "auto_on" | "auto_off" | "no_signs" => false,
-		_ => true,
-	};
-	news.iter().filter( is_heard ).map( |entry| Said { line: entry.n , text: line( language , entry , state ) } ).collect()
+	said
 }
 
 pub fn joined( said: &[ Said ] ) -> String {
 	said.iter().map( |said| said.text.as_str() ).collect::<Vec<_>>().join( " " )
 }
 
-/// How much a line of the player's own move matters: only the first of one
-/// move is said. `None` is never said.
+/// How much a line of a move matters: of a move told in short only the first
+/// one is said. `None` is never the one.
 fn weight( entry: &LogEntry ) -> Option<usize> {
-	const KINDS: [ &str; 11 ] =
-		[ "bought" , "free_stall" , "card" , "again" , "passed_up" , "too_dear" , "well" , "pocket_money" , "paid_rent" , "show" , "puddle" ];
+	const KINDS: [ &str; 13 ] = [
+		"short" , "bought" , "free_stall" , "card" , "again" , "passed_up" , "too_dear" , "well" , "paid_rent" , "pocket_money" , "show" , "puddle" , "own_stall",
+	];
 	match entry.kind.as_str() {
-		"own_stall" => Some( KINDS.len() ),
-		"moved" if entry.args[ "carried" ] == true => Some( 5 ),
+		"moved" if entry.args[ "carried" ] == true => Some( 7 ),
+		"well" if entry.args[ "amount" ].as_u64().unwrap_or( 0 ) == 0 => None,
 		kind => KINDS.iter().position( |known| *known == kind ),
 	}
 }
 
-/// The same in very short sentences: the player's roll and the one thing that
-/// came of it, who else played, and what somebody else's move did to them.
-fn simply( language: &Language , state: &State , seat: usize , style: &Style , news: &[ &LogEntry ] ) -> Vec<Said> {
-	let say = |key: &str , params: &[ ( &str , &str ) ]| fill( language.get( &format!( "voice.simple.{key}" ) ) , params );
-	let number = |entry: &LogEntry , key: &str| entry.args.get( key ).and_then( Value::as_u64 ).map( |number| number as usize );
-	let place = |entry: &LogEntry , key: &str| number( entry , key ).map_or( "" , |at| space( state , at ) );
-	let me = name( state , seat );
-	let mut said: Vec<Said> = Vec::new();
-	let mut versions: Vec<u64> = news.iter().filter( |entry| entry.seat == Some( seat ) ).map( |entry| entry.v ).collect();
-	versions.dedup();
-	for version in versions {
-		let own = || news.iter().filter( |entry| entry.v == version && entry.seat == Some( seat ) );
-		if let Some( ( line , die ) ) = own().find( |entry| entry.kind == "rolled" ).and_then( |entry| Some( ( entry.n , number( entry , "die" )? ) ) ) {
-			said.push( Said { line , text: say( "rolled" , &[ ( "die" , language.get( &format!( "voice.numbers.n{die}" ) ) ) ] ) } );
-		}
-		let Some( ( _ , entry ) ) = own().filter_map( |entry| weight( entry ).map( |weight| ( weight , entry ) ) ).min_by_key( |( weight , _ )| *weight ) else { continue };
-		let ( key , at ) = match entry.kind.as_str() {
-			"bought" | "free_stall" => ( "got" , place( entry , "space" ) ),
-			"card" if number( entry , "go_to" ).is_some() => ( "goes" , place( entry , "go_to" ) ),
-			// The question about it says so itself.
-			"card" if state.phase == Phase::Choose && version == state.version => continue,
-			"card" => ( "free" , "" ),
-			"moved" => ( "goes" , place( entry , "to" ) ),
-			"well" if number( entry , "amount" ).unwrap_or( 0 ) == 0 => continue,
-			"well" | "pocket_money" => ( "money" , "" ),
-			"paid_rent" => ( "paid" , "" ),
-			"show" | "puddle" => ( "visited" , place( entry , "space" ) ),
-			kind => ( kind , place( entry , "space" ) ),
-		};
-		let to = number( entry , "to" ).filter( |_| entry.kind == "paid_rent" ).map_or( "" , |to| name( state , to ) );
-		said.push( Said { line: entry.n , text: say( key , &[ ( "name" , me ) , ( "space" , at ) , ( "to" , to ) ] ) } );
+/// What is told however short the telling is.
+fn always( entry: &LogEntry ) -> bool {
+	[ "finished" , "ended" , "undo" , "redo" , "back" , "late" , "restarted" ].contains( &entry.kind.as_str() )
+}
+
+/// A space's name as it is said: "the Water Slide", but "Chance".
+fn the( language: &Language , state: &State , at: usize ) -> String {
+	let name = space( state , at );
+	match state.park.spaces().get( at ).map( |space| &space.kind ) {
+		Some( Kind::Gate | Kind::Surprise | Kind::Well ) | None => name.to_string(),
+		_ => fill( language.get( "voice.tell.the" ) , &[ ( "space" , name ) ] ),
 	}
-	if let Some( first ) = said.first_mut().filter( |_| style.energy == Energy::Excited && style.encouragement != Encouragement::None ) {
-		first.text = format!( "{} {}" , language.get( "voice.simple.cheer" ) , first.text );
-	}
-	// Each of the others once, in the order they played, with the last line of it.
-	let once = |of: &dyn Fn( &LogEntry ) -> bool| {
-		let mut seats: Vec<usize> = Vec::new();
-		let mut last = 0;
-		for entry in news.iter().filter( |entry| of( entry ) ) {
-			let Some( other ) = entry.seat.filter( |other| *other != seat ) else { continue };
-			last = entry.n;
-			if !seats.contains( &other ) {
-				seats.push( other );
-			}
-		}
-		let names: Vec<&str> = seats.into_iter().map( |other| name( state , other ) ).collect();
-		( last , list( language , &names ) )
+}
+
+/// One line of the log, as a voice says it to the player in `seat`, or empty.
+fn tell( language: &Language , state: &State , seat: usize , style: &Style , is_short: bool , entry: &LogEntry ) -> String {
+	let number = |key: &str| entry.args.get( key ).and_then( Value::as_u64 ).map( |number| number as usize );
+	let is_me = entry.seat == Some( seat );
+	let amount = number( "amount" ).unwrap_or( 0 );
+	let kind = match entry.kind.as_str() {
+		"moved" if entry.args[ "carried" ] == true => "carried",
+		"card" if number( "go_to" ).is_some() => "card_go",
+		// The question about it says so itself.
+		"card" if is_me && state.phase == Phase::Choose && entry.v == state.version => if is_short { return String::new() } else { "card" },
+		"card" => "card_stall",
+		"paid_rent" if number( "to" ) == Some( seat ) => "paid_me",
+		"free_stall" if number( "replaced" ) == Some( seat ) => "took_mine",
+		"free_stall" if number( "replaced" ).is_some() => "took",
+		"well" if amount == 0 => "well_empty",
+		"finished" => return finished( language , state , seat , entry ),
+		_ if always( entry ) => return line( language , entry , state ),
+		kind => kind,
 	};
-	let ( line_of_it , played ) = once( &|entry| entry.kind == "rolled" );
-	if !played.is_empty() {
-		said.push( Said { line: line_of_it , text: say( "played" , &[ ( "names" , &played ) ] ) } );
+	let who = if is_me { "me" } else { "other" };
+	let key = format!( "voice.tell.{who}.{kind}" );
+	let full = format!( "{key}_full" );
+	let text = if style.simple || is_short || language.get( &full ).is_empty() { language.get( &key ) } else { language.get( &full ) };
+	let at = number( "space" ).or_else( || number( "go_to" ) ).or_else( || number( "to" ).filter( |_| entry.kind == "moved" ) );
+	let person = |key: &str| number( key ).map_or( "" , |seat| name( state , seat ) );
+	let die = number( "die" ).map_or( "" , |die| language.get( &format!( "voice.numbers.n{die}" ) ) );
+	fill(
+		text,
+		&[
+			( "name" , entry.seat.map_or( "" , |seat| name( state , seat ) ) ),
+			( "die" , die ),
+			( "space" , &at.map( |at| the( language , state , at ) ).unwrap_or_default() ),
+			( "to" , if entry.kind == "paid_rent" { person( "to" ) } else { "" } ),
+			( "rival" , person( "replaced" ) ),
+			( "amount" , &amount.to_string() ),
+		],
+	)
+}
+
+fn finished( language: &Language , state: &State , seat: usize , entry: &LogEntry ) -> String {
+	let winners: Vec<usize> = entry.args[ "winners" ].as_array().map( |all| all.iter().filter_map( Value::as_u64 ).map( |seat| seat as usize ).collect() ).unwrap_or_default();
+	let names: Vec<&str> = winners.iter().map( |seat| name( state , *seat ) ).collect();
+	let key = if winners == [ seat ] { "voice.tell.you_won" } else { "voice.tell.won" };
+	fill( language.get( key ) , &[ ( "names" , &list( language , &names ) ) ] )
+}
+
+/// A few happy words after the best line of a move, and that line's number.
+/// They are about what has happened, and never about what to choose next.
+fn comment( language: &Language , state: &State , seat: usize , style: &Style , of_move: &[ &LogEntry ] ) -> Option<( u64 , String )> {
+	if style.encouragement == Encouragement::None {
+		return None;
 	}
-	let ( line_of_it , payers ) = once( &|entry| entry.kind == "paid_rent" && number( entry , "to" ) == Some( seat ) );
-	if !payers.is_empty() {
-		said.push( Said { line: line_of_it , text: say( "paid_you" , &[ ( "names" , &payers ) ] ) } );
+	let is_good = |entry: &&&LogEntry| match entry.kind.as_str() {
+		"bought" | "free_stall" => true,
+		"well" => entry.args[ "amount" ].as_u64().unwrap_or( 0 ) > 0,
+		"paid_rent" => entry.args[ "to" ].as_u64() == Some( seat as u64 ),
+		_ => false,
+	};
+	let entry = of_move.iter().find( is_good )?;
+	let took_mine = entry.args.get( "replaced" ).and_then( Value::as_u64 ) == Some( seat as u64 );
+	let is_mine = entry.seat == Some( seat ) || entry.kind == "paid_rent";
+	if took_mine || !is_mine && ( style.encouragement == Encouragement::Some || !entry.v.is_multiple_of( COMMENT_EVERY ) ) {
+		return None;
 	}
-	for entry in news {
-		let text = match entry.kind.as_str() {
-			"free_stall" if number( entry , "replaced" ) == Some( seat ) => {
-				let by = entry.seat.map_or( "" , |by| name( state , by ) );
-				say( "took" , &[ ( "names" , by ) , ( "space" , place( entry , "space" ) ) ] )
-			}
-			"finished" => {
-				let winners: Vec<usize> = entry.args[ "winners" ].as_array().map( |all| all.iter().filter_map( Value::as_u64 ).map( |seat| seat as usize ).collect() ).unwrap_or_default();
-				let names: Vec<&str> = winners.iter().map( |seat| name( state , *seat ) ).collect();
-				let key = if winners == [ seat ] { "you_won" } else { "won" };
-				say( key , &[ ( "names" , &list( language , &names ) ) ] )
-			}
-			"undo" | "redo" | "back" | "late" | "restarted" | "ended" => line( language , entry , state ),
-			_ => continue,
-		};
-		said.push( Said { line: entry.n , text } );
-	}
-	said
+	let who = if is_mine { "mine" } else { "theirs" };
+	let all: Vec<&str> = ( 1..=COMMENTS ).map( |n| language.get( &format!( "voice.tell.comment.{who}_{n}" ) ) ).take_while( |text| !text.is_empty() ).collect();
+	let text = *all.get( entry.v as usize % all.len().max( 1 ) )?;
+	Some( ( entry.n , fill( text , &[ ( "name" , entry.seat.map_or( "" , |seat| name( state , seat ) ) ) ] ) ) )
 }
 
 #[cfg( test )]
@@ -556,28 +590,69 @@ mod tests {
 		assert_eq!( praise( &language() , &own , "Bee" ) , "I heard you!" );
 	}
 
-	#[test]
-	fn simple_speech_says_one_fact_and_leaves_out_the_others_moves() {
-		let mut state = game();
-		let at = stall( &state );
+	/// The player lands on the well, two others play, one of them pays the
+	/// player, and the player buys a stall. The version before all that.
+	fn played( state: &mut State ) -> u64 {
+		let at = stall( state );
 		let mut version = |lines: &[ ( usize , &str , Value ) ]| {
 			for ( seat , kind , args ) in lines {
 				state.note( Some( *seat ) , kind , args.clone() );
 			}
 			state.version += 1;
 		};
-		version( &[ ( 0 , "rolled" , json!( { "die": 6 } ) ) , ( 0 , "moved" , json!( { "from": 0 , "to": 6 } ) ) , ( 0 , "well" , json!( { "amount": 4 } ) ) ] );
-		version( &[ ( 1 , "rolled" , json!( { "die": 2 } ) ) , ( 1 , "show" , json!( { "space": 8 , "amount": 2 } ) ) ] );
-		version( &[ ( 2 , "rolled" , json!( { "die": 5 } ) ) , ( 2 , "paid_rent" , json!( { "space": at , "to": 0 , "amount": 2 } ) ) ] );
+		version( &[ ( 0 , "rolled" , json!( { "die": 6 } ) ) , ( 0 , "moved" , json!( { "from": 0 , "to": at } ) ) , ( 0 , "well" , json!( { "amount": 4 } ) ) ] );
+		version( &[ ( 1 , "rolled" , json!( { "die": 2 } ) ) , ( 1 , "moved" , json!( { "from": 0 , "to": at } ) ) , ( 1 , "show" , json!( { "space": at , "amount": 2 } ) ) ] );
+		version( &[ ( 2 , "rolled" , json!( { "die": 5 } ) ) , ( 2 , "moved" , json!( { "from": 0 , "to": at } ) ) , ( 2 , "paid_rent" , json!( { "space": at , "to": 0 , "amount": 2 } ) ) ] );
 		version( &[ ( 0 , "rolled" , json!( { "die": 1 } ) ) , ( 0 , "bought" , json!( { "space": at , "amount": 1 } ) ) ] );
-		let simple = style( Change::default() );
-		let say = |since , until| joined( &happened( &language() , &state , 0 , &simple , since , until ) );
-		let from = state.version - 4;
-		assert_eq!( say( from , from + 1 ) , "You rolled a six! You got money!" );
-		assert_eq!( say( from + 1 , from + 3 ) , "Biscuit and Clover played. Clover paid you!" );
-		assert_eq!( say( from + 3 , from + 4 ) , format!( "You rolled a one! Bee, you got the {}!" , space( &state , at ) ) );
-		assert_eq!( say( from + 4 , from + 4 ) , "" );
-		let full = style( Change { simple: Some( false ) , ..Change::default() } );
-		assert!( joined( &happened( &language() , &state , 0 , &full , from + 1 , from + 2 ) ).starts_with( "Biscuit rolled 2. Biscuit paid 2" ) );
+		state.log[ 0 ].v - 1
+	}
+
+	#[test]
+	fn a_lively_voice_tells_every_step_of_every_player() {
+		let mut state = game();
+		let from = played( &mut state );
+		let at = stall( &state );
+		let the = format!( "the {}" , space( &state , at ) );
+		let lively = style( Change { encouragement: Some( Encouragement::None ) , ..Change::default() } );
+		let steps = |style: &Style , n: u64| happened( &language() , &state , 0 , style , from + n - 1 , from + n ).into_iter().map( |said| said.text ).collect::<Vec<_>>();
+		assert_eq!( steps( &lively , 1 ) , [ "You rolled a six!".to_string() , format!( "You land on {the}!" ) , "You get money!".into() ] );
+		assert_eq!( steps( &lively , 2 ) , [ "Biscuit rolled a two!".to_string() , format!( "Biscuit lands on {the}!" ) , "Biscuit pays to see it!".into() ] );
+		assert_eq!( steps( &lively , 3 )[ 2 ] , "Clover pays you!" );
+		let full = style( Change { encouragement: Some( Encouragement::None ) , simple: Some( false ) , ..Change::default() } );
+		assert_eq!( steps( &full , 3 )[ 2 ] , "Clover pays you 2!" );
+		assert!( happened( &language() , &state , 0 , &lively , from + 4 , from + 4 ).is_empty() );
+		let lines = happened( &language() , &state , 0 , &lively , from , from + 4 );
+		assert!( lines.windows( 2 ).all( |two| two[ 0 ].line < two[ 1 ].line && two[ 0 ].version <= two[ 1 ].version ) , "one after the other" );
+	}
+
+	#[test]
+	fn a_short_voice_tells_each_roll_and_what_came_of_it() {
+		let mut state = game();
+		let from = played( &mut state );
+		let short = style( Change { narration: Some( Narration::Short ) , ..Change::default() } );
+		let say = |style: &Style , since , until| joined( &happened( &language() , &state , 0 , style , from + since , from + until ) );
+		assert_eq!( say( &short , 0 , 1 ) , "You rolled a six! You get money!" );
+		assert_eq!( say( &short , 1 , 3 ) , "Biscuit rolled a two! Biscuit pays to see it! Clover rolled a five! Clover pays you!" );
+		let lively = style( Change::default() );
+		assert!( say( &lively , 0 , 4 ).starts_with( "You rolled a six! You get money! Biscuit" ) , "what is long ago is told in short" );
+	}
+
+	#[test]
+	fn a_comment_comes_after_something_good_and_only_then() {
+		let mut state = game();
+		let from = played( &mut state );
+		let all = |encouragement: Encouragement , n: u64| {
+			let style = style( Change { encouragement: Some( encouragement ) , ..Change::default() } );
+			joined( &happened( &language() , &state , 0 , &style , from + n - 1 , from + n ) )
+		};
+		assert!( all( Encouragement::Some , 4 ).len() > all( Encouragement::None , 4 ).len() );
+		assert_eq!( all( Encouragement::ALot , 2 ) , all( Encouragement::None , 2 ) , "to pay for a show is nothing to be happy about" );
+		let texts = language();
+		for who in [ "mine" , "theirs" ] {
+			for n in 1..=COMMENTS {
+				let text = texts.get( &format!( "voice.tell.comment.{who}_{n}" ) ).to_lowercase();
+				assert!( !text.contains( "yes" ) && !text.contains( '?' ) , "{text}" );
+			}
+		}
 	}
 }

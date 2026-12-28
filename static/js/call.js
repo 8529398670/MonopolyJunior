@@ -78,7 +78,7 @@ const Call = {
 
 	live() { return this.state === "on"; },
 
-	possible() { return Boolean( this.settings && this.settings.ready[ this.settings.provider ] && CallSound.supported() ); },
+	possible() { return Boolean( Voice.settings && Voice.settings.talker === "call" && this.settings && this.settings.ready[ this.settings.provider ] && CallSound.supported() ); },
 
 	// Whether the game has to leave the player in peace right now.
 	holds() { return this.hasSound() || this.checks() || Date.now() < this.unsureUntil || ( this.live() && this.speaks() ); },
@@ -419,7 +419,7 @@ const Call = {
 		if ( Dom.get( "call-label" ).textContent !== label ) Dom.text( Dom.get( "call-label" ) , label );
 		if ( Date.now() > this.unsureUntil ) this.note = "";
 		// Only what a helper can act on: a text for every sound would flash all the time.
-		const status = this.state === "starting" ? I18n.get( "call.starting" ) : this.note || Voice.longNote() || Voice.note;
+		const status = this.state === "starting" ? I18n.get( "call.starting" ) : this.note || Voice.longNote() || Voice.note || Voice.absent();
 		if ( Dom.get( "call-status" ).textContent !== status ) Dom.text( Dom.get( "call-status" ) , status );
 	},
 };

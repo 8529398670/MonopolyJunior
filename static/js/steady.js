@@ -66,7 +66,10 @@ const Steady = {
 		case "started":
 			return true;
 		case "rolled":
-			return this.each( [ () => this.rock() , () => this.land( args.die ) , say ] );
+			return this.each( [ () => this.rock() , () => {
+				this.land( args.die );
+				Narrate.seen( entry );
+			} , say ] );
 		case "moved":
 			return this.walk( seat , args , say );
 		case "pocket_money":
