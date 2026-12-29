@@ -3265,11 +3265,15 @@
             "type": "boolean"
           },
           "heard": {
-            "description": "For a live call: what to say now and then after repeated words that were no answer. Each ends with the question that is open.",
+            "description": "For a live call: what to say once repeated words that were no answer are over. Each has the question that is open, and for rolling may end with a reminder to say yes.",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "heard_prompts_yes": {
+            "description": "Whether heard has \"say yes\" in it.",
+            "type": "boolean"
           },
           "hold_ms": {
             "type": "integer"
@@ -3300,6 +3304,7 @@
         "required": [
           "backup",
           "heard",
+          "heard_prompts_yes",
           "hold_ms",
           "long_does",
           "long_every_ms",

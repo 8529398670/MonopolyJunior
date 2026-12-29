@@ -151,9 +151,11 @@ pub struct Prompts {
 	pub steps: Vec<Prompt>,
 	/// These come round after the steps.
 	pub repeat: Vec<Prompt>,
-	/// For a live call: what to say now and then after repeated words that were no answer. Each ends with
-	/// the question that is open.
+	/// For a live call: what to say once repeated words that were no answer are over. Each has the
+	/// question that is open, and for rolling may end with a reminder to say yes.
 	pub heard: Vec<String>,
+	/// Whether heard has "say yes" in it.
+	pub heard_prompts_yes: bool,
 	pub long_ms: u32,
 	pub long_every_ms: u32,
 	pub long_does: After,
@@ -344,6 +346,7 @@ mod tests {
 		Prompts {
 			steps: vec![ prompt( 6_000 , "a" ) , prompt( 15_000 , "b" ) ],
 			repeat: vec![ prompt( 25_000 , "c" ) , prompt( 25_000 , "d" ) ],
+			heard_prompts_yes: false,
 			heard: Vec::new(),
 			long_ms: 300_000,
 			long_every_ms: 60_000,

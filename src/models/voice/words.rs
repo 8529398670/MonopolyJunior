@@ -223,8 +223,14 @@ pub fn prompts( language: &Language , state: &State , kind: &str , at: Option<us
 	};
 	let starts_of = |prefix: &str| -> Vec<String> { numbered( language , prefix ).into_iter().map( |text| filling.say( &toned( text , style ) ) ).collect() };
 	let starts = starts_of( "voice.check_in.start" );
-	let heard = starts_of( "voice.check_in.hear" ).into_iter().map( |start| format!( "{start} {short}" ) ).collect();
 	let pick = |among: &[ String ] , turn: usize| among.get( turn % among.len().max( 1 ) ).cloned();
+	// The reminder to say yes is a cheer too: only where the others may be said.
+	let yeses = if cheers.is_empty() { Vec::new() } else { starts_of( "voice.check_in.yes" ) };
+	let heard: Vec<String> = starts_of( "voice.check_in.hear" )
+		.into_iter()
+		.enumerate()
+		.map( |( turn , start )| format!( "{start} {short} {}" , pick( &yeses , turn ).unwrap_or_default() ).trim().to_string() )
+		.collect();
 	let first = asked.asks.first().map_or( String::new() , |ask| ask.text.clone() );
 	let others: Vec<String> = asked.asks.iter().skip( 1 ).map( |ask| ask.text.clone() ).collect();
 	let ( mut other , mut cheer , mut check ) = ( 0 , 0 , 0 );
@@ -259,6 +265,7 @@ pub fn prompts( language: &Language , state: &State , kind: &str , at: Option<us
 	Prompts {
 		steps,
 		repeat,
+		heard_prompts_yes: heard.iter().any( |text| is_prompt( language , text ) ),
 		heard,
 		long_ms: plan.long_minutes * 60_000,
 		long_every_ms: plan.long_every_seconds * 1_000,
@@ -560,7 +567,8 @@ mod tests {
 		assert_eq!( said.steps.iter().map( |prompt| ( prompt.after_ms , prompt.does ) ).collect::<Vec<_>>() , [ ( 6_000 , Does::OtherWords ) , ( 15_000 , Does::Cheer ) , ( 20_000 , Does::CheckIn ) ] );
 		assert!( said.steps[ 1 ].prompts_yes && said.steps[ 1 ].text.contains( "You can do it" ) , "{}" , said.steps[ 1 ].text );
 		assert_eq!( said.steps[ 2 ].text , "I'm still here, Bee! Let's keep playing. Want to roll?" );
-		assert_eq!( said.heard[ 0 ] , "I hear you, Bee! Want to roll?" );
+		assert_eq!( said.heard , [ "I hear you, Bee! Want to roll? You can say yes, Bee!" , "I hear you! I'm listening, Bee! Want to roll? Just say yes, Bee!" ] );
+		assert!( said.heard_prompts_yes );
 		assert_eq!( ( said.repeat.len() , said.repeat[ 0 ].after_ms ) , ( 6 , 25_000 ) );
 		assert_ne!( said.repeat[ 1 ].text , said.repeat[ 3 ].text , "a round is not the same as the one before" );
 	}
@@ -578,6 +586,7 @@ mod tests {
 				assert!( prompt.text.ends_with( '?' ) && !prompt.prompts_yes , "{}" , prompt.text );
 				assert!( prompt.text.contains( space( &state , at.unwrap_or( state.players[ 0 ].at ) ) ) , "{}" , prompt.text );
 			}
+			assert!( !said.heard_prompts_yes && said.heard.iter().all( |text| text.ends_with( '?' ) ) , "{:?}" , said.heard );
 		}
 		let said = quiet( &state , "roll" , None , &eager , &plan );
 		assert_eq!( said.steps[ 0 ].text , "Say yes, Bee! Want to roll?" );
@@ -591,6 +600,7 @@ mod tests {
 		let said = quiet( &game() , "roll" , None , &plain , &plan );
 		assert_eq!( said.steps[ 0 ].text , "" );
 		assert!( !said.steps[ 1 ].prompts_yes && !said.steps[ 1 ].text.contains( '!' ) , "{}" , said.steps[ 1 ].text );
+		assert!( !said.heard_prompts_yes && said.heard[ 0 ] == "I hear you, Bee. Want to roll?" , "{:?}" , said.heard );
 	}
 
 	#[test]

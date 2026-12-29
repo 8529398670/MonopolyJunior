@@ -14,12 +14,12 @@ const prompt = ( after_ms , does ) => ( { after_ms: after_ms , does: does , text
 const plan = () => ( {
 	steps: [ prompt( 6000 , "other_words" ) , prompt( 15000 , "cheer" ) , prompt( 20000 , "check_in" ) ],
 	repeat: [ prompt( 25000 , "cheer" ) , prompt( 25000 , "check_in" ) ],
-	heard: [ "hear_1" , "hear_2" ],
+	heard: [ "hear_1" , "hear_2" ] , heard_prompts_yes: true,
 	long_ms: 300000 , long_every_ms: 60000 , long_does: "keep_asking" , hold_ms: 15000 , backup: true,
 } );
 
 // Plays one silence of so many minutes. noise( world ) may make sound.
-async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" , call = true , noise = () => {} , verdict = "unsure" , heard = "" } ) {
+async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" , call = true , noise = () => {} , verdict = "unsure" , heard = "" , joins = false } ) {
 	let now = 1000000;
 	const start = now;
 	const timers = [];
@@ -65,7 +65,15 @@ async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" ,
 		// The call's voice says a line in two seconds.
 		Call.say = world.Speech.say;
 	}
-	Voice.begin( { state: "ask" , version: 3 , happened: "" , ask_after_ms: 0 , pace: pace , tone: { simple: false } , questions: [ { move: "roll" , ask: "first" , prompts_yes: false , other_asks: [] , reason: "" } ] , silence: Object.assign( plan() , { long_does: long_does } ) } );
+	// A call that joins has spoken before, some moves ago, and the board is still moving.
+	let snapped = 0;
+	if ( joins ) {
+		world.Table.running = true;
+		world.Table.snap = () => { snapped += 1; world.Table.running = false; };
+		Voice.heard = 1;
+		Voice.join();
+	}
+	Voice.begin( { state: "ask" , version: 3 , happened: joins ? "old news" : "" , ask_after_ms: 0 , pace: pace , tone: { simple: false } , questions: [ { move: "roll" , ask: "first" , prompts_yes: false , other_asks: [] , reason: "" } ] , silence: Object.assign( plan() , { long_does: long_does } ) } );
 	const ticks = minutes * 600;
 	for ( let tick = 0; tick < ticks; tick += 1 ) {
 		noise( Call , ( now - start ) / 1000 );
@@ -81,7 +89,7 @@ async function play( { minutes , mode = "no_limit" , long_does = "keep_asking" ,
 		}
 		now = until;
 	}
-	return { said: said , sent: sent , clips: clips , live: Call.state === "on" };
+	return { said: said , sent: sent , clips: clips , live: Call.state === "on" , snapped: snapped };
 }
 
 let failed = 0;
@@ -132,12 +140,16 @@ const longest = ( said , end ) => said.map( ( [ at ] ) => at ).concat( end ).red
 	};
 	const repeated = await play( { minutes: 4 , noise: repeats , verdict: "not_an_answer" , heard: "tram tram tram" } );
 	check( "repeated words get an I hear you, once it is quiet" , hears( repeated ).length >= 2 && hears( repeated )[ 0 ][ 0 ] >= 9 && hears( repeated )[ 0 ][ 0 ] < 12 && hears( repeated )[ 0 ][ 1 ] !== hears( repeated )[ 1 ][ 1 ] , repeated.said );
+	check( "each time they are over" , hears( repeated ).length === 4 , repeated.said );
 	const often = await play( { minutes: 4 , noise: babble , verdict: "not_an_answer" , heard: "tram tram tram" } );
-	check( "and only now and then" , hears( often ).length >= 1 && hears( often ).length <= 5 , often.said );
+	check( "but not while they go on" , hears( often ).length === 0 && longest( often.said , 240 ) <= 80 , often.said );
 	const room = await play( { minutes: 4 , noise: repeats , verdict: "not_an_answer" , heard: "" } );
 	check( "a noise in the room gets none" , hears( room ).length === 0 , room.said );
 	const answered = await play( { minutes: 1 , noise: repeats , verdict: "yes" , heard: "tram tram yes" } );
 	check( "an answer in them counts at once" , hears( answered ).length === 0 && answered.sent.some( ( [ , what , answer ] ) => what === "answer" && answer === "yes" ) , answered );
+
+	const joined = await play( { minutes: 1 , joins: true } );
+	check( "a call that begins jumps to the open question" , joined.said[ 0 ][ 1 ] === "first" && joined.snapped === 1 && !joined.said.some( ( [ , text ] ) => text === "old news" ) , joined );
 
 	const device = await play( { minutes: 12 , call: false } );
 	check( "the device's own voice does the same" , longest( device.said , 720 ) <= 64 , device.said );

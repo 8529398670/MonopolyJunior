@@ -184,7 +184,7 @@ const Call = {
 		this.startedAt = this.busyAt = Date.now();
 		this.stayAwake();
 		this.render();
-		Voice.again();
+		Voice.join();
 	},
 
 	async stayAwake() {

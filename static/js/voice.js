@@ -52,10 +52,8 @@ const Voice = {
 	settleMs: 4000,
 	// A sound that held an ask back for this long is worth telling the helpers.
 	heldMs: 3000,
-	// After an "I hear you" there is none for this long.
-	heardYouMs: 45000,
+	// Which "I hear you" comes next.
 	heardYou: 0,
-	heardYouAt: 0,
 	// Everything said goes one after the other.
 	saying: Promise.resolve(),
 
@@ -107,6 +105,14 @@ const Voice = {
 	again() {
 		this.seen = this.signature = "";
 		this.update();
+	},
+
+	// A call has begun: it joins the game where it is now. The board goes straight
+	// to the newest table, and nothing from before is told.
+	join() {
+		this.heard = null;
+		if ( this.active() && Table.running ) Table.snap( Table.live );
+		this.again();
 	},
 
 	// Cuts off whatever is being said.
@@ -206,8 +212,9 @@ const Voice = {
 		// The agent has told the news before it went quiet: only the question is open.
 		const stepsIn = this.isBackup && !wasBackup && out.state === "ask";
 		const waits = out.state === "wait" || out.state === "over";
-		// Opening a table somebody else is on turn at starts with their next move.
-		const happened = stepsIn || ( first && waits ) ? "" : out.happened;
+		// Opening a table somebody else is on turn at starts with their next move, and
+		// a call that begins starts with what is open now, not with what came before.
+		const happened = stepsIn || ( first && ( waits || Call.live() ) ) ? "" : out.happened;
 		// Heard from its first word on: an answer cuts it short, and it is not
 		// said again.
 		await this.say( happened , gone , () => { this.heard = out.version; } );
@@ -229,14 +236,12 @@ const Voice = {
 		await this.ask( question , question.ask , question.prompts_yes , gone );
 		while ( !gone() ) {
 			// Looked up again and again: a helper may change the mode meanwhile.
-			const held = await this.listen( () => asking.isRepeated ? Math.min( asking.repeatedAt , this.next( out , asking ).at ) : this.next( out , asking ).at , plan.hold_ms , gone );
+			const held = await this.listen( () => this.next( out , asking ).at , plan.hold_ms , gone , () => asking.isRepeated );
 			if ( gone() ) return;
 			// Not counted as one of the plan's asks: those go on after it.
-			if ( asking.isRepeated ) {
-				asking.isRepeated = false;
-				this.heardYouAt = Date.now();
+			if ( held === "repeated" ) {
 				this.tell( question , "asked" , "again" , Math.round( ( Date.now() - asking.latest ) / 1000 ) );
-				await this.ask( question , plan.heard[ this.heardYou++ % plan.heard.length ] , false , gone );
+				await this.ask( question , plan.heard[ this.heardYou++ % plan.heard.length ] , plan.heard_prompts_yes , gone );
 				continue;
 			}
 			const next = this.next( out , asking );
@@ -270,20 +275,20 @@ const Voice = {
 	},
 
 	// Repeated words came after the open question, and there was no answer in them:
-	// now and then the player hears that somebody listens, and the question again,
-	// once it is quiet. Not for an unsure clip, which may have been the answer.
+	// once they are over the player hears that somebody listens, the question again
+	// and a gentle reminder. Not for an unsure clip, which may have been the answer.
 	repeated( burst ) {
 		const asking = this.asking;
 		if ( !asking || burst.asked !== asking || !asking.latest || burst.ended < asking.latest ) return;
-		if ( !this.out || !this.out.silence.heard.length || Date.now() < Math.max( Call.unsureUntil , this.heardYouAt + this.heardYouMs ) ) return;
+		if ( !this.out || !this.out.silence.heard.length || Date.now() < Call.unsureUntil ) return;
 		asking.isRepeated = true;
-		asking.repeatedAt = Date.now();
 	},
 
 	// Says a question, and notes when its last word was over.
 	async ask( question , text , promptsYes , gone ) {
 		this.point( question );
 		const asking = this.asking;
+		asking.isRepeated = false;
 		await this.say( text , gone );
 		if ( gone() ) return;
 		this.note = "";
@@ -347,13 +352,15 @@ const Voice = {
 	// Gives the player time, until the moment at() gives. During a call a sound that
 	// may be the player's holds that back, with some quiet after it, but for no
 	// longer than most: a noise in the room must not end the asking. Gives how long
-	// it was held.
-	async listen( at , most , gone ) {
+	// it was held, or "repeated" as soon as repeated words are over: those are never
+	// talked over for a reminder.
+	async listen( at , most , gone , repeated ) {
 		let settled = 0;
 		while ( !gone() ) {
 			const now = Date.now();
 			const due = at();
 			if ( Call.holds() ) settled = now + this.settleMs;
+			if ( repeated && repeated() && now >= settled ) return "repeated";
 			if ( now >= due && ( now >= settled || now >= Math.max( due + most , Call.unsureUntil ) ) ) return now - due;
 			await this.wait( Math.min( 100 , Math.max( 10 , Math.max( due , settled ) - now ) ) );
 		}

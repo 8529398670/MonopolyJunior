@@ -1678,10 +1678,12 @@ voice:
     start_1: "I'm still here, {name}! Let's keep playing."
     start_2: "Hi {name}! I'm right here with you."
     start_3: "{name}, we're still playing!"
-    # In a live call, after repeated words with no answer in them. Now and then,
-    # and with the short question after it.
+    # In a live call, once repeated words with no answer in them are over: one
+    # of hear_, the short question, and for rolling one of yes_.
     hear_1: "I hear you, {name}!"
     hear_2: "I hear you! I'm listening, {name}!"
+    yes_1: "You can say yes, {name}!"
+    yes_2: "Just say yes, {name}!"
     roll: "Want to roll?"
     buy: "Do you want to buy the {space}?"
     place: "Should the free stall go on the {space}?"

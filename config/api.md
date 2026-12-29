@@ -8578,7 +8578,8 @@ String.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `backup` | boolean | yes |  |  |
-| `heard` | array of string | yes |  | For a live call: what to say now and then after repeated words that were no answer. Each ends with the question that is open. |
+| `heard` | array of string | yes |  | For a live call: what to say once repeated words that were no answer are over. Each has the question that is open, and for rolling may end with a reminder to say yes. |
+| `heard_prompts_yes` | boolean | yes |  | Whether heard has "say yes" in it. |
 | `hold_ms` | integer | yes |  |  |
 | `long_does` | [`SilenceAfter`](#silenceafter) | yes |  |  |
 | `long_every_ms` | integer | yes |  |  |
