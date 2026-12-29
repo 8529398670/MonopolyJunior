@@ -8,6 +8,9 @@ use crate::http::Ctx;
 use crate::logs::Kind;
 use crate::models::play_settings::{ self , Band , Edges , Ground , Middle , Motion , PlaySettings , Shape };
 
+/// A board, theme or shortcut setting changed.
+pub( super ) const TOPIC: &str = "settings";
+
 /// How the table looks, moves and sounds for you.
 #[schema( name = "PlaySettings" )]
 pub struct PlaySettingsRow {
@@ -115,7 +118,7 @@ pub struct PlaySettingsOut {
 }
 
 /// Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table
-/// changes. An open page shows it after a reload.
+/// changes, unless an admin mirrors your settings. Your open pages show it at once.
 #[route(
 	"POST /api/account/play",
 	summary = "Change your board settings",
@@ -145,6 +148,7 @@ fn set_play_settings( c: &Ctx , input: SetPlaySettingsIn ) -> Result<PlaySetting
 			play.sound = input.sound.unwrap_or( play.sound );
 		} )
 	} )?;
+	c.app.changes.publish( &c.scope()?.id , TOPIC );
 	c.audit( Kind::Ui , "changed own board settings" , json!( { "play": play } ) );
 	Ok( PlaySettingsOut { ok: true , play: play.into() } )
 }

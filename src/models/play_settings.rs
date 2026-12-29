@@ -122,6 +122,7 @@ pub fn change( tx: &Tx , user_id: u64 , change: impl FnOnce( &mut PlaySettings )
 		change( &mut user.play );
 		Ok( () )
 	} )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	user.map( |user| user.play ).ok_or_else( || not_found( "no such user" ).into() )
 }
 

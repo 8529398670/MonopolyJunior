@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use super::archive;
 use super::backend::{ Backend , Ended , Health , KeyMade , KeyRow , LinkAsk , LoginMade , UserRow };
-use super::backend::{ BackupAsk , BackupDone , CallKeyAsk , InstanceRestoreDone , InstanceRow , RestoreInstanceAsk };
+use super::backend::{ BackupAsk , BackupDone , CallKeyAsk , InstanceRestoreDone , InstanceRow , MirrorSettingsAsk , RestoreInstanceAsk };
 use crate::config::{ Config , Layout };
 use crate::db::{ CONTROL_MIGRATIONS , Options , Store , Tx };
 use crate::encryption::Key;
@@ -16,7 +16,7 @@ use crate::errors::{ Result , conflict , invalid , not_found };
 use crate::instances::{ CONTROL , Registry , Scope , Status , is_iid };
 use crate::models::credentials::{ self , Marks };
 use crate::models::login_tokens::{ self , LinkOptions , LinkTtl };
-use crate::models::calls;
+use crate::models::{ calls , mirrors };
 use crate::models::users::NewUser;
 use crate::models::{ By , Kind , Role , User , api_keys , owner , users };
 use std::path::Path;
@@ -247,6 +247,13 @@ impl Backend for Direct<'_> {
 			two_factor::reset( tx , &By::Operator , user_id )?;
 			Ok( () )
 		} )
+	}
+
+	fn mirror_settings( &self , ask: &MirrorSettingsAsk ) -> Result<u64> {
+		let made = self.enter()?.store.write( |tx| {
+			mirrors::create_settings( tx , &By::Operator , ask.from_user_id , ask.to_user_id , ask.two_way )
+		} )?;
+		Ok( made.id )
 	}
 
 	fn set_call_key( &self , ask: &CallKeyAsk ) -> Result<()> {

@@ -39,6 +39,15 @@ const PlaySettings = {
 		this.adopt();
 	},
 
+	// The account's settings changed somewhere else.
+	take( play ) {
+		if ( !this.mine || !this.keeps ) return;
+		const next = Object.assign( {} , play );
+		if ( Object.keys( next ).every( ( name ) => next[ name ] === this.mine[ name ] ) ) return;
+		this.mine = next;
+		this.apply();
+	},
+
 	row( name , values ) {
 		const id = "option-" + name;
 		const text = I18n.get( "play.options." + name );

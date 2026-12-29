@@ -233,8 +233,8 @@ const Api = {
 	},
 	// Mirrors (admin only): one account's data kept copied into another's.
 	mirrors( userId )            { return this.request( "/api/admin/mirrors" + this.query( { user_id: userId } ) ); },
-	createMirror( fromUserId , toUserId , twoWay , onNameClash ) {
-		return this.post( "/api/admin/mirrors" , { from_user_id: fromUserId , to_user_id: toUserId , two_way: twoWay , on_name_clash: onNameClash } );
+	createMirror( fromUserId , toUserId , twoWay , onNameClash , settings ) {
+		return this.post( "/api/admin/mirrors" , { from_user_id: fromUserId , to_user_id: toUserId , two_way: twoWay , on_name_clash: onNameClash , settings: settings } );
 	},
 	syncMirror( mirrorId )       { return this.post( "/api/admin/mirrors/" + encodeURIComponent( mirrorId ) + "/sync" ); },
 	deleteMirror( mirrorId , removeCopies ) {

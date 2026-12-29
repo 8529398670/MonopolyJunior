@@ -119,7 +119,13 @@ pub fn change_settings( tx: &Tx , user_id: u64 , work: impl FnOnce( &mut Setting
 	let mut settings = settings( tx , user_id )?;
 	work( &mut settings );
 	tx.put( CALL_SETTINGS , user_id , &settings )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	Ok( settings )
+}
+
+/// Another account takes these settings. The recordings stay where they are.
+pub fn copy_settings( tx: &Tx , from: u64 , to: u64 ) -> Result<()> {
+	tx.put( CALL_SETTINGS , to , &settings( tx , from )? )
 }
 
 /// Checks the look of a key, so that a wrong paste is refused at once.

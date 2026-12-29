@@ -427,6 +427,8 @@ pub struct Mirror {
 	pub last_sync_at: Option<Time>,
 	pub not_mirrored: Vec<UserDataNotCopied>,
 	pub on_name_clash: String,
+	/// It mirrors the accounts' settings, and none of their records.
+	pub settings: bool,
 	pub to_user_id: u64,
 	pub two_way: bool,
 }

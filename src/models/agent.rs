@@ -154,6 +154,7 @@ pub fn change( tx: &Tx , user_id: u64 , change: impl FnOnce( &mut AgentSettings 
 		}
 		Ok( () )
 	} )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	user.map( |user| user.agent ).ok_or_else( || not_found( "no such user" ).into() )
 }
 

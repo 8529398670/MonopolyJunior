@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::http::{ Reply , Request };
 use crate::errors::as_refusal;
 use crate::manage::backend::{ Backend , LinkAsk };
-use crate::manage::backend::{ BackupAsk , CallKeyAsk , RestoreInstanceAsk };
+use crate::manage::backend::{ BackupAsk , CallKeyAsk , MirrorSettingsAsk , RestoreInstanceAsk };
 
 #[derive( Debug , Deserialize )]
 #[serde( deny_unknown_fields )]
@@ -81,6 +81,7 @@ enum Op<'a> {
 	ResetTwoFactor( u64 ),
 	DeleteUser( u64 ),
 	CallKey,
+	MirrorSettings,
 	Owner,
 	Keys,
 	NewKey,
@@ -117,6 +118,7 @@ fn route<'a>( method: &str , segments: &[ &'a str ] ) -> Result<Op<'a> , Reply> 
 			( op , "POST" )
 		}
 		[ "v1" , "call-key" ] => ( Op::CallKey , "POST" ),
+		[ "v1" , "settings-mirrors" ] => ( Op::MirrorSettings , "POST" ),
 		[ "v1" , "owner" ] => ( Op::Owner , "POST" ),
 		[ "v1" , "api-keys" ] if method == "GET" => ( Op::Keys , "GET" ),
 		[ "v1" , "api-keys" ] => ( Op::NewKey , "POST" ),
@@ -170,6 +172,7 @@ pub fn dispatch( backend: &dyn Backend , request: &Request ) -> Reply {
 		Op::CallKey => with::<CallKeyAsk>( body , |ask| {
 			answer( backend.set_call_key( &ask ).map( |()| Done { ok: true } ) )
 		} ),
+		Op::MirrorSettings => with::<MirrorSettingsAsk>( body , |ask| answer( backend.mirror_settings( &ask ) ) ),
 		Op::Owner => with::<OwnerBody>( body , |owner| answer( backend.transfer_owner( owner.user_id ) ) ),
 		Op::Keys => match user_id_of( &request.query ) {
 			Ok( user_id ) => answer( backend.keys( user_id ) ),

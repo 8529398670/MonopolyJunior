@@ -37,6 +37,7 @@ fn set_my_shortcuts( c: &Ctx , input: SetMyShortcutsIn ) -> Result<SetMyShortcut
 	let user_id = c.user_id()?;
 	let count = input.shortcuts.len();
 	let user = c.store()?.write( |tx| shortcuts::set( tx , user_id , input.shortcuts ) )?;
+	c.app.changes.publish( &c.scope()?.id , super::play_settings::TOPIC );
 	c.audit( Kind::Auth , "changed own shortcuts" , json!( { "count": count } ) );
 	Ok( SetMyShortcutsOut { ok: true , shortcuts: user.shortcuts } )
 }

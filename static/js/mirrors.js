@@ -85,7 +85,8 @@ const Mirrors = {
 	item( user , mirror ) {
 		const title = [ Dom.el( "strong" , { text: this.direction( user , mirror ) } ) ];
 		if ( mirror.two_way ) title.push( Dom.el( "span" , { class: "ms-2" , children: [ Dom.badge( I18n.get( "mirrors.two_way_badge" ) , "info" ) ] } ) );
-		title.push( Dom.el( "span" , { class: "ms-2" , children: [ Dom.badge( I18n.get( "mirrors.clash_" + mirror.on_name_clash ) , "secondary" ) ] } ) );
+		const kind = mirror.settings ? "mirrors.settings_badge" : "mirrors.clash_" + mirror.on_name_clash;
+		title.push( Dom.el( "span" , { class: "ms-2" , children: [ Dom.badge( I18n.get( kind ) , "secondary" ) ] } ) );
 
 		const synced = !mirror.last_sync_at
 			? Dom.el( "span" , { text: I18n.get( "mirrors.never_synced" ) } )
@@ -162,6 +163,10 @@ const Mirrors = {
 			submit: I18n.get( "mirrors.create_submit" ),
 			fields: [
 				{ name: "other" , type: "select" , label: I18n.get( "mirrors.other_label" ) , options: others , required: true },
+				{ name: "what" , type: "select" , label: I18n.get( "mirrors.what_label" ) , value: "records" , help: I18n.get( "mirrors.what_help" ) , options: [
+					{ value: "records" , label: I18n.get( "mirrors.what_records_option" ) },
+					{ value: "settings" , label: I18n.get( "mirrors.what_settings_option" ) },
+				] },
 				{ name: "direction" , type: "select" , label: I18n.get( "mirrors.direction_label" ) , value: "to" , options: [
 					{ value: "to" , label: I18n.get( "mirrors.direction_to_option" ) },
 					{ value: "from" , label: I18n.get( "mirrors.direction_from_option" ) },
@@ -176,7 +181,7 @@ const Mirrors = {
 				const other = Number( values.other );
 				const from = values.direction === "to" ? user.id : other;
 				const to = values.direction === "to" ? other : user.id;
-				return Api.createMirror( from , to , values.two_way , values.clash );
+				return Api.createMirror( from , to , values.two_way , values.clash , values.what === "settings" );
 			},
 		} );
 		if ( !made ) return;

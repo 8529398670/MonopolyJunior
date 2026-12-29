@@ -102,6 +102,14 @@ pub struct CallKeyAsk {
 }
 
 #[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
+#[serde( deny_unknown_fields )]
+pub struct MirrorSettingsAsk {
+	pub from_user_id: u64,
+	pub to_user_id: u64,
+	pub two_way: bool,
+}
+
+#[derive( Debug , Clone , PartialEq , Eq , Serialize , Deserialize )]
 pub struct InstanceRow {
 	pub iid: String,
 	pub name: String,
@@ -152,6 +160,9 @@ pub trait Backend {
 	fn set_disabled( &self , user_id: u64 , disabled: bool ) -> Result<UserRow>;
 	fn revoke_access( &self , user_id: u64 ) -> Result<Ended>;
 	fn reset_two_factor( &self , user_id: u64 ) -> Result<()>;
+	/// Copies one account's settings over another's and keeps them mirrored.
+	/// Answers the mirror's id.
+	fn mirror_settings( &self , ask: &MirrorSettingsAsk ) -> Result<u64>;
 	/// Saves a live call provider's key, sealed.
 	fn set_call_key( &self , ask: &CallKeyAsk ) -> Result<()>;
 	fn delete_user( &self , user_id: u64 ) -> Result<Ended>;

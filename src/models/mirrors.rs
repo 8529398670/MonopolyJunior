@@ -204,6 +204,7 @@ pub struct Mirror {
 	pub from_user_id: u64,
 	pub to_user_id: u64,
 	pub two_way: bool,
+	pub settings: bool,
 	pub on_name_clash: String,
 	pub created_by: u64,
 	pub created_at: Time,
@@ -238,6 +239,8 @@ pub struct Stored {
 	pub from_user_id: u64,
 	pub to_user_id: u64,
 	pub two_way: bool,
+	/// It mirrors the accounts' settings, and none of their records.
+	pub settings: bool,
 	pub on_name_clash: String,
 	pub created_by: u64,
 	pub created_at: Option<Time>,
@@ -273,6 +276,7 @@ impl Stored {
 			from_user_id: self.from_user_id,
 			to_user_id: self.to_user_id,
 			two_way: self.two_way,
+			settings: self.settings,
 			on_name_clash: self.on_name_clash.clone(),
 			created_by: self.created_by,
 			created_at: self.created_at.unwrap_or( Time::ZERO ),
@@ -404,40 +408,127 @@ pub fn create(
 	two_way: bool,
 	on_name_clash: OnNameClash,
 ) -> Result<Mirror> {
-	if from_user_id == to_user_id {
-		return Err( invalid( "from_user_id must be another account" ).field( "from_user_id" ).into() );
-	}
 	let made = store.write( |tx| {
-		user_data::ensure_movable( tx , by , from_user_id )?;
-		user_data::ensure_movable( tx , by , to_user_id )?;
-		let existing = tx.list::<Stored>( MIRRORS )?.into_iter().any( |row| {
-			( row.from_user_id , row.to_user_id ) == ( from_user_id , to_user_id )
-				|| ( row.from_user_id , row.to_user_id ) == ( to_user_id , from_user_id )
-		} );
-		if existing {
-			return Err( conflict( "these two accounts already have a mirror" ).into() );
-		}
 		let row = Stored {
-			id: tx.next_id( MIRRORS )?,
 			from_user_id,
 			to_user_id,
 			two_way,
 			on_name_clash: on_name_clash.as_str().to_string(),
-			created_by: by.id(),
-			created_at: Some( Time::now() ),
 			not_mirrored: not_mirrored(),
 			..Stored::default()
 		};
-		tx.put( MIRRORS , row.id , &row )?;
-		webhooks::emit(
-			tx,
-			by,
-			webhooks::event::MIRROR_CREATED,
-			json!( { "mirror_id": row.id , "from_user_id": from_user_id , "to_user_id": to_user_id , "two_way": two_way } ),
-		);
-		Ok( row )
+		insert( tx , by , row )
 	} )?;
 	sync( store , places , made.id )
+}
+
+/// Makes a mirror of settings: `to_user_id` takes `from_user_id`'s now, in
+/// place of its own, and every later change follows as it is saved.
+pub fn create_settings( tx: &Tx , by: &By , from_user_id: u64 , to_user_id: u64 , two_way: bool ) -> Result<Mirror> {
+	let row = Stored {
+		from_user_id,
+		to_user_id,
+		two_way,
+		settings: true,
+		on_name_clash: OnNameClash::default().as_str().to_string(),
+		..Stored::default()
+	};
+	let made = insert( tx , by , row )?;
+	Ok( sync_settings( tx , made )?.view() )
+}
+
+/// Checks a new mirror and keeps it. Two accounts have at most one of records
+/// and one of settings.
+fn insert( tx: &Tx , by: &By , row: Stored ) -> Result<Stored> {
+	let ( from_user_id , to_user_id ) = ( row.from_user_id , row.to_user_id );
+	if from_user_id == to_user_id {
+		return Err( invalid( "from_user_id must be another account" ).field( "from_user_id" ).into() );
+	}
+	user_data::ensure_movable( tx , by , from_user_id )?;
+	user_data::ensure_movable( tx , by , to_user_id )?;
+	let existing = tx.list::<Stored>( MIRRORS )?.into_iter().any( |other| {
+		other.settings == row.settings
+			&& ( ( other.from_user_id , other.to_user_id ) == ( from_user_id , to_user_id )
+				|| ( other.from_user_id , other.to_user_id ) == ( to_user_id , from_user_id ) )
+	} );
+	if existing {
+		return Err( conflict( "these two accounts already have a mirror" ).into() );
+	}
+	let row = Stored {
+		id: tx.next_id( MIRRORS )?,
+		created_by: by.id(),
+		created_at: Some( Time::now() ),
+		..row
+	};
+	tx.put( MIRRORS , row.id , &row )?;
+	webhooks::emit(
+		tx,
+		by,
+		webhooks::event::MIRROR_CREATED,
+		json!( { "mirror_id": row.id , "from_user_id": from_user_id , "to_user_id": to_user_id , "two_way": row.two_way , "settings": row.settings } ),
+	);
+	Ok( row )
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+
+/// Copies one account's settings over another's: the board, the keys, the
+/// themes, the notes for agents, yes or no play and the live call. Its name,
+/// picture and sign-in, and the answers and recordings it kept, are no settings.
+fn copy_settings( tx: &Tx , from: u64 , to: u64 ) -> Result<()> {
+	let source = super::users::require( tx , from )?;
+	tx.update::<User>( crate::db::USERS , to , |user| {
+		user.shortcuts = source.shortcuts;
+		user.themes = source.themes;
+		user.themes_builtins = source.themes_builtins;
+		user.theme_id = source.theme_id;
+		user.play = source.play;
+		if ( &user.agent.notes , &user.agent.may ) != ( &source.agent.notes , &source.agent.may ) {
+			user.agent.notes = source.agent.notes;
+			user.agent.may = source.agent.may;
+			user.agent.version += 1;
+		}
+		Ok( () )
+	} )?;
+	super::voice::copy_settings( tx , from , to )?;
+	super::calls::copy_settings( tx , from , to )
+}
+
+/// An account's settings changed: every account that mirrors them takes them,
+/// in the same transaction. Whatever writes a setting calls this after it.
+pub fn settings_changed( tx: &Tx , user_id: u64 ) -> Result<()> {
+	let mirrors: Vec<Stored> = tx.list::<Stored>( MIRRORS )?.into_iter().filter( |row| row.settings ).collect();
+	let mut reached = vec![ user_id ];
+	let mut next = 0;
+	while let Some( &from ) = reached.get( next ) {
+		next += 1;
+		for row in &mirrors {
+			let to = if row.from_user_id == from {
+				row.to_user_id
+			} else if row.two_way && row.to_user_id == from {
+				row.from_user_id
+			} else {
+				continue;
+			};
+			if !reached.contains( &to ) {
+				copy_settings( tx , from , to )?;
+				reached.push( to );
+			}
+		}
+	}
+	Ok( () )
+}
+
+/// Brings a mirror of settings up to date from its first account.
+fn sync_settings( tx: &Tx , mut row: Stored ) -> Result<Stored> {
+	copy_settings( tx , row.from_user_id , row.to_user_id )?;
+	settings_changed( tx , row.to_user_id )?;
+	row.last_report = vec![ StoredReport { name: "settings".into() , updated: 1 , ..StoredReport::default() } ];
+	row.last_sync_at = Some( Time::now() );
+	row.last_error.clear();
+	tx.put( MIRRORS , row.id , &row )?;
+	Ok( row )
 }
 
 fn not_mirrored() -> Vec<StoredNotMirrored> {
@@ -540,11 +631,11 @@ pub fn sync( store: &Store , places: &Places , mirror_id: u64 ) -> Result<Mirror
 	}
 }
 
-/// The job: syncs every mirror, each in its own transaction. The note says how
-/// many went through.
+/// The job: syncs every mirror of records, each in its own transaction. The note
+/// says how many went through. Settings are mirrored as they are saved.
 pub fn sync_all( store: &Store , places: &Places ) -> Result<String> {
 	let ids: Vec<u64> =
-		store.read( |tx| Ok( tx.list::<Stored>( MIRRORS )?.into_iter().map( |row| row.id ).collect() ) )?;
+		store.read( |tx| Ok( tx.list::<Stored>( MIRRORS )?.into_iter().filter( |row| !row.settings ).map( |row| row.id ).collect() ) )?;
 	let ( mut synced , mut failed ) = ( 0 , 0 );
 	for id in ids {
 		match sync( store , places , id ) {
@@ -565,6 +656,9 @@ pub fn sync_all( store: &Store , places: &Places ) -> Result<String> {
 /// the links the last sync left.
 fn sync_in( tx: &Tx , env: &MirrorEnv , mirror_id: u64 ) -> Result<Stored> {
 	let mut row = load( tx , mirror_id )?;
+	if row.settings {
+		return sync_settings( tx , row );
+	}
 	let a_user = tx
 		.get::<User>( crate::db::USERS , row.from_user_id )?
 		.ok_or_else( || not_found( "no such user" ) )?;
@@ -776,5 +870,104 @@ impl PartSync<'_ , '_> {
 			self.counts.copied += 1;
 		}
 		Ok( () )
+	}
+}
+
+#[cfg( test )]
+mod tests {
+	use super::*;
+	use crate::models::credentials::test_support::{ account , store };
+	use crate::models::voice::Talker;
+	use crate::models::{ Role , agent , appearance , calls , play_settings , shortcuts , users , voice };
+
+	fn play_sound( store: &Store , id: u64 ) -> bool {
+		store.read( |tx| Ok( users::require( tx , id )?.play.sound ) ).unwrap()
+	}
+
+	fn set_sound( store: &Store , id: u64 , on: bool ) {
+		store.write( |tx| play_settings::change( tx , id , |play| play.sound = on ) ).unwrap();
+	}
+
+	/// Everything a mirror of settings carries, to compare two accounts.
+	fn all_of( store: &Store , id: u64 ) -> Value {
+		store
+			.read( |tx| {
+				let user = users::require( tx , id )?;
+				Ok( json!( {
+					"shortcuts": user.shortcuts , "themes": user.themes , "builtins": user.themes_builtins , "theme": user.theme_id,
+					"play": user.play , "notes": user.agent.notes , "may": user.agent.may,
+					"voice": without( &serde_json::to_value( voice::settings( tx , id )? )? , &[ "utc_offset_min" ] ),
+					"calls": calls::settings( tx , id )?,
+				} ) )
+			} )
+			.unwrap()
+	}
+
+	#[test]
+	fn every_setting_follows_both_ways_at_once() {
+		let ( _folder , store ) = store();
+		let ann = account( &store , "Ann" , Role::User ).id;
+		let bob = account( &store , "Bob" , Role::User ).id;
+		set_sound( &store , ann , false );
+		store.write( |tx| voice::change_settings( tx , bob , |settings , _| settings.set_utc_offset( -300 ) ) ).unwrap();
+		store.write( |tx| shortcuts::set( tx , bob , [ ( "undo".to_string() , "u".to_string() ) ].into() ) ).unwrap();
+		let mirror = store.write( |tx| create_settings( tx , &By::Operator , ann , bob , true ) ).unwrap();
+		assert!( mirror.settings && mirror.two_way );
+		assert_eq!( all_of( &store , ann ) , all_of( &store , bob ) );
+		assert!( !play_sound( &store , bob ) );
+
+		type Change = fn( &Tx , u64 ) -> Result<()>;
+		let changes: [ Change; 6 ] = [
+			|tx , id| play_settings::change( tx , id , |play| play.coins = !play.coins ).map( |_| () ),
+			|tx , id| shortcuts::set( tx , id , [ ( "search".to_string() , format!( "Mod+{id}" ) ) ].into() ).map( |_| () ),
+			|tx , id| appearance::set_user_theme_id( tx , id , &format!( "t{id}" ) ).map( |_| () ),
+			|tx , id| agent::change( tx , id , |agent| agent.notes.talk = format!( "by {id}" ) ).map( |_| () ),
+			|tx , id| voice::change_settings( tx , id , |settings , _| { settings.on = !settings.on; settings.talker = Talker::Call; } ).map( |_| () ),
+			|tx , id| calls::change_settings( tx , id , |settings| settings.max_minutes += 5 ).map( |_| () ),
+		];
+		for ( index , change ) in changes.iter().enumerate() {
+			for id in [ ann , bob ] {
+				let before = all_of( &store , id );
+				store.write( |tx| change( tx , id ) ).unwrap();
+				assert_ne!( before , all_of( &store , id ) , "change {index} did nothing" );
+				assert_eq!( all_of( &store , ann ) , all_of( &store , bob ) , "change {index} by {id}" );
+			}
+		}
+		// Each keeps its own name and its own clock.
+		let ( name , clock ) = store.read( |tx| Ok( ( users::require( tx , bob )?.display_name , serde_json::to_value( voice::settings( tx , bob )? )? ) ) ).unwrap();
+		assert_eq!( ( name.as_str() , clock[ "utc_offset_min" ].as_i64() ) , ( "Bob" , Some( -300 ) ) );
+	}
+
+	#[test]
+	fn one_way_and_after_the_end_nothing_comes_back() {
+		let ( folder , store ) = store();
+		let ann = account( &store , "Ann" , Role::User ).id;
+		let bob = account( &store , "Bob" , Role::User ).id;
+		let mirror = store.write( |tx| create_settings( tx , &By::Operator , ann , bob , false ) ).unwrap();
+		set_sound( &store , bob , false );
+		assert!( play_sound( &store , ann ) );
+		assert!( store.write( |tx| create_settings( tx , &By::Operator , bob , ann , true ) ).is_err() );
+		let places = Places::new( folder.path() );
+		store.write( |tx| delete( tx , &places , &By::Operator , mirror.id , true ) ).unwrap();
+		store.write( |tx| create_settings( tx , &By::Operator , ann , bob , true ) ).unwrap();
+		assert!( play_sound( &store , bob ) );
+		store.write( |tx| users::delete( tx , &By::Operator , ann ) ).unwrap();
+		set_sound( &store , bob , false );
+		assert!( !play_sound( &store , bob ) );
+	}
+
+	#[test]
+	fn records_and_settings_are_mirrored_apart() {
+		let ( folder , store ) = store();
+		let places = Places::new( folder.path() );
+		let ann = account( &store , "Ann" , Role::User ).id;
+		let bob = account( &store , "Bob" , Role::User ).id;
+		let records = create( &store , &places , &By::Operator , ann , bob , true , OnNameClash::Suffix ).unwrap();
+		assert!( !records.settings );
+		set_sound( &store , ann , false );
+		assert!( play_sound( &store , bob ) );
+		store.write( |tx| create_settings( tx , &By::Operator , ann , bob , true ) ).unwrap();
+		assert!( !play_sound( &store , bob ) );
+		assert_eq!( sync_all( &store , &places ).unwrap() , "synced 1 mirrors" );
 	}
 }

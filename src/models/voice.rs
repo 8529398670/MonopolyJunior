@@ -569,7 +569,14 @@ pub fn change_settings( tx: &Tx , user_id: u64 , work: impl FnOnce( &mut Setting
 	let day = today( tx , user_id , &settings )?;
 	work( &mut settings , &day );
 	tx.put( VOICE_SETTINGS , user_id , &settings )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	Ok( settings )
+}
+
+/// Another account takes these settings. Its clock is its own.
+pub fn copy_settings( tx: &Tx , from: u64 , to: u64 ) -> Result<()> {
+	let utc_offset_min = settings( tx , to )?.utc_offset_min;
+	tx.put( VOICE_SETTINGS , to , &Settings { utc_offset_min , ..settings( tx , from )? } )
 }
 
 fn day_key( user_id: u64 , date: &str ) -> Vec<u8> {

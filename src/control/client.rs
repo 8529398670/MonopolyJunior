@@ -199,6 +199,10 @@ impl Backend for Client {
 		Ok( () )
 	}
 
+	fn mirror_settings( &self , ask: &MirrorSettingsAsk ) -> Result<u64> {
+		self.post( "/v1/settings-mirrors" , ask )
+	}
+
 	fn set_call_key( &self , ask: &crate::manage::backend::CallKeyAsk ) -> Result<()> {
 		let _: Done = self.post( "/v1/call-key" , ask )?;
 		Ok( () )

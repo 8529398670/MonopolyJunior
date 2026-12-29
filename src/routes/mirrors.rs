@@ -35,9 +35,18 @@ fn view( mirror: mirrors::Mirror ) -> Mirror {
 			.map( |part| UserDataNotCopied { name: part.name , reason: part.reason } )
 			.collect(),
 		on_name_clash: mirror.on_name_clash,
+		settings: mirror.settings,
 		to_user_id: mirror.to_user_id,
 		two_way: mirror.two_way,
 	}
+}
+
+/// The open pages of whoever these settings belong to read them again.
+pub( super ) fn settings_changed( c: &Ctx ) -> Result<()> {
+	let scope = c.scope()?;
+	c.app.changes.publish( &scope.id , super::play_settings::TOPIC );
+	c.app.changes.publish( &scope.id , super::voice::TOPIC );
+	Ok( () )
 }
 
 fn clash_of( word: Option<&str> ) -> Result<OnNameClash> {
@@ -82,6 +91,11 @@ pub struct CreateMirrorIn {
 	/// (from <name>)" added; skip leaves it out. merge is suffix here.
 	#[field( omit , one_of = [ "suffix" , "merge" , "skip" ] , error = "on_name_clash must be suffix, merge or skip" )]
 	pub on_name_clash: Option<String>,
+	/// Mirror the settings instead of the records: the board, keyboard shortcuts, themes, notes for
+	/// agents, yes or no play and live calls. to_user_id's own are replaced now, and each later
+	/// change follows as it is saved.
+	#[field( omit )]
+	pub settings: Option<bool>,
 	/// The account that receives the copies.
 	#[field( minimum = 1 , error = "invalid to_user_id" )]
 	pub to_user_id: u64,
@@ -101,7 +115,8 @@ pub struct CreateMirrorOut {
 /// well; when a record changed on both sides, the later change wins. Records that arrived through a
 /// mirror are never mirrored onward. The parts are copy-from's (themes and shortcuts are not
 /// mirrored); the refusals are copy-from's, plus 409 when the two accounts already have a mirror.
-/// The first sync runs now, and the reply carries its report.
+/// The first sync runs now, and the reply carries its report. With settings it mirrors the two
+/// accounts' settings and no records; two accounts may have one mirror of each kind.
 #[route(
 	"POST /api/admin/mirrors",
 	summary = "Mirror one account's data into another",
@@ -116,19 +131,18 @@ fn create_mirror( c: &Ctx , input: CreateMirrorIn ) -> Result<CreateMirrorOut> {
 	let places = Places::new( &c.scope()?.folder );
 	let two_way = input.two_way.unwrap_or( false );
 	let store = c.store()?;
-	let mirror = mirrors::create(
-		&store,
-		&places,
-		&by,
-		input.from_user_id,
-		input.to_user_id,
-		two_way,
-		clash,
-	)?;
+	let ( from , to ) = ( input.from_user_id , input.to_user_id );
+	let mirror = if input.settings.unwrap_or( false ) {
+		let mirror = store.write( |tx| mirrors::create_settings( tx , &by , from , to , two_way ) )?;
+		settings_changed( c )?;
+		mirror
+	} else {
+		mirrors::create( &store , &places , &by , from , to , two_way , clash )?
+	};
 	c.audit(
 		Kind::Admin,
 		"mirror created",
-		json!( { "mirror_id": mirror.id , "from_user_id": mirror.from_user_id , "to_user_id": mirror.to_user_id , "two_way": mirror.two_way , "on_name_clash": mirror.on_name_clash } ),
+		json!( { "mirror_id": mirror.id , "from_user_id": mirror.from_user_id , "to_user_id": mirror.to_user_id , "two_way": mirror.two_way , "settings": mirror.settings , "on_name_clash": mirror.on_name_clash } ),
 	);
 	Ok( CreateMirrorOut { mirror: Some( view( mirror ) ) } )
 }

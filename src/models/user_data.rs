@@ -768,6 +768,7 @@ fn themes_set( tx: &Tx , ctx: &Context , record: &Value ) -> Result<PartReport> 
 			user.theme_id = theme_id;
 			Ok( () )
 		} )?;
+		super::mirrors::settings_changed( tx , ctx.target.id )?;
 	}
 	report.done += 1;
 	Ok( report )
@@ -827,6 +828,7 @@ fn shortcuts_set( tx: &Tx , ctx: &Context , record: &Value ) -> Result<PartRepor
 			user.shortcuts = shortcuts;
 			Ok( () )
 		} )?;
+		super::mirrors::settings_changed( tx , ctx.target.id )?;
 	}
 	report.done += 1;
 	Ok( report )

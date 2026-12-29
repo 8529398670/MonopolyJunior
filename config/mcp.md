@@ -236,7 +236,7 @@ One link for a group: each person who opens it joins as a new account with role 
 
 ## admin_create_mirror
 
-Copies what from_user_id makes in the app to to_user_id, and keeps the copies current: new records, changes and deletes follow within about a minute. two_way mirrors to_user_id's back as well; when a record changed on both sides, the later change wins. Records that arrived through a mirror are never mirrored onward. The parts are copy-from's (themes and shortcuts are not mirrored); the refusals are copy-from's, plus 409 when the two accounts already have a mirror. The first sync runs now, and the reply carries its report.
+Copies what from_user_id makes in the app to to_user_id, and keeps the copies current: new records, changes and deletes follow within about a minute. two_way mirrors to_user_id's back as well; when a record changed on both sides, the later change wins. Records that arrived through a mirror are never mirrored onward. The parts are copy-from's (themes and shortcuts are not mirrored); the refusals are copy-from's, plus 409 when the two accounts already have a mirror. The first sync runs now, and the reply carries its report. With settings it mirrors the two accounts' settings and no records; two accounts may have one mirror of each kind.
 
 |  |  |
 |---|---|
@@ -250,6 +250,7 @@ Copies what from_user_id makes in the app to to_user_id, and keeps the copies cu
 |---|---|---|---|---|
 | `from_user_id` | integer | yes | at least 1 | The account whose data is mirrored. |
 | `on_name_clash` | string | no | one of `suffix`, `merge`, `skip` | A record whose name the other account already has: suffix (the default) copies it with " (from <name>)" added; skip leaves it out. merge is suffix here. |
+| `settings` | boolean | no |  | Mirror the settings instead of the records: the board, keyboard shortcuts, themes, notes for agents, yes or no play and live calls. to_user_id's own are replaced now, and each later change follows as it is saved. |
 | `to_user_id` | integer | yes | at least 1 | The account that receives the copies. |
 | `two_way` | boolean | no |  | Mirror to_user_id's data back to from_user_id too. When a record changed on both sides, the later change wins. |
 
@@ -2226,7 +2227,7 @@ Change a table's options at any time; what is left out stays. Only the host or a
 
 ## set_play_settings
 
-Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload. whoami with full shows the current ones, under play.
+Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes, unless an admin mirrors your settings. Your open pages show it at once. whoami with full shows the current ones, under play.
 
 |  |  |
 |---|---|

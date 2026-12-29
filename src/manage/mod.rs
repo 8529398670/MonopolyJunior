@@ -108,6 +108,12 @@ const SPECS: &[ Spec ] = &[
 		scoped: Scoped::Any,
 	},
 	Spec {
+		name: "mirror-settings",
+		flags: &[ value( "from" ) , value( "to" ) , switch( "one-way" ) ],
+		tier: Tier::Accounts,
+		scoped: Scoped::Any,
+	},
+	Spec {
 		name: "delete-user",
 		flags: &[ value( "user-id" ) , switch( "yes" ) ],
 		tier: Tier::Accounts,

@@ -277,6 +277,30 @@ const App = {
 		} catch ( error ) { /* storage blocked: it comes back on the next load */ }
 	},
 
+	// The themes and shortcuts in an account's /api/me, to see whether they changed.
+	settingsOf( me ) {
+		return {
+			themes: JSON.stringify( [ me.themes , me.themes_custom , me.themes_builtins , me.theme_id ] ),
+			shortcuts: JSON.stringify( me.shortcuts ),
+		};
+	},
+
+	// The account's settings were saved, here, on another device or through a
+	// mirror. Only what differs is drawn again.
+	async refreshSettings() {
+		const me = await Api.me();
+		if ( !me.authenticated ) return;
+		const seen = this.settingsOf( me );
+		const before = this.settingsSeen;
+		this.settingsSeen = seen;
+		PlaySettings.take( me.play );
+		if ( seen.themes !== before.themes ) Theme.load( me );
+		if ( seen.shortcuts !== before.shortcuts ) {
+			Shortcuts.mine = Object.assign( {} , me.shortcuts || {} );
+			Shortcuts.changedKeys();
+		}
+	},
+
 	async renderSignedIn( me ) {
 		Dom.show( Dom.get( "app-loading" ) , true );
 		Dom.show( Dom.get( "signed-in" ) , true );
@@ -310,6 +334,13 @@ const App = {
 		Live.init( me );
 		// Before the screens, which call Changes.watch from their init.
 		Changes.init();
+		this.settingsSeen = this.settingsOf( me );
+		if ( !me.viewing ) {
+			Changes.watch( "settings" , {
+				refresh: () => this.refreshSettings(),
+				hold: () => Boolean( document.querySelector( ".modal.show" ) || Shortcuts.capturing || Undo.typing( document.activeElement ) ),
+			} );
+		}
 		// Side by side: the wait is the slowest screen, not all of them added up.
 		const loading = [];
 		// Looking through a view link, the server refuses all three (403).

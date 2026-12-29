@@ -11,7 +11,7 @@ use super::Env;
 use super::archive;
 use super::args::{ self , Flags };
 use super::backend::{ Backend , Ended , KeyRow , LoginMade , UserRow };
-use super::backend::{ BackupAsk , CallKeyAsk , RestoreInstanceAsk };
+use super::backend::{ BackupAsk , CallKeyAsk , MirrorSettingsAsk , RestoreInstanceAsk };
 use crate::banner;
 use crate::config::layout::{ self , Address };
 use crate::encryption::Key;
@@ -36,6 +36,7 @@ pub fn run( name: &str , flags: &Flags , backend: &dyn Backend , env: &Env ) -> 
 		"revoke-access" => revoke_access( flags , backend ),
 		"reset-2fa" => reset_2fa( flags , backend ),
 		"set-call-key" => set_call_key( flags , backend ),
+		"mirror-settings" => mirror_settings( flags , backend ),
 		"delete-user" => delete_user( flags , backend ),
 		"transfer-owner" => transfer_owner( flags , backend ),
 		"list-keys" => list_keys( flags , backend ),
@@ -198,6 +199,16 @@ fn set_call_key( flags: &Flags , backend: &dyn Backend ) -> Result<()> {
 	let checked = runtime.block_on( providers::knows( &Hosts::default() , provider , &key ) )?;
 	backend.set_call_key( &CallKeyAsk { provider: provider.as_str().to_string() , key } )?;
 	println!( "saved the {} key{}" , provider.as_str() , if checked { "; the provider knows it" } else { ", but the provider could not be asked about it" } );
+	Ok( () )
+}
+
+fn mirror_settings( flags: &Flags , backend: &dyn Backend ) -> Result<()> {
+	let account = |name: &str| -> Result<u64> {
+		flags.required( name )?.trim().parse().map_err( |_| anyhow::anyhow!( "--{name} must be a user id" ) )
+	};
+	let ask = MirrorSettingsAsk { from_user_id: account( "from" )? , to_user_id: account( "to" )? , two_way: !flags.is_on( "one-way" ) };
+	let id = backend.mirror_settings( &ask )?;
+	println!( "user #{} has the settings of user #{}, and changes follow {} (mirror {id})" , ask.to_user_id , ask.from_user_id , if ask.two_way { "both ways" } else { "one way" } );
 	Ok( () )
 }
 

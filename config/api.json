@@ -2387,6 +2387,10 @@
           "on_name_clash": {
             "type": "string"
           },
+          "settings": {
+            "description": "It mirrors the accounts' settings, and none of their records.",
+            "type": "boolean"
+          },
           "to_user_id": {
             "type": "integer"
           },
@@ -2404,6 +2408,7 @@
           "last_sync_at",
           "not_mirrored",
           "on_name_clash",
+          "settings",
           "to_user_id",
           "two_way"
         ],
@@ -5088,7 +5093,7 @@
     },
     "/api/account/play": {
       "post": {
-        "description": "Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes. An open page shows it after a reload.",
+        "description": "Change how the table looks, moves and sounds for you; what is left out stays. Nobody else's table changes, unless an admin mirrors your settings. Your open pages show it at once.",
         "operationId": "post_api_account_play",
         "requestBody": {
           "content": {
@@ -8531,7 +8536,7 @@
         "x-required-role": "admin"
       },
       "post": {
-        "description": "Copies what from_user_id makes in the app to to_user_id, and keeps the copies current: new records, changes and deletes follow within about a minute. two_way mirrors to_user_id's back as well; when a record changed on both sides, the later change wins. Records that arrived through a mirror are never mirrored onward. The parts are copy-from's (themes and shortcuts are not mirrored); the refusals are copy-from's, plus 409 when the two accounts already have a mirror. The first sync runs now, and the reply carries its report.",
+        "description": "Copies what from_user_id makes in the app to to_user_id, and keeps the copies current: new records, changes and deletes follow within about a minute. two_way mirrors to_user_id's back as well; when a record changed on both sides, the later change wins. Records that arrived through a mirror are never mirrored onward. The parts are copy-from's (themes and shortcuts are not mirrored); the refusals are copy-from's, plus 409 when the two accounts already have a mirror. The first sync runs now, and the reply carries its report. With settings it mirrors the two accounts' settings and no records; two accounts may have one mirror of each kind.",
         "operationId": "post_api_admin_mirrors",
         "requestBody": {
           "content": {
@@ -8556,6 +8561,10 @@
                       "skip"
                     ],
                     "type": "string"
+                  },
+                  "settings": {
+                    "description": "Mirror the settings instead of the records: the board, keyboard shortcuts, themes, notes for agents, yes or no play and live calls. to_user_id's own are replaced now, and each later change follows as it is saved.",
+                    "type": "boolean"
                   },
                   "to_user_id": {
                     "description": "The account that receives the copies.",

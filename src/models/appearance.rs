@@ -346,6 +346,7 @@ pub fn set_user_themes(
 		user.theme_id = theme_id.to_string();
 		Ok( () )
 	} )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	user.ok_or_else( || not_found( "no such user" ).into() )
 }
 
@@ -360,6 +361,7 @@ pub fn set_user_theme_id( tx: &Tx , user_id: u64 , theme_id: &str ) -> Result<Us
 		user.theme_id = theme_id.to_string();
 		Ok( () )
 	} )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	user.ok_or_else( || not_found( "no such user" ).into() )
 }
 
@@ -400,6 +402,7 @@ pub fn set_user_theme_as( tx: &Tx , by: &By , user_id: u64 , theme: Theme ) -> R
 		user.theme_id = theme.id.clone();
 		Ok( () )
 	} )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	Ok( theme.id )
 }
 

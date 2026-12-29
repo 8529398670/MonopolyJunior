@@ -61,6 +61,7 @@ pub struct SetMyThemeOut {
 fn set_my_theme( c: &Ctx , input: SetMyThemeIn ) -> Result<SetMyThemeOut> {
 	let user_id = c.user_id()?;
 	c.store()?.write( |tx| model::set_user_theme_id( tx , user_id , &input.theme_id ) )?;
+	c.app.changes.publish( &c.scope()?.id , super::play_settings::TOPIC );
 	Ok( SetMyThemeOut { ok: true , theme_id: input.theme_id } )
 }
 
@@ -113,6 +114,7 @@ fn set_my_themes( c: &Ctx , input: SetMyThemesIn ) -> Result<SetMyThemesOut> {
 		Ok( ( user , seen ) )
 	} )?;
 	let ( themes , custom , themes_builtins ) = seen;
+	c.app.changes.publish( &c.scope()?.id , super::play_settings::TOPIC );
 	c.audit( Kind::Auth , "changed own themes" , json!( { "count": count , "custom": custom } ) );
 	Ok( SetMyThemesOut {
 		ok: true,
@@ -237,5 +239,6 @@ fn set_user_theme( c: &Ctx , input: SetUserThemeIn ) -> Result<SetUserThemeOut> 
 		"gave an account a theme",
 		json!( { "user_id": input.user_id , "theme_id": theme_id } ),
 	);
+	c.app.changes.publish( &c.scope()?.id , super::play_settings::TOPIC );
 	Ok( SetUserThemeOut { ok: true , theme_id } )
 }

@@ -87,6 +87,7 @@ pub fn set( tx: &Tx , user_id: u64 , shortcuts: BTreeMap<String , String> ) -> R
 		user.shortcuts = shortcuts;
 		Ok( () )
 	} )?;
+	super::mirrors::settings_changed( tx , user_id )?;
 	user.ok_or_else( || not_found( "no such user" ).into() )
 }
 
