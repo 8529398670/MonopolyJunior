@@ -21,9 +21,6 @@ use crate::time::Time;
 const GUIDE: &str = include_str!( "../../static/call-agent.md" );
 /// An offer is a few kilobytes of text.
 const OFFER_MAX: usize = 100_000;
-/// What the voice is told when somebody only wants to hear it.
-const SAMPLE_GUIDE: &str = "Somebody is trying out your voice. Say the line you are sent once, word for word. Then stay quiet: say nothing more and answer nothing.";
-
 /// Which providers have a key. The keys themselves are never sent anywhere but to their provider.
 #[schema( name = "CallReady" )]
 pub struct Ready {
@@ -276,7 +273,11 @@ fn try_call_voice( c: &Ctx , input: TryCallVoiceIn ) -> Result<StartCallOut> {
 	check_offer( &input.sdp )?;
 	let user_id = c.user_id()?;
 	let ( settings , voice ) = c.store()?.read( |tx| Ok( ( calls::settings( tx , user_id )? , voice::settings( tx , user_id )? ) ) )?;
-	let text = format!( "{SAMPLE_GUIDE}\nSound {}. {}" , voice.style_kept().energy , voice.speech_words() );
+	// The same words as at a table, so that the voice sounds and acts the same.
+	let text = {
+		let actor = c.actor()?;
+		instructions( &voice.style_kept() , voice.speech_words() , &actor.user.agent.notes , &actor.user.display_name )
+	};
 	let out = connect( c , &settings , &text , &input.sdp )?;
 	c.audit( Kind::Ui , "tried the voice of a call" , json!( { "provider": settings.provider } ) );
 	Ok( out )

@@ -19,6 +19,8 @@ const CallVoices = {
 	// A sample ends after this long, or when the voice has been quiet for a moment.
 	sampleMs: 25000,
 	quietMs: 1500,
+	// The line is sent again when nothing was heard for this long.
+	againMs: 6000,
 
 	init() {
 		Dom.get( "call-voice" ).addEventListener( "change" , ( event ) => this.save( "voice" , event.target.value ) );
@@ -69,7 +71,7 @@ const CallVoices = {
 		} );
 		this.renderVoices( provider , settings[ provider ].voice );
 		const tries = Dom.get( "call-try" );
-		tries.disabled = !settings.ready[ provider ] || !window.RTCPeerConnection || Call.state !== "off";
+		tries.disabled = !settings.ready[ provider ] || !CallSound.supported() || Call.state !== "off";
 		Dom.text( tries , I18n.get( this.sample ? "call.try_stop" : "call.try" ) );
 		if ( Nav.current() === "voice" ) this.load( provider );
 	},
@@ -126,57 +128,63 @@ const CallVoices = {
 
 	// ---------------------------------------------------------------- the sample
 
-	// A call of one line. The providers' files talk to this object as they do to Call.
+	// A call of one line, set up just as a call at the table is (js/call.js): with the
+	// microphone, the same player for the sound and the same instructions, so that what
+	// is heard there is heard here. The providers' files talk to this object as they do to Call.
 	async start() {
 		if ( this.sample || Call.state !== "off" ) return;
 		CallSettings.stopCheck();
-		const context = new AudioContext();
-		context.resume();
-		const line = new RTCPeerConnection();
 		const provider = Call.settings.provider === "gemini" ? CallGemini : CallOpenAi;
-		const channel = line.createDataChannel( provider.channel );
-		const sample = { context: context , line: line , provider: provider , timers: [] , level: null , heardAt: 0 };
+		const sample = { line: null , provider: provider , timers: [] , level: null , heardAt: 0 , hasLevel: false , isReady: false };
 		const isGone = () => this.sample !== sample;
 		const failed = ( message ) => {
 			if ( isGone() ) return;
 			this.stop();
-			App.showError( message || I18n.get( "call.try_failed" ) );
+			App.showError( message || I18n.get( sample.isReady ? "call.try_failed" : "call.try_lost" ) );
 		};
 		this.sample = sample;
 		this.render();
+		let channel = null;
+		const say = () => { if ( !isGone() && !sample.heardAt ) provider.say( I18n.get( "call.try_line" ) ); };
 		sample.call = {
-			ready: () => provider.say( I18n.get( "call.try_line" ) ),
-			words() { /* nobody speaks but the voice */ },
-			voice() { /* its sound is enough */ },
+			ready: () => {
+				sample.isReady = true;
+				say();
+				// A line sent as the call begins can get lost.
+				sample.timers.push( window.setInterval( say , this.againMs ) );
+			},
+			words() { /* nobody answers here */ },
+			// Where the loudness cannot be read, the words say how long it goes on.
+			voice( text ) {
+				if ( sample.hasLevel ) return;
+				sample.heardAt = Math.max( Date.now() , sample.heardAt ) + text.trim().split( /\s+/ ).filter( Boolean ).length * 350;
+			},
 			end: () => failed(),
 			send( event ) {
-				if ( channel.readyState !== "open" ) return false;
+				if ( !channel || channel.readyState !== "open" ) return false;
 				channel.send( JSON.stringify( event ) );
 				return true;
 			},
 		};
 		provider.open( sample.call );
-		channel.addEventListener( "message" , ( event ) => {
-			if ( isGone() ) return;
-			let news;
-			try { news = JSON.parse( typeof event.data === "string" ? event.data : new TextDecoder().decode( event.data ) ); } catch ( error ) { return; }
-			// What went wrong, in the provider's words, is more use than our own guess.
-			if ( news.type === "error" || news.event_type === "error" ) failed( news.error && news.error.message );
-			else provider.receive( news );
-		} );
-		channel.addEventListener( "open" , () => { if ( !isGone() && provider === CallGemini ) sample.call.ready(); } );
-		// The microphone stays off, so the voice hears silence. It has to be sent all
-		// the same: without a source the browser sends nothing, and the voice waits
-		// for sound before it says a word.
-		const silence = context.createMediaStreamDestination();
-		const source = context.createConstantSource();
-		source.offset.value = 0;
-		source.connect( silence );
-		source.start();
-		line.addTrack( silence.stream.getAudioTracks()[ 0 ] , silence.stream );
-		line.addEventListener( "track" , ( event ) => { if ( !isGone() ) this.listen( sample , event.streams[ 0 ] || new MediaStream( [ event.track ] ) ); } );
-		sample.timers.push( window.setTimeout( () => { if ( sample.heardAt ) this.stop(); else failed(); } , this.sampleMs ) );
 		try {
+			await CallSound.open( Call.settings.filter , () => { /* nothing is asked here */ } , () => failed( I18n.get( "call.try_microphone" ) ) );
+			if ( isGone() ) return;
+			const line = new RTCPeerConnection();
+			sample.line = line;
+			line.addTrack( CallSound.out.stream.getAudioTracks()[ 0 ] , CallSound.out.stream );
+			line.addEventListener( "track" , ( event ) => { if ( !isGone() ) this.listen( sample , event.streams[ 0 ] || new MediaStream( [ event.track ] ) ); } );
+			line.addEventListener( "connectionstatechange" , () => { if ( line.connectionState === "failed" ) failed(); } );
+			channel = line.createDataChannel( provider.channel );
+			channel.addEventListener( "message" , ( event ) => {
+				if ( isGone() ) return;
+				let news;
+				try { news = JSON.parse( typeof event.data === "string" ? event.data : new TextDecoder().decode( event.data ) ); } catch ( error ) { return; }
+				// What went wrong, in the provider's words, is more use than our own guess.
+				if ( news.type === "error" || news.event_type === "error" ) failed( news.error && news.error.message );
+				else provider.receive( news );
+			} );
+			channel.addEventListener( "open" , () => { if ( !isGone() && provider === CallGemini ) sample.call.ready(); } );
 			await line.setLocalDescription( await line.createOffer() );
 			await Call.gathered( line );
 			if ( isGone() ) return;
@@ -184,24 +192,25 @@ const CallVoices = {
 			if ( isGone() ) return;
 			if ( out.usual_voice ) Dom.toast( I18n.get( "call.usual_voice" ) , "error" );
 			await line.setRemoteDescription( { type: "answer" , sdp: out.sdp } );
+			sample.timers.push( window.setTimeout( () => { if ( sample.heardAt ) this.stop(); else failed(); } , this.sampleMs ) );
 		} catch ( error ) {
-			failed( error.status ? error.message : "" );
+			const denied = [ "NotAllowedError" , "NotFoundError" , "NotReadableError" ].includes( error.name );
+			failed( denied ? I18n.get( "call.try_microphone" ) : error.status ? error.message : "" );
 		}
 	},
 
-	// Plays it by way of the sound that the press has started: iPads play nothing else.
 	listen( sample , stream ) {
-		sample.audio = new Audio();
-		sample.audio.muted = true;
-		sample.audio.srcObject = stream;
-		sample.audio.play().catch( () => { /* only Chrome needs it, and it plays there */ } );
-		sample.level = sample.context.createAnalyser();
-		const source = sample.context.createMediaStreamSource( stream );
-		source.connect( sample.level );
-		source.connect( sample.context.destination );
+		const audio = Dom.get( "call-audio" );
+		audio.muted = false;
+		audio.srcObject = stream;
+		audio.play().catch( () => { /* it plays with the next press */ } );
+		sample.level = CallSound.context.createAnalyser();
+		CallSound.context.createMediaStreamSource( stream ).connect( sample.level );
 		sample.timers.push( window.setInterval( () => {
-			if ( CallSound.level( sample.level ) > 0.004 ) sample.heardAt = Date.now();
-			else if ( sample.heardAt && Date.now() - sample.heardAt > this.quietMs ) this.stop();
+			if ( CallSound.level( sample.level ) > 0.004 ) {
+				sample.hasLevel = true;
+				sample.heardAt = Date.now();
+			} else if ( sample.heardAt && Date.now() - sample.heardAt > this.quietMs ) this.stop();
 		} , 100 ) );
 	},
 
@@ -212,9 +221,9 @@ const CallVoices = {
 		// Clears a timeout and an interval alike.
 		sample.timers.forEach( ( timer ) => window.clearInterval( timer ) );
 		if ( sample.provider.call === sample.call ) sample.provider.close();
-		if ( sample.audio ) sample.audio.srcObject = null;
-		sample.line.close();
-		sample.context.close().catch( () => { /* closed already */ } );
+		Dom.get( "call-audio" ).srcObject = null;
+		if ( sample.line ) sample.line.close();
+		CallSound.close();
 		this.render();
 	},
 };

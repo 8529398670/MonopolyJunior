@@ -1566,9 +1566,11 @@ call:
       help: "Works best with a voice of the same accent."
   try: "Hear it"
   try_stop: "Stop"
-  try_help: "A very short call that says one line. It costs a little, like any call. The microphone stays off."
+  try_help: "A very short call that says one line. It costs a little, like any call, and uses the microphone like one. Nothing you say is kept."
   try_line: "Hi there! This is how I sound. I am so happy to play with you!"
   try_failed: "The voice did not answer. Try again."
+  try_lost: "The call did not connect. Try again."
+  try_microphone: "The microphone is not available. Hear it needs it, like a call does."
   usual_voice: "The provider did not take this voice or one of its options, so this is the usual voice."
   filter: "Repeated words:"
   filters:
