@@ -1975,7 +1975,7 @@ voice:
     wait: "Line {number}: seconds to wait after it"
     then_wait: "then wait"
     seconds: "s"
-    wait_bad: "A pause is 3 to 300 seconds."
+    wait_bad: "A pause is 1 to 300 seconds."
     empty_roll: "Empty: only \"Want to roll?\""
     empty_stall: "Empty: only the question"
     up: "Move line {number} up"

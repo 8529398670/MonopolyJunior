@@ -16,7 +16,7 @@ use crate::speakers::Open;
 /// The most lines a script may have, and how long a text may be.
 const LINES: usize = 8;
 const WORDS: usize = 300;
-const WAITS: std::ops::RangeInclusive<u32> = 3..=300;
+const WAITS: std::ops::RangeInclusive<u32> = 1..=300;
 /// The waits after the lines of the game's own script, in seconds. Its words
 /// are `voice.script` in language.yaml.
 const USUAL_WAITS: [ u32; 4 ] = [ 6 , 15 , 20 , 25 ];
@@ -37,7 +37,7 @@ pub struct Line {
 	/// has no question and no "say yes" in it.
 	#[serde( default )]
 	pub stall: String,
-	/// How long to wait for an answer after this line, in seconds, 3 to 300.
+	/// How long to wait for an answer after this line, in seconds, 1 to 300.
 	pub wait_seconds: u32,
 }
 
@@ -183,7 +183,7 @@ fn clean( mut lines: Vec<Line> , say_yes: &str ) -> Result<Vec<Line> , Refusal> 
 	}
 	for line in &mut lines {
 		if !WAITS.contains( &line.wait_seconds ) {
-			return bad( "wait_seconds must be 3 to 300" );
+			return bad( "wait_seconds must be 1 to 300" );
 		}
 		line.roll = clean_text( "lines" , &line.roll )?;
 		line.stall = clean_text( "lines" , &line.stall )?;
@@ -248,7 +248,7 @@ mod tests {
 	#[test]
 	fn a_script_has_lines_and_limits() {
 		assert!( with( vec![] ).is_err() && with( vec![ line( "Roll?" , "" , 5 ); 9 ] ).is_err() );
-		assert!( with( vec![ line( "Roll?" , "" , 2 ) ] ).is_err() && with( vec![ line( "Roll?" , "" , 301 ) ] ).is_err() );
+		assert!( with( vec![ line( "Roll?" , "" , 0 ) ] ).is_err() && with( vec![ line( "Roll?" , "" , 1 ) ] ).is_ok() && with( vec![ line( "Roll?" , "" , 301 ) ] ).is_err() );
 		assert!( with( vec![ line( "Hi {who}!" , "" , 5 ) ] ).is_err() && with( vec![ line( &"a".repeat( 301 ) , "" , 5 ) ] ).is_err() );
 		assert_eq!( with( vec![ line( "  Hi   {name}! " , "" , 5 ) ] ).unwrap().lines[ 0 ].roll , "Hi {name}!" );
 	}
@@ -266,7 +266,7 @@ mod tests {
 		let script = with( vec![ line( "a?" , "" , 3 ) , line( "b?" , "" , 20 ) , line( "c?" , "" , 300 ) ] ).unwrap();
 		let waits = |script: &Script| script.lines.iter().map( |line| line.wait_seconds ).collect::<Vec<_>>();
 		assert_eq!( waits( &script.clone().with( change( Stretch::More ) , &language() ).unwrap() ) , [ 4 , 25 , 300 ] );
-		assert_eq!( waits( &script.with( change( Stretch::Less ) , &language() ).unwrap() ) , [ 3 , 16 , 240 ] );
+		assert_eq!( waits( &script.with( change( Stretch::Less ) , &language() ).unwrap() ) , [ 2 , 16 , 240 ] );
 	}
 
 	/// Plays a silence through, with lines that take no time: the second and

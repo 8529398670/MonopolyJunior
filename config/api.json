@@ -2833,7 +2833,7 @@
             "type": "string"
           },
           "wait_seconds": {
-            "description": "How long to wait for an answer after this line, in seconds, 3 to 300.",
+            "description": "How long to wait for an answer after this line, in seconds, 1 to 300.",
             "type": "integer"
           }
         },

@@ -62,7 +62,7 @@ const ScriptSettings = {
 
 	saveLines() {
 		this.lines = this.read();
-		if ( this.lines.every( ( line ) => line.wait_seconds >= 3 && line.wait_seconds <= 300 ) ) return this.save( { lines: this.lines } );
+		if ( this.lines.every( ( line ) => line.wait_seconds >= 1 && line.wait_seconds <= 300 ) ) return this.save( { lines: this.lines } );
 		this.refused = true;
 		App.showError( I18n.get( "voice.script_tab.wait_bad" ) );
 		return Promise.resolve();
@@ -98,7 +98,7 @@ const ScriptSettings = {
 			words,
 			Dom.el( "div" , { class: "input-group script-wait" , children: [
 				Dom.el( "span" , { class: "input-group-text" , text: I18n.get( "voice.script_tab.then_wait" ) } ),
-				Dom.el( "input" , { class: "form-control" , attrs: { type: "number" , min: "3" , max: "300" , step: "1" , inputmode: "numeric" , value: String( line.wait_seconds ) , "data-part": "wait" , "aria-label": name( "wait" ) } , on: changed } ),
+				Dom.el( "input" , { class: "form-control" , attrs: { type: "number" , min: "1" , max: "300" , step: "1" , inputmode: "numeric" , value: String( line.wait_seconds ) , "data-part": "wait" , "aria-label": name( "wait" ) } , on: changed } ),
 				Dom.el( "span" , { class: "input-group-text" , text: I18n.get( "voice.script_tab.seconds" ) } ),
 			] } ),
 			Dom.el( "div" , { class: "btn-group script-buttons" , children: [
