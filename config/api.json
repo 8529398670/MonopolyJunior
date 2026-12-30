@@ -299,10 +299,6 @@
             "description": "Send, edit and delete messages.",
             "type": "boolean"
           },
-          "modes": {
-            "description": "Switch between the modes with set_voice_mode, as it goes.",
-            "type": "boolean"
-          },
           "moves": {
             "description": "Move without a yes or no question: game_move, set_autoplay and set_seat_bot.",
             "type": "boolean"
@@ -312,7 +308,7 @@
             "type": "boolean"
           },
           "pace": {
-            "description": "Change the pace, and the yes or no settings.",
+            "description": "Change the script, the pace, and the yes or no settings.",
             "type": "boolean"
           },
           "pause": {
@@ -330,7 +326,6 @@
         },
         "required": [
           "chat",
-          "modes",
           "moves",
           "notes",
           "pace",
@@ -362,10 +357,6 @@
             "description": "Anything else.",
             "type": "string"
           },
-          "quiet": {
-            "description": "What to do in quiet moments, while the player does not answer.",
-            "type": "string"
-          },
           "talk": {
             "description": "What to call the player, and how to talk to them.",
             "type": "string"
@@ -377,7 +368,6 @@
           "means_no",
           "means_yes",
           "other",
-          "quiet",
           "talk"
         ],
         "type": "object"
@@ -2797,6 +2787,132 @@
         ],
         "type": "object"
       },
+      "Script": {
+        "properties": {
+          "backup": {
+            "description": "Whether the open game page asks by itself when the agent has gone quiet.",
+            "type": "boolean"
+          },
+          "heard_words": {
+            "description": "For a live call: what to say once repeated words that were no answer are over.",
+            "type": "string"
+          },
+          "lines": {
+            "description": "Said one after the other until there is an answer. The first one opens the turn.",
+            "items": {
+              "$ref": "#/components/schemas/ScriptLine"
+            },
+            "type": "array"
+          },
+          "repeats": {
+            "description": "How many times the whole list comes again before the game plays on by itself. 0 plays on after the last line.",
+            "type": "integer"
+          },
+          "yes_words": {
+            "description": "What to say to a yes, or empty for the game's own cheers, a different one each time.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backup",
+          "heard_words",
+          "lines",
+          "repeats",
+          "yes_words"
+        ],
+        "type": "object"
+      },
+      "ScriptLine": {
+        "properties": {
+          "roll": {
+            "description": "What to say about rolling, up to 300 characters. {name} is the player. \"Want to roll?\" follows when there is no question in it.",
+            "type": "string"
+          },
+          "stall": {
+            "description": "What to say before the question about a stall, or empty. The game adds that question itself, so it has no question and no \"say yes\" in it.",
+            "type": "string"
+          },
+          "wait_seconds": {
+            "description": "How long to wait for an answer after this line, in seconds, 3 to 300.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "roll",
+          "stall",
+          "wait_seconds"
+        ],
+        "type": "object"
+      },
+      "ScriptPrompt": {
+        "properties": {
+          "prompts_yes": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "wait_ms": {
+            "description": "How long to wait after it, in milliseconds.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompts_yes",
+          "text",
+          "wait_ms"
+        ],
+        "type": "object"
+      },
+      "ScriptPrompts": {
+        "properties": {
+          "backup": {
+            "type": "boolean"
+          },
+          "heard": {
+            "description": "For a live call: what to say once repeated words that were no answer are over.",
+            "type": "string"
+          },
+          "heard_prompts_yes": {
+            "description": "Whether heard has \"say yes\" in it.",
+            "type": "boolean"
+          },
+          "hold_ms": {
+            "description": "How long a sound may hold back the next line.",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptPrompt"
+            },
+            "type": "array"
+          },
+          "note_ms": {
+            "description": "After this long the helper sees a note.",
+            "type": "integer"
+          },
+          "repeats": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "backup",
+          "heard",
+          "heard_prompts_yes",
+          "hold_ms",
+          "lines",
+          "note_ms",
+          "repeats"
+        ],
+        "type": "object"
+      },
+      "ScriptWaits": {
+        "enum": [
+          "more",
+          "less"
+        ],
+        "type": "string"
+      },
       "SeatRequest": {
         "properties": {
           "name": {
@@ -3106,39 +3222,11 @@
           }
         ]
       },
-      "SilenceAfter": {
-        "enum": [
-          "keep_asking",
-          "play_on",
-          "pause"
-        ],
-        "type": "string"
-      },
-      "SilenceDoes": {
-        "enum": [
-          "again",
-          "other_words",
-          "cheer",
-          "check_in",
-          "note"
-        ],
-        "type": "string"
-      },
       "SilenceEntry": {
         "properties": {
           "at": {
             "format": "date-time",
             "type": "string"
-          },
-          "does": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/SilenceDoes"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "event": {
             "$ref": "#/components/schemas/SilenceEvent"
@@ -3158,7 +3246,6 @@
         },
         "required": [
           "at",
-          "does",
           "event",
           "game",
           "kind",
@@ -3172,147 +3259,9 @@
           "held",
           "agent_gone",
           "long",
-          "played_on",
-          "paused"
+          "played_on"
         ],
         "type": "string"
-      },
-      "SilencePlan": {
-        "properties": {
-          "backup": {
-            "description": "Whether the open game page asks by itself when the agent has gone quiet.",
-            "type": "boolean"
-          },
-          "hold_seconds": {
-            "description": "How many seconds a sound may hold back the next ask.",
-            "type": "integer"
-          },
-          "long_does": {
-            "$ref": "#/components/schemas/SilenceAfter"
-          },
-          "long_every_seconds": {
-            "description": "How many seconds apart the asks are in a long silence.",
-            "type": "integer"
-          },
-          "long_minutes": {
-            "description": "After this many minutes it is a long silence, and the helper sees a note.",
-            "type": "integer"
-          },
-          "preset": {
-            "$ref": "#/components/schemas/SilencePreset"
-          },
-          "repeat_seconds": {
-            "description": "After the last step, the steps from the second one on come round again, this many seconds apart.",
-            "type": "integer"
-          },
-          "steps": {
-            "description": "What it does, one after the other.",
-            "items": {
-              "$ref": "#/components/schemas/SilenceStep"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "backup",
-          "hold_seconds",
-          "long_does",
-          "long_every_seconds",
-          "long_minutes",
-          "preset",
-          "repeat_seconds",
-          "steps"
-        ],
-        "type": "object"
-      },
-      "SilencePreset": {
-        "enum": [
-          "patient",
-          "normal",
-          "moving",
-          "own"
-        ],
-        "type": "string"
-      },
-      "SilencePrompt": {
-        "properties": {
-          "after_ms": {
-            "description": "How long the silence lasts before it, in milliseconds.",
-            "type": "integer"
-          },
-          "does": {
-            "$ref": "#/components/schemas/SilenceDoes"
-          },
-          "prompts_yes": {
-            "type": "boolean"
-          },
-          "text": {
-            "description": "What to say, or empty for a note.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "after_ms",
-          "does",
-          "prompts_yes",
-          "text"
-        ],
-        "type": "object"
-      },
-      "SilencePrompts": {
-        "properties": {
-          "backup": {
-            "type": "boolean"
-          },
-          "heard": {
-            "description": "For a live call: what to say once repeated words that were no answer are over. Each has the question that is open, and for rolling may end with a reminder to say yes.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "heard_prompts_yes": {
-            "description": "Whether heard has \"say yes\" in it.",
-            "type": "boolean"
-          },
-          "hold_ms": {
-            "type": "integer"
-          },
-          "long_does": {
-            "$ref": "#/components/schemas/SilenceAfter"
-          },
-          "long_every_ms": {
-            "type": "integer"
-          },
-          "long_ms": {
-            "type": "integer"
-          },
-          "repeat": {
-            "description": "These come round after the steps.",
-            "items": {
-              "$ref": "#/components/schemas/SilencePrompt"
-            },
-            "type": "array"
-          },
-          "steps": {
-            "items": {
-              "$ref": "#/components/schemas/SilencePrompt"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "backup",
-          "heard",
-          "heard_prompts_yes",
-          "hold_ms",
-          "long_does",
-          "long_every_ms",
-          "long_ms",
-          "repeat",
-          "steps"
-        ],
-        "type": "object"
       },
       "SilenceState": {
         "enum": [
@@ -3323,30 +3272,6 @@
           "paused"
         ],
         "type": "string"
-      },
-      "SilenceStep": {
-        "properties": {
-          "after_seconds": {
-            "description": "How long the silence lasts before it, in seconds, 3 to 300. Null is the usual time to answer.",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "does": {
-            "$ref": "#/components/schemas/SilenceDoes"
-          },
-          "words": {
-            "description": "What to say in place of the game's own words, up to 160 characters, or empty. {name} is the player. Without a question in it, the open question follows.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "after_seconds",
-          "does",
-          "words"
-        ],
-        "type": "object"
       },
       "Theme": {
         "description": "A color scheme on the Appearance screen. Colors are #rrggbb. Anything not given is worked out by static/js/theme.js at readable contrast.",
@@ -3795,27 +3720,6 @@
         ],
         "type": "string"
       },
-      "VoiceAsk": {
-        "properties": {
-          "prompts_yes": {
-            "description": "Whether it has \"say yes\" in it. Send prompted with a yes that came after it.",
-            "type": "boolean"
-          },
-          "style": {
-            "$ref": "#/components/schemas/VoiceManner",
-            "description": "ask, lead, remind or cheer."
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "prompts_yes",
-          "style",
-          "text"
-        ],
-        "type": "object"
-      },
       "VoiceDay": {
         "properties": {
           "by_assistant": {
@@ -3980,26 +3884,6 @@
         ],
         "type": "object"
       },
-      "VoiceManner": {
-        "enum": [
-          "ask",
-          "lead",
-          "remind",
-          "cheer",
-          "mix"
-        ],
-        "type": "string"
-      },
-      "VoiceMode": {
-        "enum": [
-          "usual",
-          "more_time",
-          "one_ask",
-          "easy",
-          "no_limit"
-        ],
-        "type": "string"
-      },
       "VoiceNarration": {
         "enum": [
           "lively",
@@ -4009,28 +3893,13 @@
       },
       "VoicePace": {
         "properties": {
-          "asks": {
-            "description": "How many times one choice is asked about before the game makes the default move: 1 to 3, or 0 for until the player answers.",
-            "type": "integer"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/VoiceMode",
-            "description": "How the game asks right now. wait_ms and asks already follow it."
-          },
           "speech_rate": {
             "description": "How fast the voice speaks; 0.9 is normal.",
             "type": "number"
-          },
-          "wait_ms": {
-            "description": "How long to wait for an answer after a question, in milliseconds.",
-            "type": "integer"
           }
         },
         "required": [
-          "asks",
-          "mode",
-          "speech_rate",
-          "wait_ms"
+          "speech_rate"
         ],
         "type": "object"
       },
@@ -4047,37 +3916,34 @@
           "ask": {
             "type": "string"
           },
+          "card": {
+            "description": "The same question as the screen shows it.",
+            "type": "string"
+          },
           "move": {
             "description": "The move a yes makes: roll, buy, or place_ and a space. Send it back with the answer.",
             "type": "string"
-          },
-          "other_asks": {
-            "description": "The same question in other words, for the later asks.",
-            "items": {
-              "$ref": "#/components/schemas/VoiceAsk"
-            },
-            "type": "array"
           },
           "prompts_yes": {
             "description": "Whether ask has \"say yes\" in it. Send prompted with a yes that came after it.",
             "type": "boolean"
           },
           "reason": {
-            "description": "A short reason, for a later ask, or empty.",
+            "description": "One fact about the move, for when somebody asks why.",
             "type": "string"
           },
-          "style": {
-            "$ref": "#/components/schemas/VoiceManner",
-            "description": "How ask is put: ask, lead, remind or cheer."
+          "wait_ms": {
+            "description": "How long to wait for an answer after it, in milliseconds.",
+            "type": "integer"
           }
         },
         "required": [
           "ask",
+          "card",
           "move",
-          "other_asks",
           "prompts_yes",
           "reason",
-          "style"
+          "wait_ms"
         ],
         "type": "object"
       },
@@ -4165,23 +4031,11 @@
       },
       "VoiceStyle": {
         "properties": {
-          "ask_place_words": {
-            "description": "The question about a free stall, or empty for the game's own.",
-            "type": "string"
-          },
-          "ask_roll_words": {
-            "description": "The question about rolling, or empty for the game's own.",
-            "type": "string"
-          },
           "encouragement": {
             "$ref": "#/components/schemas/VoiceEncouragement"
           },
           "energy": {
             "$ref": "#/components/schemas/VoiceEnergy"
-          },
-          "hello": {
-            "description": "The hello before a question, or empty for the game's own.",
-            "type": "string"
           },
           "narration": {
             "$ref": "#/components/schemas/VoiceNarration",
@@ -4197,10 +4051,6 @@
           "player": {
             "$ref": "#/components/schemas/VoicePlayer"
           },
-          "praise": {
-            "description": "What the game says to an answer, or empty for the game's own.",
-            "type": "string"
-          },
           "roll_no": {
             "$ref": "#/components/schemas/VoiceRollNo"
           },
@@ -4211,51 +4061,27 @@
           "simple": {
             "description": "Very short sentences, one fact at a time.",
             "type": "boolean"
-          },
-          "style": {
-            "$ref": "#/components/schemas/VoiceManner",
-            "description": "How questions are put. A real choice, such as where a free stall goes, is always a plain question."
           }
         },
         "required": [
-          "ask_place_words",
-          "ask_roll_words",
           "encouragement",
           "energy",
-          "hello",
           "narration",
           "nicknames",
           "player",
-          "praise",
           "roll_no",
           "say_account_name",
-          "simple",
-          "style"
+          "simple"
         ],
         "type": "object"
       },
       "VoiceStyleChange": {
         "properties": {
-          "ask_place_words": {
-            "description": "The question about a free stall, such as \"{name}, do you want the {space}?\", up to 160 characters. It must have {space} in it. Empty goes back to the game's own.",
-            "maxLength": 160,
-            "type": "string"
-          },
-          "ask_roll_words": {
-            "description": "The question about rolling, such as \"Want to roll?\", up to 160 characters. The hello and \"Your turn!\" come before it, unless it has {name} in it. Empty goes back to the game's own.",
-            "maxLength": 160,
-            "type": "string"
-          },
           "encouragement": {
             "$ref": "#/components/schemas/VoiceEncouragement"
           },
           "energy": {
             "$ref": "#/components/schemas/VoiceEnergy"
-          },
-          "hello": {
-            "description": "The hello before a question, such as \"Hey {name}!\", up to 80 characters. Empty goes back to the game's own.",
-            "maxLength": 80,
-            "type": "string"
           },
           "narration": {
             "$ref": "#/components/schemas/VoiceNarration",
@@ -4273,11 +4099,6 @@
             "$ref": "#/components/schemas/VoicePlayer",
             "description": "How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others."
           },
-          "praise": {
-            "description": "What to say to an answer, such as \"I heard you!\", up to 80 characters. Empty goes back to the game's own.",
-            "maxLength": 80,
-            "type": "string"
-          },
           "roll_no": {
             "$ref": "#/components/schemas/VoiceRollNo"
           },
@@ -4288,10 +4109,6 @@
           "simple": {
             "description": "Very short sentences, one fact at a time. On unless it is turned off.",
             "type": "boolean"
-          },
-          "style": {
-            "$ref": "#/components/schemas/VoiceManner",
-            "description": "How questions are put: ask, lead, remind, cheer, or mix for a different one each time."
           }
         },
         "type": "object"
@@ -4333,9 +4150,6 @@
           "simple": {
             "description": "Very short sentences, one fact at a time.",
             "type": "boolean"
-          },
-          "style": {
-            "$ref": "#/components/schemas/VoiceManner"
           }
         },
         "required": [
@@ -4344,8 +4158,7 @@
           "narration",
           "player",
           "roll_no",
-          "simple",
-          "style"
+          "simple"
         ],
         "type": "object"
       },
@@ -15851,16 +15664,16 @@
                       "$ref": "#/components/schemas/VoiceScreen",
                       "description": "What the player's own screen shows."
                     },
+                    "script": {
+                      "$ref": "#/components/schemas/ScriptPrompts",
+                      "description": "For the game's own page: every line of the script for the first question."
+                    },
                     "showing": {
                       "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
                       "items": {
                         "$ref": "#/components/schemas/VoiceShowing"
                       },
                       "type": "array"
-                    },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePrompts",
-                      "description": "For the game's own page: what to do while nobody answers."
                     },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
@@ -17335,7 +17148,7 @@
     },
     "/api/games/{id}/late-answer": {
       "post": {
-        "description": "Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. From then on it waits longer.",
+        "description": "Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since.",
         "operationId": "post_api_games_id_late_answer",
         "parameters": [
           {
@@ -17466,16 +17279,16 @@
                       "$ref": "#/components/schemas/VoiceScreen",
                       "description": "What the player's own screen shows."
                     },
+                    "script": {
+                      "$ref": "#/components/schemas/ScriptPrompts",
+                      "description": "For the game's own page: every line of the script for the first question."
+                    },
                     "showing": {
                       "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
                       "items": {
                         "$ref": "#/components/schemas/VoiceShowing"
                       },
                       "type": "array"
-                    },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePrompts",
-                      "description": "For the game's own page: what to do while nobody answers."
                     },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
@@ -18689,16 +18502,16 @@
                       "$ref": "#/components/schemas/VoiceScreen",
                       "description": "What the player's own screen shows."
                     },
+                    "script": {
+                      "$ref": "#/components/schemas/ScriptPrompts",
+                      "description": "For the game's own page: every line of the script for the first question."
+                    },
                     "showing": {
                       "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
                       "items": {
                         "$ref": "#/components/schemas/VoiceShowing"
                       },
                       "type": "array"
-                    },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePrompts",
-                      "description": "For the game's own page: what to do while nobody answers."
                     },
                     "spoken_by": {
                       "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
@@ -18807,16 +18620,6 @@
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
-                  },
-                  "does": {
-                    "oneOf": [
-                      {
-                        "$ref": "#/components/schemas/SilenceDoes"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   },
                   "event": {
                     "$ref": "#/components/schemas/SilenceEvent"
@@ -20697,16 +20500,16 @@
                               "$ref": "#/components/schemas/VoiceScreen",
                               "description": "What the player's own screen shows."
                             },
+                            "script": {
+                              "$ref": "#/components/schemas/ScriptPrompts",
+                              "description": "For the game's own page: every line of the script for the first question."
+                            },
                             "showing": {
                               "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
                               "items": {
                                 "$ref": "#/components/schemas/VoiceShowing"
                               },
                               "type": "array"
-                            },
-                            "silence": {
-                              "$ref": "#/components/schemas/SilencePrompts",
-                              "description": "For the game's own page: what to do while nobody answers."
                             },
                             "spoken_by": {
                               "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
@@ -20774,7 +20577,7 @@
                       "type": "boolean"
                     },
                     "say": {
-                      "description": "What to say to the player, or empty. It ends with the question that is open.",
+                      "description": "What to say to the player, or empty: the next line of the script, with the question that is open.",
                       "type": "string"
                     },
                     "state": {
@@ -26958,7 +26761,7 @@
     },
     "/api/voice": {
       "get": {
-        "description": "Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.",
+        "description": "Every yes or no setting of your account in one reply: the script, the pace, how the game speaks, the notes about the player, and what an agent may do.",
         "operationId": "get_api_voice",
         "parameters": [
           {
@@ -27010,9 +26813,9 @@
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePlan",
-                      "description": "What happens while nobody answers. set_silence_plan changes it."
+                    "script": {
+                      "$ref": "#/components/schemas/Script",
+                      "description": "What the voice says and how long it waits after each line. set_script changes it."
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
@@ -27146,9 +26949,9 @@
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePlan",
-                      "description": "What happens while nobody answers. set_silence_plan changes it."
+                    "script": {
+                      "$ref": "#/components/schemas/Script",
+                      "description": "What the voice says and how long it waits after each line. set_script changes it."
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
@@ -27303,10 +27106,6 @@
                     "description": "Whether an agent may send, edit and delete messages.",
                     "type": "boolean"
                   },
-                  "may_modes": {
-                    "description": "Whether an agent may switch between the modes as it goes.",
-                    "type": "boolean"
-                  },
                   "may_moves": {
                     "description": "Whether an agent may move without a yes or no question.",
                     "type": "boolean"
@@ -27316,7 +27115,7 @@
                     "type": "boolean"
                   },
                   "may_pace": {
-                    "description": "Whether an agent may change the pace and the yes or no settings.",
+                    "description": "Whether an agent may change the script, the pace and the yes or no settings.",
                     "type": "boolean"
                   },
                   "may_pause": {
@@ -27344,11 +27143,6 @@
                   "other": {
                     "description": "Anything else.",
                     "maxLength": 2000,
-                    "type": "string"
-                  },
-                  "quiet": {
-                    "description": "What to do in quiet moments, while the player does not answer.",
-                    "maxLength": 1000,
                     "type": "string"
                   },
                   "talk": {
@@ -27632,137 +27426,9 @@
         ]
       }
     },
-    "/api/voice/mode": {
-      "post": {
-        "description": "Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers.",
-        "operationId": "post_api_voice_mode",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "csrf_token": {
-                    "description": "From GET /api/me. Browser sessions only.",
-                    "type": "string"
-                  },
-                  "mode": {
-                    "$ref": "#/components/schemas/VoiceMode"
-                  }
-                },
-                "required": [
-                  "mode"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "ask_roll": {
-                      "description": "Whether it asks before each roll. When false it rolls by itself.",
-                      "type": "boolean"
-                    },
-                    "game_change": {
-                      "$ref": "#/components/schemas/VoiceGameChange",
-                      "description": "What holds at one table only, until it is kept or dropped with set_voice_style."
-                    },
-                    "game_pace_ms": {
-                      "description": "With game_id: how long each move stays up at that table, in milliseconds.",
-                      "type": "integer"
-                    },
-                    "may": {
-                      "$ref": "#/components/schemas/AgentMay",
-                      "description": "What an agent may do."
-                    },
-                    "notes": {
-                      "$ref": "#/components/schemas/AgentNotes",
-                      "description": "What the player's helpers wrote about them, for every agent."
-                    },
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "on": {
-                      "description": "Whether the game asks this account yes or no questions.",
-                      "type": "boolean"
-                    },
-                    "own_notes": {
-                      "$ref": "#/components/schemas/AgentOwnNotes",
-                      "description": "Your own notes, which no other agent gets."
-                    },
-                    "pace": {
-                      "$ref": "#/components/schemas/VoicePace"
-                    },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePlan",
-                      "description": "What happens while nobody answers. set_silence_plan changes it."
-                    },
-                    "style": {
-                      "$ref": "#/components/schemas/VoiceStyle",
-                      "description": "How the game speaks, from now on. An agent gets its own tone here."
-                    },
-                    "sync": {
-                      "$ref": "#/components/schemas/VoiceSync",
-                      "description": "Whether the board waits for the voice."
-                    },
-                    "talker": {
-                      "$ref": "#/components/schemas/VoiceTalker",
-                      "description": "Who talks with the player."
-                    }
-                  },
-                  "required": [
-                    "ask_roll",
-                    "ok",
-                    "on",
-                    "pace",
-                    "sync",
-                    "talker"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          },
-          {
-            "apiKey": []
-          }
-        ],
-        "summary": "Change how it asks right now",
-        "tags": [
-          "Yes or no play"
-        ]
-      }
-    },
     "/api/voice/notes": {
       "post": {
-        "description": "Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, what to avoid, and what to do in quiet moments. What is left out stays.",
+        "description": "Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What the voice says in a silence is the script, with set_script. What is left out stays.",
         "operationId": "post_api_voice_notes",
         "requestBody": {
           "content": {
@@ -27802,11 +27468,6 @@
                   "other": {
                     "description": "Anything else.",
                     "maxLength": 2000,
-                    "type": "string"
-                  },
-                  "quiet": {
-                    "description": "What to do in quiet moments, while the player does not answer.",
-                    "maxLength": 1000,
                     "type": "string"
                   },
                   "replace": {
@@ -27898,10 +27559,6 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "asks": {
-                    "$ref": "#/components/schemas/VoiceStep",
-                    "description": "How often one choice is asked about: more is two times, less is one time. It holds for today."
-                  },
                   "csrf_token": {
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
@@ -27917,16 +27574,6 @@
                   "speech": {
                     "$ref": "#/components/schemas/VoiceStep",
                     "description": "How fast the voice speaks: more is faster, less is slower."
-                  },
-                  "wait": {
-                    "$ref": "#/components/schemas/VoiceStep",
-                    "description": "How long the game waits for an answer: more gives the player more time. It holds for today."
-                  },
-                  "wait_seconds": {
-                    "description": "How long the game waits for an answer, in seconds, 3 to 60. It holds for today.",
-                    "maximum": 60,
-                    "minimum": 3,
-                    "type": "integer"
                   }
                 },
                 "type": "object"
@@ -27975,9 +27622,9 @@
                     "pace": {
                       "$ref": "#/components/schemas/VoicePace"
                     },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePlan",
-                      "description": "What happens while nobody answers. set_silence_plan changes it."
+                    "script": {
+                      "$ref": "#/components/schemas/Script",
+                      "description": "What the voice says and how long it waits after each line. set_script changes it."
                     },
                     "style": {
                       "$ref": "#/components/schemas/VoiceStyle",
@@ -28039,10 +27686,10 @@
         ]
       }
     },
-    "/api/voice/silence": {
+    "/api/voice/script": {
       "post": {
-        "description": "Change what happens while nobody answers: how soon the question comes again and in which way, and what follows a long silence. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays.",
-        "operationId": "post_api_voice_silence",
+        "description": "Change what the voice says on the player's turn and how long it waits: the lines, the wait after each, how often the whole list comes again before the game plays on, and what is said to a yes. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays.",
+        "operationId": "post_api_voice_script",
         "requestBody": {
           "content": {
             "application/json": {
@@ -28057,44 +27704,33 @@
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
-                  "hold_seconds": {
-                    "description": "Seconds a sound may hold back the next ask, 3 to 60.",
-                    "maximum": 60,
-                    "minimum": 3,
-                    "type": "integer"
+                  "heard_words": {
+                    "description": "For a live call: what to say once repeated words that were no answer are over, up to 300 characters. Empty goes back to the game's own.",
+                    "maxLength": 300,
+                    "type": "string"
                   },
-                  "long_does": {
-                    "$ref": "#/components/schemas/SilenceAfter"
-                  },
-                  "long_every_seconds": {
-                    "description": "Seconds between the asks in a long silence, 10 to 600.",
-                    "maximum": 600,
-                    "minimum": 10,
-                    "type": "integer"
-                  },
-                  "long_minutes": {
-                    "description": "Minutes until it is a long silence, 1 to 60.",
-                    "maximum": 60,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "preset": {
-                    "$ref": "#/components/schemas/SilencePreset",
-                    "description": "patient, normal or moving: sets the steps and the gaps. It comes first, so that anything sent with it still counts."
-                  },
-                  "repeat_seconds": {
-                    "description": "Seconds between the asks after the last step, 5 to 300.",
-                    "maximum": 300,
-                    "minimum": 5,
-                    "type": "integer"
-                  },
-                  "steps": {
-                    "description": "The whole list of steps, 1 to 8. At least one of them asks.",
+                  "lines": {
+                    "description": "The whole list of lines, 1 to 8.",
                     "items": {
-                      "$ref": "#/components/schemas/SilenceStep"
+                      "$ref": "#/components/schemas/ScriptLine"
                     },
                     "maxItems": 8,
                     "type": "array"
+                  },
+                  "repeats": {
+                    "description": "How many times the whole list comes again before the game plays on, 0 to 20.",
+                    "maximum": 20,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "waits": {
+                    "$ref": "#/components/schemas/ScriptWaits",
+                    "description": "Makes every pause longer or shorter, after the rest of the change."
+                  },
+                  "yes_words": {
+                    "description": "What to say to a yes, up to 300 characters. Empty goes back to the game's own cheers.",
+                    "maxLength": 300,
+                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -28112,13 +27748,13 @@
                     "ok": {
                       "type": "boolean"
                     },
-                    "silence": {
-                      "$ref": "#/components/schemas/SilencePlan"
+                    "script": {
+                      "$ref": "#/components/schemas/Script"
                     }
                   },
                   "required": [
                     "ok",
-                    "silence"
+                    "script"
                   ],
                   "type": "object"
                 }
@@ -28150,7 +27786,7 @@
             "apiKey": []
           }
         ],
-        "summary": "Change what happens in a silence",
+        "summary": "Change the script",
         "tags": [
           "Yes or no play"
         ]
@@ -28254,16 +27890,16 @@
                               "$ref": "#/components/schemas/VoiceScreen",
                               "description": "What the player's own screen shows."
                             },
+                            "script": {
+                              "$ref": "#/components/schemas/ScriptPrompts",
+                              "description": "For the game's own page: every line of the script for the first question."
+                            },
                             "showing": {
                               "description": "What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once.",
                               "items": {
                                 "$ref": "#/components/schemas/VoiceShowing"
                               },
                               "type": "array"
-                            },
-                            "silence": {
-                              "$ref": "#/components/schemas/SilencePrompts",
-                              "description": "For the game's own page: what to do while nobody answers."
                             },
                             "spoken_by": {
                               "description": "Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does.",
@@ -28356,9 +27992,9 @@
                         "pace": {
                           "$ref": "#/components/schemas/VoicePace"
                         },
-                        "silence": {
-                          "$ref": "#/components/schemas/SilencePlan",
-                          "description": "What happens while nobody answers. set_silence_plan changes it."
+                        "script": {
+                          "$ref": "#/components/schemas/Script",
+                          "description": "What the voice says and how long it waits after each line. set_script changes it."
                         },
                         "style": {
                           "$ref": "#/components/schemas/VoiceStyle",
@@ -28521,7 +28157,7 @@
     },
     "/api/voice/style": {
       "post": {
-        "description": "Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it.",
+        "description": "Change how you speak to the player: energy, encouragement, narration and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames and how the player answers. What it says is the script, with set_script. What is left out stays, and the next question already follows it.",
         "operationId": "post_api_voice_style",
         "requestBody": {
           "content": {
@@ -28532,16 +28168,6 @@
                   "add_nickname": {
                     "description": "One more nickname, up to 40 characters, added to the ones that are there.",
                     "maxLength": 40,
-                    "type": "string"
-                  },
-                  "ask_place_words": {
-                    "description": "The question about a free stall, such as \"{name}, do you want the {space}?\", up to 160 characters. It must have {space} in it. Empty goes back to the game's own.",
-                    "maxLength": 160,
-                    "type": "string"
-                  },
-                  "ask_roll_words": {
-                    "description": "The question about rolling, such as \"Want to roll?\", up to 160 characters. The hello and \"Your turn!\" come before it, unless it has {name} in it. Empty goes back to the game's own.",
-                    "maxLength": 160,
                     "type": "string"
                   },
                   "change": {
@@ -28567,11 +28193,6 @@
                     "description": "The table a change for one game is for.",
                     "type": "string"
                   },
-                  "hello": {
-                    "description": "The hello before a question, such as \"Hey {name}!\", up to 80 characters. Empty goes back to the game's own.",
-                    "maxLength": 80,
-                    "type": "string"
-                  },
                   "keep": {
                     "description": "true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on.",
                     "type": "boolean"
@@ -28592,11 +28213,6 @@
                     "$ref": "#/components/schemas/VoicePlayer",
                     "description": "How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others."
                   },
-                  "praise": {
-                    "description": "What to say to an answer, such as \"I heard you!\", up to 80 characters. Empty goes back to the game's own.",
-                    "maxLength": 80,
-                    "type": "string"
-                  },
                   "roll_no": {
                     "$ref": "#/components/schemas/VoiceRollNo"
                   },
@@ -28607,10 +28223,6 @@
                   "simple": {
                     "description": "Very short sentences, one fact at a time. On unless it is turned off.",
                     "type": "boolean"
-                  },
-                  "style": {
-                    "$ref": "#/components/schemas/VoiceManner",
-                    "description": "How questions are put: ask, lead, remind, cheer, or mix for a different one each time."
                   }
                 },
                 "type": "object"

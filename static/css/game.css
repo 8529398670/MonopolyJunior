@@ -261,11 +261,22 @@ g.tile-well .tile-price { text-anchor: start; }
 .option-group { display: flex; flex-direction: column; gap: 1rem; }
 .option-group[hidden] { display: none; }
 .option-group:not(:first-child) { padding-top: 1rem; border-top: 1px solid var(--bs-border-color); }
-/* One step of the silence plan: the time, what it does, its words, and its buttons. */
-.silence-step { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) auto; gap: 0.4rem; align-items: center; }
-.silence-step > [data-part="does"] { grid-column: 2 / -1; }
-.silence-step > [data-part="words"] { grid-column: 1 / 3; }
-.silence-step:not(:last-child) { padding-bottom: 0.6rem; border-bottom: 1px solid var(--bs-border-color); }
+/* One line of the script: its number, its words, the wait after it, and its buttons. */
+.script-line { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) 13rem auto; gap: 0.5rem; align-items: center; }
+.script-line > textarea { field-sizing: content; min-height: 3.9rem; resize: none; }
+.script-number { font-weight: 700; text-align: center; }
+.script-wait { flex-wrap: nowrap; }
+.script-wait > .form-control { min-width: 3.5rem; padding-inline: 0.5rem; }
+@media (max-width: 991.98px) {
+	.script-line { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+	.script-line > [data-part="words"] { grid-column: 2 / -1; }
+	.script-wait { grid-column: 2; max-width: 13rem; }
+	.script-line:not(:last-child) { padding-bottom: 1rem; border-bottom: 1px solid var(--bs-border-color); }
+}
+@media (max-width: 575.98px) {
+	.script-line .input-group-text, .script-buttons > .btn { padding-inline: 0.5rem; }
+	.script-wait > .form-control { min-width: 3rem; }
+}
 .voice-panel { display: flex; flex-direction: column; align-items: center; gap: clamp(0.5rem, calc(var(--cell) * 0.2), 1.2rem); width: 100%; max-width: 40rem; padding: clamp(0.5rem, calc(var(--cell) * 0.2), 1.2rem); border-radius: var(--app-radius-lg); background: #fffaf0; color: #2c2a24; }
 .voice-panel[hidden] { display: none; }
 .voice-ask { font-size: clamp(1.15rem, calc(var(--cell) * 0.4), 2.2rem); font-weight: 800; line-height: 1.2; }

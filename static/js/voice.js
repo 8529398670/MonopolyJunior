@@ -1,7 +1,6 @@
 // Yes or no play at the table: one question at a time, out loud and with two
-// large buttons. After silence it goes on as the helpers' plan says: it asks
-// again, cheers, checks in, and never just stops. With a time limit the game
-// makes its default move in the end.
+// large buttons. In a silence it goes through the helpers' script line by line,
+// as often as they want, and then the game makes its default move.
 //
 // The server has the questions, their words and the pace. This file asks them
 // and keeps the time. Only a page with "Ask out loud on this device" on does
@@ -37,8 +36,6 @@ const Voice = {
 	asking: null,
 	// The question on the screen, whoever asks it, and since when.
 	opened: null,
-	// What the helper should know about the silence, or empty.
-	note: "",
 	// Whether the question asked last had "say yes" in it.
 	prompted: false,
 	sending: false,
@@ -52,8 +49,6 @@ const Voice = {
 	settleMs: 4000,
 	// A sound that held an ask back for this long is worth telling the helpers.
 	heldMs: 3000,
-	// Which "I hear you" comes next.
-	heardYou: 0,
 	// Everything said goes one after the other.
 	saying: Promise.resolve(),
 
@@ -80,11 +75,9 @@ const Voice = {
 		const was = this.settings;
 		this.settings = await Api.voice();
 		VoiceSettings.render();
-		if ( !was || was.on !== this.settings.on || was.talker !== this.settings.talker || this.asksRoll( was ) !== this.asksRoll( this.settings ) ) this.again();
+		if ( !was || was.on !== this.settings.on || was.talker !== this.settings.talker || was.ask_roll !== this.settings.ask_roll ) this.again();
 		else if ( this.isBackup ) this.renew();
 	},
-
-	asksRoll( settings ) { return settings.ask_roll && settings.pace.mode !== "easy"; },
 
 	setAloud( on ) {
 		this.aloud = on;
@@ -205,7 +198,6 @@ const Voice = {
 		if ( out.state === "ask" ) this.late = null;
 		const signature = question ? [ Table.game.id , out.version , question.move ].join( "|" ) : "";
 		if ( !this.opened || this.opened.signature !== signature ) this.opened = question ? { signature: signature , at: Date.now() } : null;
-		this.note = "";
 		this.render();
 		const wasBackup = this.isBackup;
 		if ( !( await this.claim() ) || gone() ) return;
@@ -224,9 +216,9 @@ const Voice = {
 		if ( out.state === "default" ) await this.send( "default" , out.default );
 		if ( out.state !== "ask" ) return;
 
-		const plan = out.silence;
+		const script = out.script;
 		const from = Date.now();
-		await this.listen( () => from + out.ask_after_ms , plan.hold_ms , gone );
+		await this.listen( () => from + out.ask_after_ms , script.hold_ms , gone );
 		if ( gone() ) return;
 		if ( !this.asking ) {
 			this.asking = { game: Table.game.id , version: out.version , move: question.move , began: Date.now() , ended: 0 , done: 0 , isLong: false };
@@ -235,42 +227,30 @@ const Voice = {
 		const asking = this.asking;
 		await this.ask( question , question.ask , question.prompts_yes , gone );
 		while ( !gone() ) {
-			// Looked up again and again: a helper may change the mode meanwhile.
-			const held = await this.listen( () => this.next( out , asking ).at , plan.hold_ms , gone , () => asking.isRepeated );
+			const next = this.next( script , asking );
+			const held = await this.listen( () => next.at , script.hold_ms , gone , () => asking.isRepeated );
 			if ( gone() ) return;
-			// Not counted as one of the plan's asks: those go on after it.
+			// Not one of the script's lines: those go on after it.
 			if ( held === "repeated" ) {
-				this.tell( question , "asked" , "again" , Math.round( ( Date.now() - asking.latest ) / 1000 ) );
-				await this.ask( question , plan.heard[ this.heardYou++ % plan.heard.length ] , plan.heard_prompts_yes , gone );
+				this.tell( question , "asked" , Math.round( ( Date.now() - asking.latest ) / 1000 ) );
+				await this.ask( question , script.heard , script.heard_prompts_yes , gone );
 				continue;
 			}
-			const next = this.next( out , asking );
 			const seconds = Math.round( ( Date.now() - asking.latest ) / 1000 );
-			if ( held > this.heldMs ) this.tell( question , "held" , null , Math.round( held / 1000 ) );
-			if ( next.does === "long" ) {
+			if ( held > this.heldMs ) this.tell( question , "held" , Math.round( held / 1000 ) );
+			if ( next.does === "note" ) {
 				asking.isLong = true;
-				this.tell( question , "long" , null , seconds );
+				this.tell( question , "long" , seconds );
 				continue;
-			}
-			if ( next.does === "pause" ) {
-				this.tell( question , "paused" , null , seconds );
-				await this.pause();
-				return;
 			}
 			if ( next.does === "play_on" ) {
-				if ( asking.isLong ) this.tell( question , "played_on" , null , seconds );
+				this.tell( question , "played_on" , seconds );
 				await this.send( "default" , question.move );
 				return;
 			}
 			asking.done += 1;
-			this.tell( question , "asked" , next.prompt.does , seconds );
-			if ( next.prompt.does === "note" ) {
-				this.note = I18n.get( "voice.silence.note" );
-				asking.latest = Date.now();
-				Call.render();
-			} else {
-				await this.ask( question , next.prompt.text , next.prompt.prompts_yes , gone );
-			}
+			this.tell( question , "asked" , seconds );
+			await this.ask( question , next.line.text , next.line.prompts_yes , gone );
 		}
 	},
 
@@ -280,7 +260,7 @@ const Voice = {
 	repeated( burst ) {
 		const asking = this.asking;
 		if ( !asking || burst.asked !== asking || !asking.latest || burst.ended < asking.latest ) return;
-		if ( !this.out || !this.out.silence.heard.length || Date.now() < Call.unsureUntil ) return;
+		if ( !this.out || !this.out.script.heard || Date.now() < Call.unsureUntil ) return;
 		asking.isRepeated = true;
 	},
 
@@ -291,7 +271,6 @@ const Voice = {
 		asking.isRepeated = false;
 		await this.say( text , gone );
 		if ( gone() ) return;
-		this.note = "";
 		this.prompted = promptsYes;
 		this.askedAt = Date.now();
 		if ( !asking.ended ) asking.ended = this.askedAt;
@@ -300,41 +279,27 @@ const Voice = {
 	},
 
 	// What comes next in the silence, and when, as Prompts::due in
-	// src/models/voice/silence.rs has it for an agent. With a time limit it is so
-	// many asks with the same wait, and then the default move.
-	next( out , asking ) {
-		const plan = out.silence;
-		const pace = this.settings.pace.mode === out.pace.mode ? out.pace : this.settings.pace;
-		if ( pace.mode !== "no_limit" ) {
-			const prompt = plan.steps.concat( plan.repeat ).filter( ( one ) => one.does !== "note" )[ asking.done ];
-			const does = prompt && asking.done + 1 < pace.asks ? "say" : "play_on";
-			return { at: asking.latest + pace.wait_ms , does: does , prompt: prompt };
-		}
-		if ( asking.isLong && plan.long_does !== "keep_asking" ) return { at: asking.latest , does: plan.long_does };
-		const over = asking.done - plan.steps.length;
-		const prompt = over < 0 ? plan.steps[ asking.done ] : plan.repeat[ over % plan.repeat.length ];
-		const at = asking.latest + ( asking.isLong ? Math.max( prompt.after_ms , plan.long_every_ms ) : prompt.after_ms );
-		const longAt = asking.began + plan.long_ms;
-		return asking.isLong || at < longAt ? { at: at , does: "say" , prompt: prompt } : { at: longAt , does: "long" };
+	// src/models/voice/script.rs has it for an agent.
+	next( script , asking ) {
+		const count = script.lines.length;
+		const at = asking.latest + script.lines[ asking.done % count ].wait_ms;
+		const noteAt = asking.began + script.note_ms;
+		if ( !asking.isLong && noteAt < at ) return { at: noteAt , does: "note" };
+		const next = asking.done + 1;
+		return next < count * ( script.repeats + 1 ) ? { at: at , does: "say" , line: script.lines[ next % count ] } : { at: at , does: "play_on" };
 	},
 
 	// Keeps for the helpers what was done in a silence.
-	tell( question , event , does , seconds ) {
-		Api.gameDo( Table.game.id , "quiet" , { move: question.move , event: event , does: does , seconds: seconds } ).catch( () => { /* only a note */ } );
-	},
-
-	async pause() {
-		try { await Api.gameDo( Table.game.id , "pause" , { paused: true } ); } catch ( error ) { if ( error.status !== 409 ) App.showError( error.message ); }
-		await this.catchUp();
+	tell( question , event , seconds ) {
+		Api.gameDo( Table.game.id , "quiet" , { move: question.move , event: event , seconds: seconds } ).catch( () => { /* only a note */ } );
 	},
 
 	// How long the question on the screen has been open, for the helper, once
 	// that is long.
 	longNote() {
-		const plan = this.settings && this.settings.silence;
-		if ( !plan || !this.opened || !this.out || this.out.state !== "ask" || !this.shows() ) return "";
+		if ( !this.opened || !this.out || this.out.state !== "ask" || !this.shows() ) return "";
 		const minutes = Math.floor( ( Date.now() - this.opened.at ) / 60000 );
-		return minutes >= plan.long_minutes ? Words.fill( "voice.silence.long" , { minutes: minutes } ) : "";
+		return minutes * 60000 >= this.out.script.note_ms ? Words.fill( "voice.silence.long" , { minutes: minutes } ) : "";
 	},
 
 	// The one who should talk is not there yet: what the helper can do about it.
@@ -427,7 +392,7 @@ const Voice = {
 			return false;
 		}
 		// Without a voice of its own the page only stands in, when the server says so.
-		const body = { page: this.page , on: isOwn || ( canSay && this.settings.silence.backup ) , backup: !isOwn , utc_offset_min: -new Date().getTimezoneOffset() };
+		const body = { page: this.page , on: isOwn || ( canSay && this.settings.script.backup ) , backup: !isOwn , utc_offset_min: -new Date().getTimezoneOffset() };
 		if ( asked ) Object.assign( body , { version: this.out.version , move: asked.move } );
 		try {
 			const out = await Api.gameDo( Table.game.id , "speaking" , body );
@@ -502,8 +467,9 @@ const Voice = {
 	keepLate( question , askedAt , asking ) {
 		this.late = question ? { question: question , askedAt: askedAt , asking: asking } : null;
 		const late = this.late;
+		const most = question ? this.out.script.hold_ms : 0;
 		if ( late ) window.setTimeout( async () => {
-			await Call.quiet( () => this.late !== late , this.settings.silence.hold_seconds * 1000 );
+			await Call.quiet( () => this.late !== late , most );
 			if ( this.late !== late ) return;
 			this.late = null;
 			this.render();
@@ -536,7 +502,7 @@ const Voice = {
 	render() {
 		const on = this.shows();
 		const question = this.late ? this.late.question : on ? this.out.questions[ 0 ] : null;
-		const text = question ? question.ask : "";
+		const text = question ? question.card : "";
 		if ( Dom.get( "voice-ask" ).textContent !== text ) Dom.text( Dom.get( "voice-ask" ) , text );
 		Dom.show( Dom.get( "voice-panel" ) , on );
 		// Rolling is asked with a die in sight, and Yes has it in place of its tick.

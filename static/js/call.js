@@ -430,7 +430,7 @@ const Call = {
 		if ( Dom.get( "call-label" ).textContent !== label ) Dom.text( Dom.get( "call-label" ) , label );
 		if ( Date.now() > this.unsureUntil ) this.note = "";
 		// Only what a helper can act on: a text for every sound would flash all the time.
-		const status = this.state === "starting" ? I18n.get( "call.starting" ) : this.note || Voice.longNote() || Voice.note || Voice.absent();
+		const status = this.state === "starting" ? I18n.get( "call.starting" ) : this.note || Voice.longNote() || Voice.absent();
 		if ( Dom.get( "call-status" ).textContent !== status ) Dom.text( Dom.get( "call-status" ) , status );
 	},
 };

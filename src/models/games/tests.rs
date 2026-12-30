@@ -265,7 +265,7 @@ mod yes_or_no {
 	use super::*;
 	use crate::engine::board::Kind;
 	use crate::models::voice::style::{ Change , RollNo };
-	use crate::models::voice::{ self , Answer , Answerer , Day , Mode };
+	use crate::models::voice::{ self , Answer , Answerer , Day };
 
 	/// Ann's turn against a computer, at a table that asks before buying.
 	fn table( store: &Store ) -> ( u64 , Game ) {
@@ -312,7 +312,7 @@ mod yes_or_no {
 	fn say( store: &Store , ann: u64 , game: &Game , answered: Answer ) -> Result<Game> {
 		let open = game.open_questions( ann , true ).unwrap();
 		let by = if answered == Answer::Silence { Answerer::Game } else { Answerer::Player };
-		let reply = Reply { version: game.version() , question: &open.moves[ 0 ] , answer: answered , by , ms: None , wording: 1 , heard: "" , prompted: false , how: None , may_default: false };
+		let reply = Reply { version: game.version() , question: &open.moves[ 0 ] , answer: answered , by , ms: None , heard: "" , prompted: false , how: None , may_default: true };
 		store.write( |tx| answer( tx , &game.id , ann , reply ) ).map( |done| done.game )
 	}
 
@@ -345,7 +345,7 @@ mod yes_or_no {
 		let ( _folder , store ) = store();
 		let ( ann , game ) = table( &store );
 		let change = Change { roll_no: Some( RollNo::AskAgain ) , ..Change::default() };
-		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.set_style( change , Some( &game.id ) ) ) ).unwrap();
+		store.write( |tx| voice::change_settings( tx , ann , |settings| settings.set_style( change , Some( &game.id ) ) ) ).unwrap();
 		let mut now = game.clone();
 		for _ in 0..4 {
 			now = say( &store , ann , &now , Answer::No ).unwrap();
@@ -353,27 +353,18 @@ mod yes_or_no {
 		}
 		assert_eq!( now.version() , game.version() );
 		// It is changed back in the middle of the question.
-		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.settle_style( false ) ) ).unwrap();
+		store.write( |tx| voice::change_settings( tx , ann , |settings| settings.settle_style( false ) ) ).unwrap();
 		let now = say( &store , ann , &now , Answer::No ).unwrap();
 		assert!( say( &store , ann , &now , Answer::No ).unwrap().paused );
 	}
 
 	#[test]
-	fn with_no_time_limit_silence_moves_nothing() {
+	fn silence_moves_nothing_before_the_script_is_over() {
 		let ( _folder , store ) = store();
 		let ( ann , game ) = table( &store );
-		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.set_mode( Mode::NoLimit ) ) ).unwrap();
-		assert_eq!( status_of( say( &store , ann , &game , Answer::Silence ) ) , 409 );
-		assert_eq!( say( &store , ann , &game , Answer::Yes ).unwrap().version() , game.version() + 1 );
-	}
-
-	#[test]
-	fn after_a_long_silence_the_game_may_play_on() {
-		let ( _folder , store ) = store();
-		let ( ann , game ) = table( &store );
-		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.set_mode( Mode::NoLimit ) ) ).unwrap();
-		let reply = Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , wording: 1 , heard: "" , prompted: false , how: None , may_default: true };
-		let done = store.write( |tx| answer( tx , &game.id , ann , reply ) ).unwrap();
+		let silent = |may_default: bool| Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , heard: "" , prompted: false , how: None , may_default };
+		assert_eq!( status_of( store.write( |tx| answer( tx , &game.id , ann , silent( false ) ) ).map( |done| done.game ) ) , 409 );
+		let done = store.write( |tx| answer( tx , &game.id , ann , silent( true ) ) ).unwrap();
 		assert_eq!( ( done.game.version() , done.by_game.as_deref() ) , ( game.version() + 1 , Some( "roll" ) ) );
 	}
 
@@ -404,7 +395,7 @@ mod yes_or_no {
 		let ( ann , game ) = table( &store );
 		at_a_stall( &store , &game.id );
 		assert_eq!( status_of( say( &store , ann , &game , Answer::Yes ) ) , 409 );
-		let reply = Reply { version: game.version() + 1 , question: "roll" , answer: Answer::Yes , by: Answerer::Player , ms: None , wording: 1 , heard: "" , prompted: false , how: None , may_default: false };
+		let reply = Reply { version: game.version() + 1 , question: "roll" , answer: Answer::Yes , by: Answerer::Player , ms: None , heard: "" , prompted: false , how: None , may_default: false };
 		assert_eq!( status_of( store.write( |tx| answer( tx , &game.id , ann , reply ) ).map( |done| done.game ) ) , 409 );
 		assert!( today( &store , ann ).entries.is_empty() );
 	}
@@ -505,10 +496,10 @@ mod yes_or_no {
 	fn with_rolling_not_asked_about_only_the_default_is_left_and_is_no_silence() {
 		let ( _folder , store ) = store();
 		let ( ann , game ) = table( &store );
-		store.write( |tx| voice::change_settings( tx , ann , |settings , _| settings.ask_roll = false ) ).unwrap();
+		store.write( |tx| voice::change_settings( tx , ann , |settings| settings.ask_roll = false ) ).unwrap();
 		let open = game.open_questions( ann , false ).unwrap();
 		assert_eq!( ( open.moves.len() , open.default.as_str() ) , ( 0 , "roll" ) );
-		let reply = Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , wording: 1 , heard: "" , prompted: false , how: None , may_default: false };
+		let reply = Reply { version: game.version() , question: "roll" , answer: Answer::Silence , by: Answerer::Game , ms: None , heard: "" , prompted: false , how: None , may_default: true };
 		let done = store.write( |tx| answer( tx , &game.id , ann , reply ) ).unwrap();
 		assert_eq!( done.game.version() , game.version() + 1 );
 		assert!( today( &store , ann ).entries.is_empty() );

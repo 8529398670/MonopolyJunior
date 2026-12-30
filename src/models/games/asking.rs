@@ -11,7 +11,7 @@ use crate::db::Tx;
 use crate::engine::{ self , Action , Phase , State , SystemDice };
 use crate::errors::{ Result , conflict , invalid_field };
 use crate::models::voice::style::RollNo;
-use crate::models::voice::{ self , Answer , Answerer , Entry , How , Mode };
+use crate::models::voice::{ self , Answer , Answerer , Entry , How };
 use crate::time::Time;
 
 /// Where a no to rolling may pause the game, the first one asks again and this
@@ -62,14 +62,12 @@ pub struct Reply<'a> {
 	pub answer: Answer,
 	pub by: Answerer,
 	pub ms: Option<u32>,
-	pub wording: usize,
 	/// The words an agent heard.
 	pub heard: &'a str,
 	/// The question before it had "say yes" in it.
 	pub prompted: bool,
 	pub how: Option<How>,
-	/// Whether silence may move although there is no time limit: the helpers
-	/// chose that the game plays on after a long one.
+	/// Whether silence may move: the whole script was said.
 	pub may_default: bool,
 }
 
@@ -138,7 +136,7 @@ impl Game {
 /// Takes a yes, a no or a silence for the question that is open.
 pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answered> {
 	let settings = voice::settings( tx , user_id )?;
-	let ask_roll = settings.asks_roll();
+	let ask_roll = settings.ask_roll;
 	let roll_no = settings.style_at( id ).roll_no;
 	let mut by_game = None;
 	let mut is_asked = false;
@@ -155,8 +153,8 @@ pub fn answer( tx: &Tx , id: &str , user_id: u64 , reply: Reply ) -> Result<Answ
 		if reply.question != question {
 			return Err( conflict( "that is not the question being asked" ).with( "move" , question ).into() );
 		}
-		if reply.answer == Answer::Silence && is_asked && !reply.may_default && settings.mode_now() == Mode::NoLimit {
-			return Err( conflict( "there is no time limit now: ask again, and wait for the player" ).into() );
+		if reply.answer == Answer::Silence && is_asked && !reply.may_default {
+			return Err( conflict( "the script is not over yet: go on with it, and wait for the player" ).into() );
 		}
 		if game.asking.version != reply.version {
 			( game.asking.version , game.asking.refused ) = ( reply.version , Vec::new() );
@@ -213,7 +211,6 @@ fn entry( id: &str , reply: &Reply , answer: Answer ) -> Entry {
 		at: Time::now(),
 		game: id.to_string(),
 		kind: parts( reply.question ).0.to_string(),
-		wording: reply.wording,
 		answer,
 		by: reply.by,
 		ms: reply.ms,
@@ -246,7 +243,7 @@ pub fn late_answer( tx: &Tx , id: &str , user_id: u64 , by_name: &str , yes: boo
 		if wanted == last.did {
 			return Ok( () );
 		}
-		// With another person's move in between, the answer only makes the wait longer.
+		// With another person's move in between, the answer changes nothing.
 		if !only_computers_since( tx , game , last.made )? {
 			return Ok( () );
 		}
@@ -254,7 +251,7 @@ pub fn late_answer( tx: &Tx , id: &str , user_id: u64 , by_name: &str , yes: boo
 		game.make( seat , &wanted )
 	} )?;
 	let answer = if yes { Answer::LateYes } else { Answer::LateNo };
-	let reply = Reply { version: 0 , question: &asked , answer , by , ms , wording: 0 , heard: "" , prompted: false , how: None , may_default: false };
+	let reply = Reply { version: 0 , question: &asked , answer , by , ms , heard: "" , prompted: false , how: None , may_default: false };
 	if !game.practice {
 		voice::record( tx , user_id , entry( id , &reply , answer ) )?;
 	}

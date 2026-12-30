@@ -1,5 +1,5 @@
-//! How the game speaks to a player: the name it says, its own words, and its
-//! tone. A change is kept from now on, or holds for one table until somebody
+//! How the game speaks to a player: the names it says and its tone. What it
+//! says is the script (`script.rs`). A change is kept from now on, or holds for one table until somebody
 //! keeps or drops it.
 
 use macros::schema;
@@ -17,27 +17,12 @@ pub enum Energy {
 /// How much the game cheers the player on.
 #[schema( name = "VoiceEncouragement" )]
 pub enum Encouragement {
-	/// Only plain questions, and no praise.
+	/// No praise.
 	None,
-	/// A plain question first. The others now and then, and when no answer came.
+	/// Praise for an answer, and a happy word after something good of the player's.
 	Some,
-	/// The others often, and one more ask.
+	/// The same after something good of the others'.
 	ALot,
-}
-
-/// The way a question is put.
-#[schema( name = "VoiceManner" )]
-pub enum Manner {
-	/// "Want to roll?"
-	Ask,
-	/// "You want to roll, right?"
-	Lead,
-	/// "Remember, it's your turn! Say yes to roll!"
-	Remind,
-	/// "You can do it! Say yes!"
-	Cheer,
-	/// A different one of these each time.
-	Mix,
 }
 
 /// How much the voice tells of the game.
@@ -77,18 +62,8 @@ pub struct Style {
 	pub nicknames: Vec<String>,
 	/// Whether the account's own name takes turns with the nicknames. Without a nickname it is always said.
 	pub say_account_name: bool,
-	/// The hello before a question, or empty for the game's own.
-	pub hello: String,
-	/// What the game says to an answer, or empty for the game's own.
-	pub praise: String,
-	/// The question about rolling, or empty for the game's own.
-	pub ask_roll_words: String,
-	/// The question about a free stall, or empty for the game's own.
-	pub ask_place_words: String,
 	pub energy: Energy,
 	pub encouragement: Encouragement,
-	/// How questions are put. A real choice, such as where a free stall goes, is always a plain question.
-	pub style: Manner,
 	/// Very short sentences, one fact at a time.
 	pub simple: bool,
 	/// How much is told of the game. simple decides only how long the sentences are.
@@ -109,27 +84,10 @@ pub struct Change {
 	/// turned off.
 	#[field( omit )]
 	pub say_account_name: Option<bool>,
-	/// The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own.
-	#[field( omit , max_length = 80 , error = "hello must be at most 80 characters" )]
-	pub hello: Option<String>,
-	/// What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own.
-	#[field( omit , max_length = 80 , error = "praise must be at most 80 characters" )]
-	pub praise: Option<String>,
-	/// The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!"
-	/// come before it, unless it has {name} in it. Empty goes back to the game's own.
-	#[field( omit , max_length = 160 , error = "ask_roll_words must be at most 160 characters" )]
-	pub ask_roll_words: Option<String>,
-	/// The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It
-	/// must have {space} in it. Empty goes back to the game's own.
-	#[field( omit , max_length = 160 , error = "ask_place_words must be at most 160 characters" )]
-	pub ask_place_words: Option<String>,
 	#[field( omit )]
 	pub energy: Option<Energy>,
 	#[field( omit )]
 	pub encouragement: Option<Encouragement>,
-	/// How questions are put: ask, lead, remind, cheer, or mix for a different one each time.
-	#[field( omit )]
-	pub style: Option<Manner>,
 	/// Very short sentences, one fact at a time. On unless it is turned off.
 	#[field( omit )]
 	pub simple: Option<bool>,
@@ -214,32 +172,8 @@ impl Style {
 }
 
 impl Change {
-	/// Trims the texts and refuses ones the game could not say.
+	/// Trims the names and refuses ones the game could not say.
 	pub fn clean( mut self ) -> Result<Change , Refusal> {
-		let texts = [
-			( "hello" , &mut self.hello , [ "name" ].as_slice() ),
-			( "praise" , &mut self.praise , &[ "name" ] ),
-			( "ask_roll_words" , &mut self.ask_roll_words , &[ "name" ] ),
-			( "ask_place_words" , &mut self.ask_place_words , &[ "name" , "space" ] ),
-		];
-		for ( field , text , known ) in texts {
-			let Some( text ) = text else { continue };
-			*text = text.split_whitespace().collect::<Vec<_>>().join( " " );
-			let bare = known.iter().fold( text.clone() , |bare , name| bare.replace( &format!( "{{{name}}}" ) , "" ) );
-			if bare.contains( [ '{' , '}' ] ) {
-				let list: Vec<String> = known.iter().map( |name| format!( "{{{name}}}" ) ).collect();
-				return Err( invalid_field( field , format!( "{field} may have only {} in braces" , list.join( " and " ) ) ) );
-			}
-			if text.is_empty() {
-				continue;
-			}
-			if field.starts_with( "ask_" ) && !text.contains( '?' ) {
-				return Err( invalid_field( field , format!( "{field} must be a question, with a ? in it" ) ) );
-			}
-			if field == "ask_place_words" && !text.contains( "{space}" ) {
-				return Err( invalid_field( field , "ask_place_words must have {space} in it" ) );
-			}
-		}
 		self.nicknames = self.nicknames.map( clean_names ).transpose()?;
 		Ok( self )
 	}
@@ -250,10 +184,6 @@ impl Change {
 		let shared = [
 			( "nicknames" , self.nicknames.is_some() ),
 			( "say_account_name" , self.say_account_name.is_some() ),
-			( "hello" , self.hello.is_some() ),
-			( "praise" , self.praise.is_some() ),
-			( "ask_roll_words" , self.ask_roll_words.is_some() ),
-			( "ask_place_words" , self.ask_place_words.is_some() ),
 			( "player" , self.player.is_some() ),
 			( "roll_no" , self.roll_no.is_some() ),
 		];
@@ -273,13 +203,8 @@ impl Change {
 		}
 		lay( &mut self.nicknames , later.nicknames );
 		lay( &mut self.say_account_name , later.say_account_name );
-		lay( &mut self.hello , later.hello );
-		lay( &mut self.praise , later.praise );
-		lay( &mut self.ask_roll_words , later.ask_roll_words );
-		lay( &mut self.ask_place_words , later.ask_place_words );
 		lay( &mut self.energy , later.energy );
 		lay( &mut self.encouragement , later.encouragement );
-		lay( &mut self.style , later.style );
 		lay( &mut self.simple , later.simple );
 		lay( &mut self.narration , later.narration );
 		lay( &mut self.player , later.player );
@@ -295,13 +220,8 @@ impl Change {
 		}
 		drop( &mut self.nicknames , &later.nicknames );
 		drop( &mut self.say_account_name , &later.say_account_name );
-		drop( &mut self.hello , &later.hello );
-		drop( &mut self.praise , &later.praise );
-		drop( &mut self.ask_roll_words , &later.ask_roll_words );
-		drop( &mut self.ask_place_words , &later.ask_place_words );
 		drop( &mut self.energy , &later.energy );
 		drop( &mut self.encouragement , &later.encouragement );
-		drop( &mut self.style , &later.style );
 		drop( &mut self.simple , &later.simple );
 		drop( &mut self.narration , &later.narration );
 		drop( &mut self.roll_no , &later.roll_no );
@@ -316,13 +236,8 @@ impl Change {
 		Style {
 			nicknames: self.nicknames.unwrap_or_default(),
 			say_account_name: self.say_account_name.unwrap_or( true ),
-			hello: self.hello.unwrap_or_default(),
-			praise: self.praise.unwrap_or_default(),
-			ask_roll_words: self.ask_roll_words.unwrap_or_default(),
-			ask_place_words: self.ask_place_words.unwrap_or_default(),
 			energy: self.energy.unwrap_or( Energy::Warm ),
 			encouragement: self.encouragement.unwrap_or( Encouragement::Some ),
-			style: self.style.unwrap_or( Manner::Mix ),
 			simple: self.simple.unwrap_or( true ),
 			narration: self.narration.unwrap_or( Narration::Lively ),
 			player,
@@ -379,13 +294,7 @@ mod tests {
 	}
 
 	#[test]
-	fn texts_the_game_cannot_say_are_refused() {
-		let roll = |text: &str| Change { ask_roll_words: Some( text.into() ) , ..Change::default() }.clean();
-		let place = |text: &str| Change { ask_place_words: Some( text.into() ) , ..Change::default() }.clean();
-		assert_eq!( roll( "  Want to   roll? " ).unwrap().ask_roll_words.unwrap() , "Want to roll?" );
-		assert!( roll( "" ).is_ok() && roll( "{name}, roll?" ).is_ok() );
-		assert!( roll( "Roll the die." ).is_err() && roll( "Roll at {space}?" ).is_err() && roll( "Roll {?" ).is_err() );
-		assert!( place( "The {space}, {name}?" ).is_ok() && place( "Put it here?" ).is_err() );
+	fn names_the_game_cannot_say_are_refused() {
 		assert!( clean_names( vec![ "{name}".into() ] ).is_err() && clean_names( vec![ "b".repeat( 41 ) ] ).is_err() );
 		assert!( clean_names( ( 0..11 ).map( |n| n.to_string() ).collect() ).is_err() );
 	}

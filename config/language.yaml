@@ -1615,15 +1615,39 @@ call:
     unsure: "Not sure"
     none: "Nobody listened"
 
-# Yes or no play. A question has up to five wordings in each manner: ask_1 to
-# ask_5, and for rolling also lead_, remind_ and cheer_. It never uses one twice
-# in a row. For rolling, ask_ and lead_ put the question twice in one go. A real choice, buy or place, has only ask_, so that nothing leans
-# toward an answer. {hello} and {turn} are the two texts below, {name} is the
-# player, {space} the stall, {twin} its partner, {free} the next stall nobody
-# has, {rival} who has the stall now. A calm voice says every ! as a full stop.
+# Yes or no play. {name} is the player, {space} the stall, {twin} its partner,
+# {free} the next stall nobody has, {rival} who has the stall now. A calm voice
+# says every ! as a full stop.
 voice:
-  hello: "Hey {name}!"
-  turn: "Your turn!"
+  # The script of an account that has changed nothing: what is said on the
+  # player's turn, line after line. "stall" comes before the game's own question
+  # about a stall, and may be empty. A stall is a real choice, so nothing there
+  # leans toward an answer.
+  script:
+    line_1:
+      roll: "Hey {name}! Your turn! Do you want to roll? You want to roll the dice, right, {name}?"
+      stall: "Hey {name}!"
+    line_2:
+      roll: "Want to roll the dice? Let's roll, {name}, okay?"
+      stall: ""
+    line_3:
+      roll: "{name}, you can do it! Want to roll? Just say yes, {name}!"
+      stall: "Take your time, {name}."
+    line_4:
+      roll: "I'm still here, {name}! Let's keep playing. Want to roll?"
+      stall: "I'm right here with you, {name}!"
+    # In a live call, once repeated words with no answer in them are over.
+    heard: "I hear you, {name}! Want to roll? You can say yes, {name}!"
+    heard_stall: "I hear you, {name}!"
+  # The question on the Yes and No card. It never changes with the voice. A
+  # stall's is the one below.
+  card:
+    roll: "Do you want to roll the dice?"
+  # The question at the end of a line that has none.
+  short:
+    roll: "Want to roll?"
+    buy: "Do you want to buy the {space}?"
+    place: "Should the free stall go on the {space}?"
   # A wording with this in it counts as telling the player what to answer.
   say_yes: "say yes"
   praise:
@@ -1646,47 +1670,17 @@ voice:
     roll_1: "Let's roll the dice!"
     roll_2: "Here we go! Roll those dice!"
     roll_3: "Watch the dice go!"
+  # One fact about a move, for an agent that is asked why.
   roll:
-    ask_1: "{hello} {turn} Do you want to roll? Want to roll the dice, {name}?"
-    ask_2: "{hello} {turn} Want to roll the dice? Do you want to roll, {name}?"
-    ask_3: "{name}, it's your turn! Do you want to roll? Shall we roll the dice?"
-    lead_1: "{hello} {turn} Do you want to roll? You want to roll the dice, right, {name}?"
-    lead_2: "{name}! Your turn! Want to roll? You want to roll the dice, don't you, {name}?"
-    lead_3: "{hello} {turn} Want to roll the dice? Let's roll, {name}, okay?"
-    remind_1: "{hello} Remember, it's your turn! Say yes to roll!"
-    remind_2: "Your turn, {name}! Say yes!"
-    cheer_1: "Come on, {name}! You can do it! Say yes!"
-    cheer_2: "{name}, you can do it! Just say yes!"
     reason: "You have {cash}, and the next space could be a good one."
     reason_free: "{free} is just ahead, and nobody has it yet."
   buy:
-    ask_1: "{name}, you are at the {space}! Do you want to buy it?"
-    ask_2: "{hello} Do you want to buy the {space}?"
-    ask_3: "{name}, do you want the {space} for {price}?"
     reason: "Visitors would pay you {price} each time."
     reason_pair: "You already have {twin}. Both together pay double."
     reason_last: "It costs all the money you have, and that ends the game."
   place:
-    ask_1: "{name}, you got a free stall! Do you want to put it on the {space}?"
-    ask_2: "{hello} A free stall! Should it go on the {space}?"
-    ask_3: "{name}, do you want the {space} for free?"
     reason: "Visitors would pay you {price} there."
     reason_rival: "That takes it from {rival}."
-  # After some silence: one of the starts (start_1 to start_5), then the short
-  # question about the move that is open.
-  check_in:
-    start_1: "I'm still here, {name}! Let's keep playing."
-    start_2: "Hi {name}! I'm right here with you."
-    start_3: "{name}, we're still playing!"
-    # In a live call, once repeated words with no answer in them are over: one
-    # of hear_, the short question, and for rolling one of yes_.
-    hear_1: "I hear you, {name}!"
-    hear_2: "I hear you! I'm listening, {name}!"
-    yes_1: "You can say yes, {name}!"
-    yes_2: "Just say yes, {name}!"
-    roll: "Want to roll?"
-    buy: "Do you want to buy the {space}?"
-    place: "Should the free stall go on the {space}?"
   # What a voice tells of the game, one short sentence for each step of a move:
   # "me" when it is the player's own, "other" for the rest. {space} comes with
   # its article where it has one. A text with _full is said in place of the
@@ -1781,8 +1775,8 @@ voice:
     label: "Voice and answers"
     who: "Who talks"
     talk: "How it talks"
+    script: "Script"
     answers: "Answers"
-    silence: "Silence"
     today: "Today"
     advanced: "Advanced"
   # The setup of the one who talks.
@@ -1822,30 +1816,13 @@ voice:
   ask_roll_help: "When this is off, the game rolls by itself and asks only about stalls."
   answers_heading: "What counts as an answer"
   answers_hold: "How the player answers and a no to rolling now change only at \"{game}\", as picked under How it talks."
-  pace_heading: "Time and number of asks"
-  pace_help: "A new time or number of asks holds until the end of the day. What happens in a longer silence is on the Silence tab."
   speech: "Voice speed:"
-  wait: "Time to answer:"
-  asks: "Asks for each choice:"
   speech_now: "{percent}%"
-  asks_one: "one"
-  asks_two: "two"
-  asks_three: "three"
-  asks_until: "until they answer"
   seconds: "{count} s"
   steps:
     speech_less: "Slower"
     speech_normal: "Normal"
     speech_more: "Faster"
-    wait_less: "Less"
-    wait_normal: "Normal"
-    wait_more: "More"
-    asks_less: "One"
-    asks_normal: "Normal"
-    asks_more: "Two"
-  wait_seconds: "Seconds to answer"
-  wait_seconds_unit: "seconds"
-  wait_seconds_help: "Type a time from 3 to 60 seconds. It holds until the end of the day."
   pick: "Voice:"
   pick_help: "The voices this browser has. Each device keeps its own choice. An online voice sends the words to the browser's maker."
   pick_auto: "Automatic"
@@ -1881,7 +1858,7 @@ voice:
     avoid: "What to avoid"
     avoid_example: "For example: Loud cheering. Asking her to say it again."
     other: "Anything else"
-    other_example: "For example: She tires after about ten minutes. Then switch to Easy."
+    other_example: "For example: She tires after about ten minutes. Then ask her whether to stop."
   notes_help: "Write only what helps with playing. Every agent and person signed in to this account can read it."
   notes_save: "Save notes"
   own_heading: "Each agent's own settings"
@@ -1895,32 +1872,17 @@ voice:
   own_field:
     energy: "Energy"
     encouragement: "Cheering on"
-    style: "Way of asking"
     simple: "Simple speech"
   may_heading: "What an agent may do"
   may_help: "The game refuses the rest. Sending the player's yes or no always works. These hold for everything connected with this account's API keys, and not for people."
   may:
-    modes: "Switch how the game asks, as it goes"
-    pace: "Change the pace and the yes or no settings"
+    pace: "Change the script, the pace and the yes or no settings"
     notes: "Write the notes about the player"
     pause: "Pause the game and go on"
     undo: "Undo and redo moves"
     moves: "Move without a yes or no question"
     tables: "Open, start, end and change tables"
     chat: "Send messages"
-  mode: "Right now:"
-  modes:
-    usual: "Usual"
-    more_time: "More time"
-    one_ask: "One ask"
-    easy: "Easy"
-    no_limit: "No time limit"
-  modes_help:
-    usual: "The game asks as the settings on this screen say."
-    more_time: "Much longer to answer, and two asks. Goes back to Usual after 15 minutes."
-    one_ask: "Each choice is asked about once. Goes back to Usual after 15 minutes."
-    easy: "The game rolls by itself, and asks once about stalls with much longer to answer. Goes back to Usual after 15 minutes."
-    no_limit: "The question stays open until the player answers, and the game never moves by itself after silence. It stays this way until you change it. Good for calls."
   day_heading: "Today"
   day:
     questions: "Questions"
@@ -1961,8 +1923,6 @@ voice:
     changed_notice: "Some changes hold at one game only."
     changed_keep: "Keep from now on"
     changed_drop: "Drop"
-    words_help: "Leave a box empty and the game uses its own words. {name} says one of the player's names."
-    words_heading: "Nicknames and words"
     names: "Nicknames"
     names_help: "Other names the player goes by. The game takes turns with them and the account's name. Change one in its box, and it saves when you leave the box."
     name_one: "Nickname"
@@ -1971,15 +1931,6 @@ voice:
     name_add: "Add"
     name_remove: "Remove {name}"
     name_own: "Also say the account's name, {name}"
-    hello: "Hello"
-    hello_example: "For example: Hey {name}!"
-    praise: "Words for an answer"
-    praise_example: "For example: I heard you, {name}!"
-    ask_roll_words: "Question about rolling"
-    ask_roll_words_example: "For example: {name}, want to roll?"
-    ask_place_words: "Question about a free stall"
-    ask_place_words_example: "For example: {name}, a free stall! Put it on the {space}?"
-    words_save: "Save the words"
     together_heading: "Board and speed"
     narration: "Telling the game:"
     narration_lively: "Lively"
@@ -1997,13 +1948,6 @@ voice:
     encouragement_some: "Some"
     encouragement_a_lot: "A lot"
     encouragement_help: "How much the game cheers the player on."
-    kind: "Way of asking:"
-    kind_mix: "Mix"
-    kind_ask: "Just ask"
-    kind_lead: "Lead"
-    kind_remind: "Remind"
-    kind_cheer: "Cheer"
-    kind_help: "For rolling. Just ask is a plain question, and Mix is mostly that, with the others now and then. Where a stall goes is always asked plainly."
     simple: "Simple speech"
     simple_help: "Very short sentences with a pause after each. How much is told stays the same."
     player: "How the player answers:"
@@ -2018,73 +1962,50 @@ voice:
     roll_no_ask_again: "Ask again"
     roll_no_pause: "Pause the game"
     roll_no_help: "Ask again: a no changes nothing, however often it comes. Pause the game: the first no asks again, and the second one pauses."
+  # The Script tab.
+  script_tab:
+    intro: "What the voice says on the player's turn, from top to bottom, until there is an answer. The page, a live call and every agent follow it, from the next question on."
+    kind: "What the words are for"
+    kind_roll: "Rolling"
+    kind_stall: "Stalls"
+    help_roll: "{name} says one of the player's names. When a line has no question, \"Want to roll?\" comes after it."
+    help_stall: "These words come before the game's own question, such as \"Do you want to buy the Water Slide?\". A stall is a real choice, so \"say yes\" and questions cannot be in them. The pauses are the same as for rolling."
+    lines: "The lines"
+    words: "Line {number}: the words"
+    wait: "Line {number}: seconds to wait after it"
+    then_wait: "then wait"
+    seconds: "s"
+    wait_bad: "A pause is 3 to 300 seconds."
+    empty_roll: "Empty: only \"Want to roll?\""
+    empty_stall: "Empty: only the question"
+    up: "Move line {number} up"
+    down: "Move line {number} down"
+    remove: "Remove line {number}"
+    add: "Add a line"
+    after: "After the list"
+    after_repeat: "Repeat the whole list"
+    repeats: "How many times to repeat it"
+    times: "times"
+    then_play: "then play on"
+    after_play: "Play on for the player"
+    after_seconds: "With no answer the game plays on after about {seconds} seconds, plus the time it takes to say the words."
+    after_minutes: "With no answer the game plays on after about {minutes} minutes, plus the time it takes to say the words."
+    yes_words: "When the answer is yes"
+    yes_words_empty: "Empty: the game's own cheers, a different one each time"
+    heard_words: "After repeated words with no answer in them"
+    heard_words_help: "Only in a live call, once it is quiet again. Words with \"say yes\" in them are for rolling only."
   # What the helper is told about a silence.
   silence:
-    note: "No answer so far."
     long: "No answer for {minutes} min."
-    # The Silence part of the settings screen.
-    intro: "What the game does while nobody answers. The page, a live call and every agent follow it, from the next question on. Silence is never taken for a yes."
-    limit: "Right now there is a time limit ({mode}): after {asks} asks the game plays on by itself. The times below count while a question stays open."
-    limit_off: "Keep questions open"
-    preset: "How soon it asks again:"
-    preset_patient: "Patient"
-    preset_normal: "Normal"
-    preset_moving: "Keep it moving"
-    preset_own: "Your own"
-    preset_help:
-      patient: "Long gaps, for a player who needs quiet to answer."
-      normal: "Other words first, then a cheer, then a check-in, and on from there."
-      moving: "Short gaps, for a player who likes it lively."
-      own: "You have changed the steps or the times."
-    steps: "Step by step"
-    steps_help: "Each time counts from the end of the last ask. An empty time is the usual time to answer. Your own words may have {name} in them, and the open question follows when they have none. Where a stall goes is always asked plainly."
-    step_after_short: "After"
-    seconds_short: "s"
-    usual: "usual"
-    step_after: "Step {number}: seconds of silence before it"
-    step_does: "Step {number}: what the game does"
-    step_words: "Step {number}: your own words"
-    step_up: "Move step {number} up"
-    step_down: "Move step {number} down"
-    step_remove: "Remove step {number}"
-    step_add: "Add a step"
-    words_example: "Your own words, or leave it empty"
-    does_again: "Asks again"
-    does_other_words: "Asks in other words"
-    does_cheer: "Cheers and asks"
-    does_check_in: "Checks in and asks"
-    does_note: "Shows you a note"
-    repeat: "Then it goes on every so many seconds"
-    long_after: "It is a long silence after so many minutes"
-    long_every: "In a long silence it asks every so many seconds"
-    after: "After a long silence:"
-    after_keep_asking: "Keep asking"
-    after_play_on: "Play on"
-    after_pause: "Pause the game"
-    after_help:
-      keep_asking: "The game goes on asking, less often, and shows you a note."
-      play_on: "The game makes the usual move by itself, and asks about the next one."
-      pause: "The game stops until somebody goes on, and shows you a note."
-    hold: "A sound may hold back the next ask for so many seconds"
-    hold_help: "In a live call the game waits while it hears something, since it may be an answer. Noise in the room must not stop the asking, so this has a limit."
     backup: "Ask from the game's page when the agent goes quiet"
     backup_help: "Needs the game open on a screen, and one tap on the page. It stops as soon as the agent is back."
-    instructions: "Instructions for quiet moments"
-    instructions_example: "For example: After a minute, talk about the trams for a bit. Then ask again."
-    instructions_help: "In your own words. Every agent and the voice of a live call get them."
-    instructions_save: "Save instructions"
     happened: "What happened in the silences today"
     happened_none: "No silences today."
-    did_again: "asked again after {seconds} s"
-    did_other_words: "asked in other words after {seconds} s"
-    did_cheer: "cheered and asked after {seconds} s"
-    did_check_in: "checked in after {seconds} s"
-    did_note: "showed a note after {seconds} s"
-    event_held: "a sound held the next ask back for {seconds} s"
+    event_asked: "asked again after {seconds} s"
+    event_held: "a sound held the next line back for {seconds} s"
     event_agent_gone: "the agent was {seconds} s overdue, so the game asked"
-    event_long: "it became a long silence"
+    event_long: "a note told you about the long silence"
     event_played_on: "the game played on"
-    event_paused: "the game paused"
   # What the game says when it made the move by itself.
   by_game:
     roll: "The game rolls for you."

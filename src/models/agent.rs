@@ -33,8 +33,6 @@ pub struct Notes {
 	pub avoid: String,
 	/// Anything else.
 	pub other: String,
-	/// What to do in quiet moments, while the player does not answer.
-	pub quiet: String,
 }
 
 /// What an agent may do. The game refuses the rest. Sending the player's answers is always allowed.
@@ -42,10 +40,8 @@ pub struct Notes {
 #[schema( name = "AgentMay" )]
 #[serde( default )]
 pub struct May {
-	/// Change the pace, and the yes or no settings.
+	/// Change the script, the pace, and the yes or no settings.
 	pub pace: bool,
-	/// Switch between the modes with set_voice_mode, as it goes.
-	pub modes: bool,
 	/// Save notes about the player with save_notes. It never changes these switches.
 	pub notes: bool,
 	/// Pause the game and go on.
@@ -62,7 +58,7 @@ pub struct May {
 
 impl Default for May {
 	fn default() -> May {
-		May { pace: true , modes: true , notes: true , pause: true , undo: true , moves: true , tables: true , chat: true }
+		May { pace: true , notes: true , pause: true , undo: true , moves: true , tables: true , chat: true }
 	}
 }
 
@@ -113,9 +109,6 @@ impl May {
 	pub fn allows( &self , method: &str , path: &str ) -> bool {
 		if method == "GET" {
 			return true;
-		}
-		if path == "/api/voice/mode" {
-			return self.modes;
 		}
 		// Letting go of its own settings changes nothing for anyone else.
 		if path == "/api/voice/agents/reset" {
@@ -183,16 +176,15 @@ mod tests {
 	use crate::models::credentials::test_support::{ account , store };
 	use crate::models::{ Role , users };
 
-	const NOTHING: May = May { pace: false , modes: false , notes: false , pause: false , undo: false , moves: false , tables: false , chat: false };
+	const NOTHING: May = May { pace: false , notes: false , pause: false , undo: false , moves: false , tables: false , chat: false };
 
 	#[test]
 	fn each_switch_stops_its_own_routes_only() {
 		let paths = [
 			( "/api/voice/pace" , May { pace: true , ..NOTHING } ),
-			( "/api/voice/mode" , May { modes: true , ..NOTHING } ),
 			( "/api/voice/notes" , May { notes: true , ..NOTHING } ),
 			( "/api/voice/style" , May { pace: true , ..NOTHING } ),
-			( "/api/voice/silence" , May { pace: true , ..NOTHING } ),
+			( "/api/voice/script" , May { pace: true , ..NOTHING } ),
 			( "/api/voice" , May { pace: true , ..NOTHING } ),
 			( "/api/games/{id}/pause" , May { pause: true , ..NOTHING } ),
 			( "/api/games/{id}/resume" , May { pause: true , ..NOTHING } ),

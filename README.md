@@ -63,8 +63,8 @@ Two choices the printed rules do not cover:
 
 For a player who answers with yes, no or nothing at all. On their turn the game
 asks one question at a time, out loud and with large Yes and No buttons. After
-silence it asks once more in other words, with a reason. After more silence it
-makes its default move, says so, and goes on. The buttons stay for a few seconds,
+silence it goes on through a script of your own, and after that it makes its
+default move, says so, and goes on. The buttons stay for a few seconds,
 so that a late answer still counts.
 
 | Question | Yes | No | Silence |
@@ -75,26 +75,25 @@ so that a late answer still counts.
 
 A late answer to the last two takes the default move back, as long as only
 computer players have moved since. After another person's move, or about rolling,
-it only makes the next wait longer. With no time limit, silence moves nothing:
-the question stays open until there is an answer, and the game goes on asking.
+it changes nothing.
 
-What it does while nobody answers is one plan, on the **Silence** card of the
-same screen. The page, a live call and every agent follow it:
+What the voice says and how long it waits are in one place, the **Script** tab of
+the Voice and answers screen. The page, a live call and every agent follow it.
+The card itself always says "Do you want to roll the dice?".
 
 | Part | At first |
 |---|---|
-| Steps, up to 8: a time, what to do (ask again, other words, cheer, check in, note for the helper), and words of your own | Other words after the usual time, a cheer after 15 s, a check-in after 20 s |
-| After the last step | It goes on every 25 s |
-| A long silence | After 5 minutes: it asks every 60 s and shows a note. It can also play on, or pause |
-| A sound holds the next ask back | For 15 s at most |
-| Ask from the game's page when the agent goes quiet | On |
+| Lines, up to 8: the words for rolling, the words before a question about a stall, and the wait after them | Four, with 6, 15, 20 and 25 s |
+| After the list | It repeats 3 times, and then the game plays on. With 0 repeats it plays on after the last line |
+| Words for a yes | The game's own cheers, a different one each time |
+| Words after repeated words with no answer in them, in a live call | "I hear you", and the question again |
 
-- Patient, Normal and Keep it moving are ready-made plans. Any change makes it your own. A helper can also tell the agent (`set_silence_plan`).
-- With a time limit (every mode but No time limit) the game still plays on after its number of asks.
-- An agent calls `wait_for_answer` after each question. It returns when somebody has answered, or when the next step is due, with the words to say.
-- If the agent has not come back 10 seconds after a step was due, the open game page asks out loud itself, and stops when the agent is back. The page must have been tapped once.
-- Instructions for quiet moments, on the same card, go to every agent and to the voice of a live call.
-- The card lists what happened in the day's silences, with the seconds.
+- A stall is a real choice. The game adds its own plain question about it, and the words before it can have no "say yes" and no question in them.
+- A sound holds the next line back for 15 s at most. After 5 minutes the helper sees a note. Both are in `src/models/voice/script.rs`.
+- An agent can change the script when a helper says so (`set_script`).
+- An agent calls `wait_for_answer` after each question. It returns when somebody has answered, or when the next line is due, with the words to say.
+- If the agent has not come back 10 seconds after a line was due, the open game page asks out loud itself, and stops when the agent is back. The page must have been tapped once. A switch under Advanced turns that off.
+- The Today tab lists what happened in the day's silences, with the seconds.
 - `node scripts/check_silence.js` plays long silences, with and without noise, through the page's own code.
 
 Who talks is one choice:
@@ -121,15 +120,14 @@ The switches:
 
 - The voice is one of the browser's own, picked on the Voice and answers screen of each device, under This device. The page has to be tapped once after it opens, because iPads allow no speech before that.
 - The page that asks out loud also keeps the time. With none open, the game waits.
-- The time to answer starts at 6 seconds and follows the player's latest answers, between 4 and 10. After four silences in a row the game asks once per question instead of twice, until the next answer.
 - A live call, started with **Start call** at the table, puts a voice from OpenAI (`gpt-live-1.2`) or Gemini (`gemini-live-duplex-1`) in place of the browser's own. It talks and listens at the same time. The game still picks the question, keeps the time and makes the moves, and the Yes and No buttons work throughout. A call joins the game where it is: it starts with the question that is open now, and tells nothing from before it began. A call that fails or drops leaves the browser's voice to go on from the same question.
 - The simplest way to set the keys is `calls.openai_key` and `calls.gemini_key` in `config.yaml`. They apply while the server runs, in every instance.
 - `manage mirror-settings --from 4 --to 2` gives account 2 the settings of account 4, in place of its own, and keeps the two the same: a change on either is saved on both. `--one-way` leaves account 4 alone. An admin does the same under Mirrors on the Users screen, and ends it there.
 - `manage set-call-key --provider openai` saves a key read from stdin, without signing in.
 - Calls need a provider's API key. The owner enters it on the Voice and answers screen, under Live call; it is sealed in the database of that instance, never shown again, and every account there can use it. The page must be served over https (or from localhost), or the browser gives no microphone.
-- In a call an answer counts the first time: nothing confirms it or asks for it again. While the player makes sound, or a recording is being listened to, the game neither asks nor makes its default move, for as long as the silence plan lets a sound hold it back. After a recording that may have held an answer it stays quiet for 20 seconds, once for each ask, and the table says so for a helper. A call does not end because of silence while a question is open, only at its longest time.
-- Rolling is asked twice in one go: "Do you want to roll? You want to roll the dice, right, {name}?" The words are in `voice.roll` of `config/language.yaml`, for every voice. A yes gets a cheer from `voice.hooray`, as loud as the energy says; words of your own for an answer take its place.
-- After repeated words that were surely no answer, the call says "I hear you" and asks again, each time, once it has been quiet for 4 seconds. For rolling it ends with a gentle "You can say yes, {name}!", unless the player is only to be asked plainly. A sound that may have been an answer never gets that.
+- In a call an answer counts the first time: nothing confirms it or asks for it again. While the player makes sound, or a recording is being listened to, the game neither asks nor makes its default move, for 15 seconds at most. After a recording that may have held an answer it stays quiet for 20 seconds, once for each ask, and the table says so for a helper. A call does not end because of silence while a question is open, only at its longest time.
+- A yes gets a cheer from `voice.hooray` of `config/language.yaml`, as loud as the energy says, unless the script has words of its own for it.
+- After repeated words that were surely no answer, the call says the script's "I hear you" words, each time, once it has been quiet for 4 seconds. They use up no line of the script. A sound that may have been an answer never gets that.
 - The call has two ways to hear an answer. A clear word after the question counts at once. Everything else goes, with nothing filtered out, to `gpt-6.3-astra`, which listens for an answer hidden in repeated words. That needs the OpenAI key with either voice.
 - The voice and its options are picked under **How it sounds**, for each provider, and start with the next call. OpenAI has a voice and how soon it speaks in a pause. Gemini has a voice, whether it always waits for the player, how long it thinks, and its English. **Hear it** makes a very short call that says one line. A voice the provider refuses never stops a call: the call starts with the usual one. **Voice speed** holds for calls too, told to the voice in words, since neither provider has a setting for it.
 - OpenAI's voices are a list in `src/models/calls/voices.rs`, from its guide. The page lists the English ones, and the others with a switch. Gemini's are asked from Google, with 31 known ones for when it does not answer.
@@ -137,9 +135,8 @@ The switches:
 - Another provider is one more file like `static/js/call_openai.js`, which names the parts it needs (`channel`, `open`, `say`, `hush`, `receive`, `close`), and one more case in `src/models/calls/providers.rs`. Moshi would fit there, but it takes no text and no tools, so the browser's voice would have to ask, and it needs a computer with a strong graphics card.
 - Outside a call the game does not use the microphone. To answer by voice with an agent, connect Claude to the game's MCP server and use its voice mode: Claude listens and sends yes or no with `answer_question`. It can also change the pace (`set_voice_pace`), pause the game (`pause_game`) and sum up the day (`get_day_summary`).
 - For a voice agent, the same screen has what it needs to know. Each account has its own notes about the player, and switches for what an agent may do. The agent reads both over MCP with `get_agent_instructions`, together with the guide in [static/voice-agent.md](static/voice-agent.md), and may write the notes with `save_notes` while its switch is on. It can never change the switches. They hold for every request signed with one of the account's API keys, and not for people who are signed in. The screen has a text to paste into the agent's `CLAUDE.md` or custom instructions, for each way of answering ([static/starter.md](static/starter.md)). The agent must be connected with the player's own account, and only one agent plays for a player at a time.
-- Several agents can be connected, each with its own API key. The settings on this screen are for everyone. An agent can lay its own tone (energy, encouragement, how it asks, simple speech, how much it tells) and its own notes (talk, cheer, other) over them, and they are kept with its key. `set_voice_style` and `save_notes` change only those, unless `for_everyone` is true, which an agent sends only when a helper has said so. The game cannot check that. What means yes or no, what to avoid, the nicknames, the words and how the player answers are always for everyone, and so are the pace and the mode. The screen lists what each agent has set and can reset it.
-- How the game asks can change from minute to minute: Usual, More time, One ask, Easy or No time limit, on the same screen or by the agent with `set_voice_mode`. A mode ends by itself after 15 minutes, except No time limit, which stays until it is changed.
-- How the game talks is on the same screen, and with `set_voice_style`: the player's nicknames, which take turns with the account's name, its hello, praise and questions, the energy, how much it cheers the player on, how much it tells of the game, simple speech, how the player answers, and what a no to rolling does. A change holds from now on or for one game, and works from the next question.
+- Several agents can be connected, each with its own API key. The settings on this screen are for everyone. An agent can lay its own tone (energy, encouragement, simple speech, how much it tells) and its own notes (talk, cheer, other) over them, and they are kept with its key. `set_voice_style` and `save_notes` change only those, unless `for_everyone` is true, which an agent sends only when a helper has said so. The game cannot check that. What means yes or no, what to avoid, the nicknames and how the player answers are always for everyone, and so are the pace and the script. The screen lists what each agent has set and can reset it.
+- How the game talks is on the same screen, and with `set_voice_style`: the player's nicknames, which take turns with the account's name, the energy, how much it cheers the player on, how much it tells of the game, simple speech, how the player answers, and what a no to rolling does. A change holds from now on or for one game, and works from the next question.
 - On a call, the agent starts with `start_play`, which has everything it needs in one reply. `answer_question` and `get_questions` tell of every move as soon as it is made. While the open game page is still showing it (`static/js/shown.js`), `showing` has each part with the time until the player can see it, so that the agent can talk along. The times are estimates, from the same numbers as the computer's pause (`src/tables.rs`). Only the next question is held back until the page has shown every move, for up to 50 seconds. Without a page nothing is held back.
 - The address `/mcp?tools=play` offers only the tools a voice game needs. `/mcp` has all of them.
 - The Voice and answers screen is meant for assistants, but anybody signed in to the account can use it. It has six tabs:
@@ -147,11 +144,11 @@ The switches:
   | Tab | What is in it |
   |---|---|
   | Who talks | The choice above, and the setup of the one picked |
-  | How it talks | Telling the game, energy, cheering, nicknames and words, the board and the voice, notes |
-  | Answers | The mode right now, the time to answer, the number of asks, what means yes and no |
-  | Silence | The silence plan, the instructions for quiet moments, and what happened today |
-  | Today | The day's numbers, what was heard, and the recordings to mark |
-  | Advanced | What an agent may do, each agent's own settings, and the guide |
+  | How it talks | Telling the game, energy, cheering, nicknames, the board and the voice, notes |
+  | Script | What the voice says, how long it waits after each line, and what comes after the list |
+  | Answers | Whether it asks before rolling, what a no to rolling does, what means yes and no |
+  | Today | The day's numbers, what was heard, what happened in the silences, and the recordings to mark |
+  | Advanced | Whether the page asks when the agent goes quiet, what an agent may do, each agent's own settings, and the guide |
 
 - Who talks, how much is told and whether the board waits are in the table's options too, under Voice.
 
@@ -175,7 +172,7 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 |---|---|
 | `cargo test` | The rules, tables, history, undo, chat, direct messages and the server |
 | `scripts/arena.sh` | 1000 computer games for each set of rules, park and table size: that every game ends and the money adds up, and how often each seat wins |
-| `node scripts/check_silence.js` | That a long silence never ends the asking, with or without noise |
+| `node scripts/check_silence.js` | That each line of the script comes at its time, with or without noise, and that the game plays on only after the last one |
 | `scripts/api_docs.sh` | Rewrites the API reference after a route changes |
 
 ### Where things are
@@ -188,11 +185,11 @@ plain `http://localhost`, set `server.secure_cookies: false` in
 | `src/models/games.rs`, `src/models/games/` | Tables, history and undo |
 | `src/routes/games.rs`, `src/routes/messages.rs` | The API |
 | `src/tables.rs` | Runs the computer players |
-| `src/models/voice.rs`, `src/models/voice/`, `src/models/games/asking.rs` | Yes or no play: the pace, the silence plan, the words, the questions and answers |
+| `src/models/voice.rs`, `src/models/voice/`, `src/models/games/asking.rs` | Yes or no play: the pace, the script, the words, the questions and answers |
 | `src/routes/voice.rs`, `src/routes/agent.rs`, `src/speakers.rs` | Its API, the agent's instructions, which page speaks, the open silences, and what the pages have shown |
 | `src/models/calls.rs`, `src/models/calls/providers.rs`, `src/models/calls/voices.rs`, `src/routes/calls.rs`, `static/call-agent.md` | Live calls: settings, keys, voices, recordings, what is sent to the providers, and what the voice is told |
 | `static/js/call.js`, `call_sound.js`, `call_filter.js`, `call_openai.js`, `call_gemini.js`, `call_settings.js`, `call_voices.js` | A call at the table, its microphone and filter, each provider's events, and the settings cards |
-| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `silence_settings.js`, `narrate.js`, `shown.js` | The voice, the questions at the table, the telling of each step, the settings screen and its Silence card, and what the page has shown |
+| `static/js/speech.js`, `voice.js`, `voice_settings.js`, `script_settings.js`, `narrate.js`, `shown.js` | The voice, the questions at the table, the telling of each step, the settings screen and its Script tab, and what the page has shown |
 | `static/js/art.js` | The pictures drawn in code |
 | `static/js/board.js`, `table.js`, `steady.js`, `play.js` | The board, its animation, and the screen around it |
 | `config/language.yaml` | Every word on the screen, except the names in `layouts/` |

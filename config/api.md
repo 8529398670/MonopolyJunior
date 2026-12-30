@@ -6832,10 +6832,9 @@ Text, as `image/png`.
 | GET | [`/api/voice/agents`](#get-apivoiceagents) | List the agents' own settings | browser session only, anyone signed in |
 | POST | [`/api/voice/agents/reset`](#post-apivoiceagentsreset) | Reset an agent's own settings | browser session or API key, anyone signed in |
 | GET | [`/api/voice/day`](#get-apivoiceday) | See today's answers | browser session or API key, anyone signed in |
-| POST | [`/api/voice/mode`](#post-apivoicemode) | Change how it asks right now | browser session or API key, anyone signed in |
 | POST | [`/api/voice/notes`](#post-apivoicenotes) | Save notes about the player | browser session or API key, anyone signed in |
 | POST | [`/api/voice/pace`](#post-apivoicepace) | Change the pace | browser session or API key, anyone signed in |
-| POST | [`/api/voice/silence`](#post-apivoicesilence) | Change what happens in a silence | browser session or API key, anyone signed in |
+| POST | [`/api/voice/script`](#post-apivoicescript) | Change the script | browser session or API key, anyone signed in |
 | GET | [`/api/voice/start`](#get-apivoicestart) | Start playing | browser session or API key, anyone signed in |
 | GET | [`/api/voice/starter`](#get-apivoicestarter) | Get the starter instructions | browser session or API key, anyone signed in |
 | POST | [`/api/voice/style`](#post-apivoicestyle) | Change how the game speaks | browser session or API key, anyone signed in |
@@ -6891,8 +6890,8 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `script` | [`ScriptPrompts`](#scriptprompts) | no |  | For the game's own page: every line of the script for the first question. |
 | `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
-| `silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -6903,7 +6902,7 @@ Send the player's yes or no, or default after silence. The game makes the move. 
 
 Take a late answer
 
-Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. From then on it waits longer.
+Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since.
 
 |  |  |
 |---|---|
@@ -6944,8 +6943,8 @@ Use an answer that came after the game had made the default move. The game goes 
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `script` | [`ScriptPrompts`](#scriptprompts) | no |  | For the game's own page: every line of the script for the first question. |
 | `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
-| `silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -7031,8 +7030,8 @@ The player's choices now, as yes or no questions with the most obvious move firs
 | `recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `script` | [`ScriptPrompts`](#scriptprompts) | no |  | For the game's own page: every line of the script for the first question. |
 | `showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
-| `silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -7062,7 +7061,6 @@ Keep what the page did while nobody answered, for the player's helpers.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `does` | [`SilenceDoes`](#silencedoes) or null | no |  |  |
 | `event` | [`SilenceEvent`](#silenceevent) | yes |  |  |
 | `move` | string | yes |  | The move of the question that is open. |
 | `seconds` | integer | yes | at most 86400 | How long the silence before it was, or how long a sound held, in seconds. |
@@ -7191,8 +7189,8 @@ Wait for the player's answer after you have asked. It comes back when somebody h
 | `next.recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `next.said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `next.screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `next.script` | [`ScriptPrompts`](#scriptprompts) | no |  | For the game's own page: every line of the script for the first question. |
 | `next.showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
-| `next.silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `next.spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `next.state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `next.tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -7201,7 +7199,7 @@ Wait for the player's answer after you have asked. It comes back when somebody h
 | `ok` | boolean | yes |  |  |
 | `open_seconds` | integer | yes |  | How long the question has been open, in seconds. |
 | `prompts_yes` | boolean | yes |  | Whether say has "say yes" in it. Send prompted with a yes that comes after it. |
-| `say` | string | yes |  | What to say to the player, or empty. It ends with the question that is open. |
+| `say` | string | yes |  | What to say to the player, or empty: the next line of the script, with the question that is open. |
 | `state` | [`SilenceState`](#silencestate) | yes |  |  |
 | `tell_helper` | string | yes |  | What to tell the helper, quietly, or empty. |
 
@@ -7209,7 +7207,7 @@ Wait for the player's answer after you have asked. It comes back when somebody h
 
 See your yes or no settings
 
-Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.
+Every yes or no setting of your account in one reply: the script, the pace, how the game speaks, the notes about the player, and what an agent may do.
 
 |  |  |
 |---|---|
@@ -7236,7 +7234,7 @@ Every yes or no setting of your account in one reply: the pace today, how the ga
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
+| `script` | [`Script`](#script) | no |  | What the voice says and how long it waits after each line. set_script changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 | `sync` | [`VoiceSync`](#voicesync) | yes |  | Whether the board waits for the voice. |
 | `talker` | [`VoiceTalker`](#voicetalker) | yes |  | Who talks with the player. |
@@ -7276,7 +7274,7 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
+| `script` | [`Script`](#script) | no |  | What the voice says and how long it waits after each line. set_script changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 | `sync` | [`VoiceSync`](#voicesync) | yes |  | Whether the board waits for the voice. |
 | `talker` | [`VoiceTalker`](#voicetalker) | yes |  | Who talks with the player. |
@@ -7324,17 +7322,15 @@ Change the notes and the switches; what is left out stays. Only a person signed 
 | `cheer` | string | no | at most 500 characters | What cheers the player on. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `may_chat` | boolean | no |  | Whether an agent may send, edit and delete messages. |
-| `may_modes` | boolean | no |  | Whether an agent may switch between the modes as it goes. |
 | `may_moves` | boolean | no |  | Whether an agent may move without a yes or no question. |
 | `may_notes` | boolean | no |  | Whether an agent may write the notes with save_notes. |
-| `may_pace` | boolean | no |  | Whether an agent may change the pace and the yes or no settings. |
+| `may_pace` | boolean | no |  | Whether an agent may change the script, the pace and the yes or no settings. |
 | `may_pause` | boolean | no |  | Whether an agent may pause the game and go on. |
 | `may_tables` | boolean | no |  | Whether an agent may open, start, end and change tables. |
 | `may_undo` | boolean | no |  | Whether an agent may undo and redo moves. |
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
-| `quiet` | string | no | at most 1000 characters | What to do in quiet moments, while the player does not answer. |
 | `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
 
 **Reply 200**: Success
@@ -7413,48 +7409,11 @@ The player's answers, silences and answer times today, in every game. For the pl
 | `ok` | boolean | yes |  |  |
 | `quiet` | array of [`SilenceEntry`](#silenceentry) | yes |  | What the game and the agents did in the latest silences, the newest last. |
 
-### POST /api/voice/mode
-
-Change how it asks right now
-
-Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers.
-
-|  |  |
-|---|---|
-| Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`set_voice_mode`](mcp.md#set_voice_mode) |
-| Errors | 400, 401, 403, 429, 503 |
-
-**Request body**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `mode` | [`VoiceMode`](#voicemode) | yes |  |  |
-
-**Reply 200**: Success
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `ask_roll` | boolean | yes |  | Whether it asks before each roll. When false it rolls by itself. |
-| `game_change` | [`VoiceGameChange`](#voicegamechange) | no |  | What holds at one table only, until it is kept or dropped with set_voice_style. |
-| `game_pace_ms` | integer | no |  | With game_id: how long each move stays up at that table, in milliseconds. |
-| `may` | [`AgentMay`](#agentmay) | no |  | What an agent may do. |
-| `notes` | [`AgentNotes`](#agentnotes) | no |  | What the player's helpers wrote about them, for every agent. |
-| `ok` | boolean | yes |  |  |
-| `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
-| `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
-| `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
-| `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
-| `sync` | [`VoiceSync`](#voicesync) | yes |  | Whether the board waits for the voice. |
-| `talker` | [`VoiceTalker`](#voicetalker) | yes |  | Who talks with the player. |
-
 ### POST /api/voice/notes
 
 Save notes about the player
 
-Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, what to avoid, and what to do in quiet moments. What is left out stays.
+Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What the voice says in a silence is the script, with set_script. What is left out stays.
 
 |  |  |
 |---|---|
@@ -7473,7 +7432,6 @@ Write a note for the next time. Without for_everyone it is your own, which no ot
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
-| `quiet` | string | no | at most 1000 characters | What to do in quiet moments, while the player does not answer. |
 | `replace` | boolean | no | default `false` | true puts the text in place of the note. Otherwise it goes on a new line under what is there. |
 | `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
 
@@ -7502,13 +7460,10 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `asks` | [`VoiceStep`](#voicestep) | no |  | How often one choice is asked about: more is two times, less is one time. It holds for today. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `game_id` | string | no |  | The table game_pace is for. |
 | `game_pace` | [`VoiceStep`](#voicestep) | no |  | How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may. |
 | `speech` | [`VoiceStep`](#voicestep) | no |  | How fast the voice speaks: more is faster, less is slower. |
-| `wait` | [`VoiceStep`](#voicestep) | no |  | How long the game waits for an answer: more gives the player more time. It holds for today. |
-| `wait_seconds` | integer | no | 3 to 60 | How long the game waits for an answer, in seconds, 3 to 60. It holds for today. |
 
 **Reply 200**: Success
 
@@ -7523,21 +7478,21 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 | `on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
+| `script` | [`Script`](#script) | no |  | What the voice says and how long it waits after each line. set_script changes it. |
 | `style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 | `sync` | [`VoiceSync`](#voicesync) | yes |  | Whether the board waits for the voice. |
 | `talker` | [`VoiceTalker`](#voicetalker) | yes |  | Who talks with the player. |
 
-### POST /api/voice/silence
+### POST /api/voice/script
 
-Change what happens in a silence
+Change the script
 
-Change what happens while nobody answers: how soon the question comes again and in which way, and what follows a long silence. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays.
+Change what the voice says on the player's turn and how long it waits: the lines, the wait after each, how often the whole list comes again before the game plays on, and what is said to a yes. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays.
 
 |  |  |
 |---|---|
 | Who may call | browser session or API key, anyone signed in |
-| MCP tool | [`set_silence_plan`](mcp.md#set_silence_plan) |
+| MCP tool | [`set_script`](mcp.md#set_script) |
 | Errors | 400, 401, 403, 429, 503 |
 
 **Request body**
@@ -7546,20 +7501,18 @@ Change what happens while nobody answers: how soon the question comes again and 
 |---|---|---|---|---|
 | `backup` | boolean | no |  | Whether the open game page asks by itself when the agent has gone quiet. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
-| `hold_seconds` | integer | no | 3 to 60 | Seconds a sound may hold back the next ask, 3 to 60. |
-| `long_does` | [`SilenceAfter`](#silenceafter) | no |  |  |
-| `long_every_seconds` | integer | no | 10 to 600 | Seconds between the asks in a long silence, 10 to 600. |
-| `long_minutes` | integer | no | 1 to 60 | Minutes until it is a long silence, 1 to 60. |
-| `preset` | [`SilencePreset`](#silencepreset) | no |  | patient, normal or moving: sets the steps and the gaps. It comes first, so that anything sent with it still counts. |
-| `repeat_seconds` | integer | no | 5 to 300 | Seconds between the asks after the last step, 5 to 300. |
-| `steps` | array of [`SilenceStep`](#silencestep) | no |  | The whole list of steps, 1 to 8. At least one of them asks. |
+| `heard_words` | string | no | at most 300 characters | For a live call: what to say once repeated words that were no answer are over, up to 300 characters. Empty goes back to the game's own. |
+| `lines` | array of [`ScriptLine`](#scriptline) | no |  | The whole list of lines, 1 to 8. |
+| `repeats` | integer | no | 0 to 20 | How many times the whole list comes again before the game plays on, 0 to 20. |
+| `waits` | [`ScriptWaits`](#scriptwaits) | no |  | Makes every pause longer or shorter, after the rest of the change. |
+| `yes_words` | string | no | at most 300 characters | What to say to a yes, up to 300 characters. Empty goes back to the game's own cheers. |
 
 **Reply 200**: Success
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ok` | boolean | yes |  |  |
-| `silence` | [`SilencePlan`](#silenceplan) | yes |  |  |
+| `script` | [`Script`](#script) | yes |  |  |
 
 ### GET /api/voice/start
 
@@ -7596,8 +7549,8 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `questions.recent` | array of [`VoiceAnswer`](#voiceanswer) | yes |  | The player's latest answers and silences, the newest last: how it is going right now. |
 | `questions.said` | string | yes |  | What to say about a move the game has just made by itself, or empty. The player did not choose it. |
 | `questions.screen` | [`VoiceScreen`](#voicescreen) | yes |  | What the player's own screen shows. |
+| `questions.script` | [`ScriptPrompts`](#scriptprompts) | no |  | For the game's own page: every line of the script for the first question. |
 | `questions.showing` | array of [`VoiceShowing`](#voiceshowing) | yes |  | What is new and still on its way to the screen, the first to appear first. Say each one when its in_ms has passed, not before. It is told once. |
-| `questions.silence` | [`SilencePrompts`](#silenceprompts) | no |  | For the game's own page: what to do while nobody answers. |
 | `questions.spoken_by` | string | yes |  | Who asks the questions out loud: game when a page of the game speaks them, so do not repeat them, or you when nothing else does. |
 | `questions.state` | [`VoiceState`](#voicestate) | yes |  |  |
 | `questions.tone` | [`VoiceTone`](#voicetone) | yes |  |  |
@@ -7613,7 +7566,7 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 | `settings.on` | boolean | yes |  | Whether the game asks this account yes or no questions. |
 | `settings.own_notes` | [`AgentOwnNotes`](#agentownnotes) | no |  | Your own notes, which no other agent gets. |
 | `settings.pace` | [`VoicePace`](#voicepace) | yes |  |  |
-| `settings.silence` | [`SilencePlan`](#silenceplan) | no |  | What happens while nobody answers. set_silence_plan changes it. |
+| `settings.script` | [`Script`](#script) | no |  | What the voice says and how long it waits after each line. set_script changes it. |
 | `settings.style` | [`VoiceStyle`](#voicestyle) | no |  | How the game speaks, from now on. An agent gets its own tone here. |
 | `settings.sync` | [`VoiceSync`](#voicesync) | yes |  | Whether the board waits for the voice. |
 | `settings.talker` | [`VoiceTalker`](#voicetalker) | yes |  | Who talks with the player. |
@@ -7653,7 +7606,7 @@ The text to paste once into an agent's own instructions, with the player's name 
 
 Change how the game speaks
 
-Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it.
+Change how you speak to the player: energy, encouragement, narration and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames and how the player answers. What it says is the script, with set_script. What is left out stays, and the next question already follows it.
 
 |  |  |
 |---|---|
@@ -7666,24 +7619,19 @@ Change how you speak to the player: energy, encouragement, style and simple are 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `add_nickname` | string | no | at most 40 characters | One more nickname, up to 40 characters, added to the ones that are there. |
-| `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
-| `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
 | `change` | [`VoiceSettle`](#voicesettle) | no |  | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
 | `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | no |  |  |
 | `energy` | [`VoiceEnergy`](#voiceenergy) | no |  |  |
 | `for_everyone` | boolean | no | default `false` | true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone. |
 | `game_id` | string | no |  | The table a change for one game is for. |
-| `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
 | `narration` | [`VoiceNarration`](#voicenarration) | no |  | How much is told of the game: lively tells every step of every player, short only each roll and what came of it. lively unless it is changed. |
 | `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
-| `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | no |  |  |
 | `say_account_name` | boolean | no |  | Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off. |
 | `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
-| `style` | [`VoiceManner`](#voicemanner) | no |  | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
 
 **Reply 200**: Success
 
@@ -7753,10 +7701,9 @@ The shapes the routes above refer to by name.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `chat` | boolean | yes |  | Send, edit and delete messages. |
-| `modes` | boolean | yes |  | Switch between the modes with set_voice_mode, as it goes. |
 | `moves` | boolean | yes |  | Move without a yes or no question: game_move, set_autoplay and set_seat_bot. |
 | `notes` | boolean | yes |  | Save notes about the player with save_notes. It never changes these switches. |
-| `pace` | boolean | yes |  | Change the pace, and the yes or no settings. |
+| `pace` | boolean | yes |  | Change the script, the pace, and the yes or no settings. |
 | `pause` | boolean | yes |  | Pause the game and go on. |
 | `tables` | boolean | yes |  | Open, start, end and change tables, and who sits at them. |
 | `undo` | boolean | yes |  | Undo and redo moves, and go back to an earlier one. |
@@ -7770,7 +7717,6 @@ The shapes the routes above refer to by name.
 | `means_no` | string | yes |  | The sounds, words or signs that mean no. |
 | `means_yes` | string | yes |  | The sounds, words or signs that mean yes. |
 | `other` | string | yes |  | Anything else. |
-| `quiet` | string | yes |  | What to do in quiet moments, while the player does not answer. |
 | `talk` | string | yes |  | What to call the player, and how to talk to them. |
 
 ### AgentOwn
@@ -8443,6 +8389,48 @@ One of these:
 |---|---|---|---|---|
 | `credential` | string | yes |  | The key's new credential, shown in this response only. The old one stopped working. |
 
+### Script
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | yes |  | Whether the open game page asks by itself when the agent has gone quiet. |
+| `heard_words` | string | yes |  | For a live call: what to say once repeated words that were no answer are over. |
+| `lines` | array of [`ScriptLine`](#scriptline) | yes |  | Said one after the other until there is an answer. The first one opens the turn. |
+| `repeats` | integer | yes |  | How many times the whole list comes again before the game plays on by itself. 0 plays on after the last line. |
+| `yes_words` | string | yes |  | What to say to a yes, or empty for the game's own cheers, a different one each time. |
+
+### ScriptLine
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `roll` | string | yes |  | What to say about rolling, up to 300 characters. {name} is the player. "Want to roll?" follows when there is no question in it. |
+| `stall` | string | yes |  | What to say before the question about a stall, or empty. The game adds that question itself, so it has no question and no "say yes" in it. |
+| `wait_seconds` | integer | yes |  | How long to wait for an answer after this line, in seconds, 3 to 300. |
+
+### ScriptPrompt
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `prompts_yes` | boolean | yes |  |  |
+| `text` | string | yes |  |  |
+| `wait_ms` | integer | yes |  | How long to wait after it, in milliseconds. |
+
+### ScriptPrompts
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | yes |  |  |
+| `heard` | string | yes |  | For a live call: what to say once repeated words that were no answer are over. |
+| `heard_prompts_yes` | boolean | yes |  | Whether heard has "say yes" in it. |
+| `hold_ms` | integer | yes |  | How long a sound may hold back the next line. |
+| `lines` | array of [`ScriptPrompt`](#scriptprompt) | yes |  |  |
+| `note_ms` | integer | yes |  | After this long the helper sees a note. |
+| `repeats` | integer | yes |  |  |
+
+### ScriptWaits
+
+String.
+
 ### SeatRequest
 
 | Field | Type | Required | Limits | Description |
@@ -8524,20 +8512,11 @@ One of these:
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
 
-### SilenceAfter
-
-String.
-
-### SilenceDoes
-
-String.
-
 ### SilenceEntry
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `at` | string (date-time) | yes |  |  |
-| `does` | [`SilenceDoes`](#silencedoes) or null | yes |  |  |
 | `event` | [`SilenceEvent`](#silenceevent) | yes |  |  |
 | `game` | string | yes |  | The table. |
 | `kind` | string | yes |  | roll, buy or place. |
@@ -8547,57 +8526,9 @@ String.
 
 String.
 
-### SilencePlan
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `backup` | boolean | yes |  | Whether the open game page asks by itself when the agent has gone quiet. |
-| `hold_seconds` | integer | yes |  | How many seconds a sound may hold back the next ask. |
-| `long_does` | [`SilenceAfter`](#silenceafter) | yes |  |  |
-| `long_every_seconds` | integer | yes |  | How many seconds apart the asks are in a long silence. |
-| `long_minutes` | integer | yes |  | After this many minutes it is a long silence, and the helper sees a note. |
-| `preset` | [`SilencePreset`](#silencepreset) | yes |  |  |
-| `repeat_seconds` | integer | yes |  | After the last step, the steps from the second one on come round again, this many seconds apart. |
-| `steps` | array of [`SilenceStep`](#silencestep) | yes |  | What it does, one after the other. |
-
-### SilencePreset
-
-String.
-
-### SilencePrompt
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `after_ms` | integer | yes |  | How long the silence lasts before it, in milliseconds. |
-| `does` | [`SilenceDoes`](#silencedoes) | yes |  |  |
-| `prompts_yes` | boolean | yes |  |  |
-| `text` | string | yes |  | What to say, or empty for a note. |
-
-### SilencePrompts
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `backup` | boolean | yes |  |  |
-| `heard` | array of string | yes |  | For a live call: what to say once repeated words that were no answer are over. Each has the question that is open, and for rolling may end with a reminder to say yes. |
-| `heard_prompts_yes` | boolean | yes |  | Whether heard has "say yes" in it. |
-| `hold_ms` | integer | yes |  |  |
-| `long_does` | [`SilenceAfter`](#silenceafter) | yes |  |  |
-| `long_every_ms` | integer | yes |  |  |
-| `long_ms` | integer | yes |  |  |
-| `repeat` | array of [`SilencePrompt`](#silenceprompt) | yes |  | These come round after the steps. |
-| `steps` | array of [`SilencePrompt`](#silenceprompt) | yes |  |  |
-
 ### SilenceState
 
 String.
-
-### SilenceStep
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `after_seconds` | integer or null | yes |  | How long the silence lasts before it, in seconds, 3 to 300. Null is the usual time to answer. |
-| `does` | [`SilenceDoes`](#silencedoes) | yes |  |  |
-| `words` | string | yes |  | What to say in place of the game's own words, up to 160 characters, or empty. {name} is the player. Without a question in it, the open question follows. |
 
 ### Theme
 
@@ -8697,14 +8628,6 @@ String.
 
 String.
 
-### VoiceAsk
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `prompts_yes` | boolean | yes |  | Whether it has "say yes" in it. Send prompted with a yes that came after it. |
-| `style` | [`VoiceManner`](#voicemanner) | yes |  | ask, lead, remind or cheer. |
-| `text` | string | yes |  |  |
-
 ### VoiceDay
 
 | Field | Type | Required | Limits | Description |
@@ -8758,14 +8681,6 @@ String.
 | `text` | string | yes |  |  |
 | `version` | integer | yes |  | The version of the move. |
 
-### VoiceManner
-
-String.
-
-### VoiceMode
-
-String.
-
 ### VoiceNarration
 
 String.
@@ -8774,10 +8689,7 @@ String.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `asks` | integer | yes |  | How many times one choice is asked about before the game makes the default move: 1 to 3, or 0 for until the player answers. |
-| `mode` | [`VoiceMode`](#voicemode) | yes |  | How the game asks right now. wait_ms and asks already follow it. |
 | `speech_rate` | number | yes |  | How fast the voice speaks; 0.9 is normal. |
-| `wait_ms` | integer | yes |  | How long to wait for an answer after a question, in milliseconds. |
 
 ### VoicePlayer
 
@@ -8788,11 +8700,11 @@ String.
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `ask` | string | yes |  |  |
+| `card` | string | yes |  | The same question as the screen shows it. |
 | `move` | string | yes |  | The move a yes makes: roll, buy, or place_ and a space. Send it back with the answer. |
-| `other_asks` | array of [`VoiceAsk`](#voiceask) | yes |  | The same question in other words, for the later asks. |
 | `prompts_yes` | boolean | yes |  | Whether ask has "say yes" in it. Send prompted with a yes that came after it. |
-| `reason` | string | yes |  | A short reason, for a later ask, or empty. |
-| `style` | [`VoiceManner`](#voicemanner) | yes |  | How ask is put: ask, lead, remind or cheer. |
+| `reason` | string | yes |  | One fact about the move, for when somebody asks why. |
+| `wait_ms` | integer | yes |  | How long to wait for an answer after it, in milliseconds. |
 
 ### VoiceRollNo
 
@@ -8833,37 +8745,27 @@ String.
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `ask_place_words` | string | yes |  | The question about a free stall, or empty for the game's own. |
-| `ask_roll_words` | string | yes |  | The question about rolling, or empty for the game's own. |
 | `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | yes |  |  |
 | `energy` | [`VoiceEnergy`](#voiceenergy) | yes |  |  |
-| `hello` | string | yes |  | The hello before a question, or empty for the game's own. |
 | `narration` | [`VoiceNarration`](#voicenarration) | yes |  | How much is told of the game. simple decides only how long the sentences are. |
 | `nicknames` | array of string | yes |  | Other names the player goes by. The game takes turns with them, one for each turn. |
 | `player` | [`VoicePlayer`](#voiceplayer) | yes |  |  |
-| `praise` | string | yes |  | What the game says to an answer, or empty for the game's own. |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | yes |  |  |
 | `say_account_name` | boolean | yes |  | Whether the account's own name takes turns with the nicknames. Without a nickname it is always said. |
 | `simple` | boolean | yes |  | Very short sentences, one fact at a time. |
-| `style` | [`VoiceManner`](#voicemanner) | yes |  | How questions are put. A real choice, such as where a free stall goes, is always a plain question. |
 
 ### VoiceStyleChange
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
-| `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
 | `encouragement` | [`VoiceEncouragement`](#voiceencouragement) | no |  |  |
 | `energy` | [`VoiceEnergy`](#voiceenergy) | no |  |  |
-| `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `narration` | [`VoiceNarration`](#voicenarration) | no |  | How much is told of the game: lively tells every step of every player, short only each roll and what came of it. lively unless it is changed. |
 | `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | [`VoicePlayer`](#voiceplayer) | no |  | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
-| `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | no |  |  |
 | `say_account_name` | boolean | no |  | Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off. |
 | `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
-| `style` | [`VoiceManner`](#voicemanner) | no |  | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
 
 ### VoiceSync
 
@@ -8883,7 +8785,6 @@ String.
 | `player` | [`VoicePlayer`](#voiceplayer) | yes |  |  |
 | `roll_no` | [`VoiceRollNo`](#voicerollno) | yes |  |  |
 | `simple` | boolean | yes |  | Very short sentences, one fact at a time. |
-| `style` | [`VoiceManner`](#voicemanner) | yes |  |  |
 
 ### VoiceYou
 

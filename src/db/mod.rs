@@ -6,6 +6,7 @@
 
 mod file;
 mod migrate;
+mod script_step;
 
 use std::cell::RefCell;
 use std::fs;
@@ -170,7 +171,7 @@ pub struct Options {
 
 /// The steps for an instance's database. Append only: a step that has shipped
 /// is never edited, moved or removed (DATA-25).
-pub const INSTANCE_MIGRATIONS: &[ Migration ] = &[];
+pub const INSTANCE_MIGRATIONS: &[ Migration ] = &[ Migration { name: "one script for the voice" , up: script_step::up } ];
 
 /// The steps for `control.db`.
 pub const CONTROL_MIGRATIONS: &[ Migration ] = &[];

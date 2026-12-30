@@ -130,12 +130,11 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_character`](#set_character) | [`POST /api/games/{id}/character`](api.md#post-apigamesidcharacter) | any key | Choose your character |
 | [`set_game_options`](#set_game_options) | [`POST /api/games/{id}/options`](api.md#post-apigamesidoptions) | any key | Change a table's options |
 | [`set_play_settings`](#set_play_settings) | [`POST /api/account/play`](api.md#post-apiaccountplay) | any key | Change your board settings |
+| [`set_script`](#set_script) | [`POST /api/voice/script`](api.md#post-apivoicescript) | any key | Change the script |
 | [`set_seat_bot`](#set_seat_bot) | [`POST /api/games/{id}/seat-bot`](api.md#post-apigamesidseat-bot) | any key | Hand a seat to the computer |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
-| [`set_silence_plan`](#set_silence_plan) | [`POST /api/voice/silence`](api.md#post-apivoicesilence) | any key | Change what happens in a silence |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
-| [`set_voice_mode`](#set_voice_mode) | [`POST /api/voice/mode`](api.md#post-apivoicemode) | any key | Change how it asks right now |
 | [`set_voice_pace`](#set_voice_pace) | [`POST /api/voice/pace`](api.md#post-apivoicepace) | any key | Change the pace |
 | [`set_voice_settings`](#set_voice_settings) | [`POST /api/voice`](api.md#post-apivoice) | any key | Change your yes or no settings |
 | [`set_voice_style`](#set_voice_style) | [`POST /api/voice/style`](api.md#post-apivoicestyle) | any key | Change how the game speaks |
@@ -1012,7 +1011,7 @@ Runs the mirror's sync now and answers with it; the sync also runs on its own ev
 
 ## answer_question
 
-Send the player's yes or no, or default after silence. The game makes the move. The reply has what the move did, and the next question when one is open already. The reply comes at once: showing has what the move did, with the time until the player sees each part. Tell it in that order, then call get_questions for the next question. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. In mode no_limit default is refused while a question is open. When said is not empty the game chose the move: do not say that the player did.
+Send the player's yes or no, or default after silence. The game makes the move. The reply has what the move did, and the next question when one is open already. The reply comes at once: showing has what the move did, with the time until the player sees each part. Tell it in that order, then call get_questions for the next question. An assistant's own yes or no is not the player's answer: send it only when they say what the player answered, by assistant. With tone.roll_no ask_again, a no to rolling changes nothing and the game asks again; with pause, the first asks again after ask_after_ms and the second pauses the game. default is refused until the whole script was said; wait_for_answer sends it by itself. When said is not empty the game chose the move: do not say that the player did.
 
 |  |  |
 |---|---|
@@ -1599,7 +1598,7 @@ The board as it stood after one move.
 
 ## get_questions
 
-The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question, in your own words if your instructions say so. A move is told as soon as it is made: say each part of showing when its in_ms has passed. The question comes once the screen has shown the moves.
+The player's choices now, as yes or no questions with the most obvious move first, what happened before them, and the default move. Call it at the start, and again with wait_seconds while state is wait. When spoken_by is game, a page of the game asks the questions out loud and makes the default move after silence: listen, and send what you hear with answer_question. When it is you, say happened and then ask the first question in the words of ask, which are the helpers' script. A move is told as soon as it is made: say each part of showing when its in_ms has passed. The question comes once the screen has shown the moves.
 
 |  |  |
 |---|---|
@@ -1633,7 +1632,7 @@ The text to paste once into an agent's own instructions, with the player's name 
 
 ## get_voice_settings
 
-Every yes or no setting of your account in one reply: the pace today, how the game speaks, the notes about the player, and what an agent may do.
+Every yes or no setting of your account in one reply: the script, the pace, how the game speaks, the notes about the player, and what an agent may do.
 
 |  |  |
 |---|---|
@@ -2095,7 +2094,7 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 
 ## save_notes
 
-Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, what to avoid, and what to do in quiet moments. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.
+Write a note for the next time. Without for_everyone it is your own, which no other agent gets: talk, cheer and other. The notes for everyone also say what means yes and no, and what to avoid. What the voice says in a silence is the script, with set_script. What is left out stays. Only what an assistant tells you, or what they agree to when you ask them. for_everyone only when they say that it is for everyone. A note is one short line, and is added to what is there unless replace is true.
 
 |  |  |
 |---|---|
@@ -2113,7 +2112,6 @@ Write a note for the next time. Without for_everyone it is your own, which no ot
 | `means_no` | string | no | at most 500 characters | The sounds, words or signs that mean no. |
 | `means_yes` | string | no | at most 500 characters | The sounds, words or signs that mean yes. |
 | `other` | string | no | at most 2000 characters | Anything else. |
-| `quiet` | string | no | at most 1000 characters | What to do in quiet moments, while the player does not answer. |
 | `replace` | boolean | no | default `false` | true puts the text in place of the note. Otherwise it goes on a new line under what is there. |
 | `talk` | string | no | at most 500 characters | What to call the player, and how to talk to them. |
 
@@ -2256,6 +2254,30 @@ Change how the table looks, moves and sounds for you; what is left out stays. No
 | `tints` | boolean | no |  | Give the special spaces, such as the corners, a color of their own. |
 | `upright_top` | boolean | no |  | With the color toward the middle, keep what is on the top row upright instead of upside down. |
 
+## set_script
+
+Change what the voice says on the player's turn and how long it waits: the lines, the wait after each, how often the whole list comes again before the game plays on, and what is said to a yes. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays. For what an assistant says. "Give her more time" is waits more; "ask her sooner" is waits less; "say it like this: ..." is lines, with the whole list from get_voice_settings and that line changed; "wait ten seconds after the first one" is lines too; "play on without her sooner" is fewer repeats, and 0 plays on after the last line. Never change the words by yourself.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/voice/script`](api.md#post-apivoicescript) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `backup` | boolean | no |  | Whether the open game page asks by itself when the agent has gone quiet. |
+| `heard_words` | string | no | at most 300 characters | For a live call: what to say once repeated words that were no answer are over, up to 300 characters. Empty goes back to the game's own. |
+| `lines` | array of object | no |  | The whole list of lines, 1 to 8. |
+| `lines[].roll` | string | yes |  | What to say about rolling, up to 300 characters. {name} is the player. "Want to roll?" follows when there is no question in it. |
+| `lines[].stall` | string | yes |  | What to say before the question about a stall, or empty. The game adds that question itself, so it has no question and no "say yes" in it. |
+| `lines[].wait_seconds` | integer | yes |  | How long to wait for an answer after this line, in seconds, 3 to 300. |
+| `repeats` | integer | no | 0 to 20 | How many times the whole list comes again before the game plays on, 0 to 20. |
+| `waits` | string | no | one of `more`, `less` | Makes every pause longer or shorter, after the rest of the change. |
+| `yes_words` | string | no | at most 300 characters | What to say to a yes, up to 300 characters. Empty goes back to the game's own cheers. |
+
 ## set_seat_bot
 
 Hand the seat of someone who has gone away to a computer player, or give it back. Only the host or an admin may.
@@ -2289,32 +2311,6 @@ Replace your changed keyboard shortcuts: action name to binding, such as "search
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `shortcuts` | map of string | yes |  | Action name to binding, such as "search": "Mod+K". Mod is Cmd on a Mac and Ctrl elsewhere. Only changed shortcuts are listed; an empty binding switches that key off. Replaces the whole set; {} puts every key back to its default. |
-
-## set_silence_plan
-
-Change what happens while nobody answers: how soon the question comes again and in which way, and what follows a long silence. It holds for the game's own page, live calls and every agent, from the next question on. What is left out stays. For what an assistant says. "Ask her sooner" is preset moving; "give her longer gaps" is preset patient; "pause it when she stops answering" is long_does pause; "play on without her after three minutes" is long_does play_on with long_minutes 3. Its waits count in mode no_limit. The other modes have a time limit: there the pace settings say how long to wait and how often to ask. What the helpers want in quiet moments, in their own words, is the note quiet of save_notes.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/voice/silence`](api.md#post-apivoicesilence) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `backup` | boolean | no |  | Whether the open game page asks by itself when the agent has gone quiet. |
-| `hold_seconds` | integer | no | 3 to 60 | Seconds a sound may hold back the next ask, 3 to 60. |
-| `long_does` | string | no | one of `keep_asking`, `play_on`, `pause` |  |
-| `long_every_seconds` | integer | no | 10 to 600 | Seconds between the asks in a long silence, 10 to 600. |
-| `long_minutes` | integer | no | 1 to 60 | Minutes until it is a long silence, 1 to 60. |
-| `preset` | string | no | one of `patient`, `normal`, `moving`, `own` | patient, normal or moving: sets the steps and the gaps. It comes first, so that anything sent with it still counts. |
-| `repeat_seconds` | integer | no | 5 to 300 | Seconds between the asks after the last step, 5 to 300. |
-| `steps` | array of object | no |  | The whole list of steps, 1 to 8. At least one of them asks. |
-| `steps[].after_seconds` | integer or null | yes |  | How long the silence lasts before it, in seconds, 3 to 300. Null is the usual time to answer. |
-| `steps[].does` | string | yes | one of `again`, `other_words`, `cheer`, `check_in`, `note` |  |
-| `steps[].words` | string | yes |  | What to say in place of the game's own words, up to 160 characters, or empty. {name} is the player. Without a question in it, the open question follows. |
 
 ## set_theme
 
@@ -2375,25 +2371,9 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
 
-## set_voice_mode
-
-Change how the game asks, right now: when it is not working, or when the player is ready for more again. The next question follows it. It goes back to usual by itself after 15 minutes; send it again to keep it. Only no_limit stays: the question is open until the player answers. You may do this by yourself, from what you hear and from recent. Do not tell the player about it, and never ask them which mode they want.
-
-|  |  |
-|---|---|
-| Route | [`POST /api/voice/mode`](api.md#post-apivoicemode) |
-| Read only | no |
-| Destructive | no |
-
-**Arguments**
-
-| Field | Type | Required | Limits | Description |
-|---|---|---|---|---|
-| `mode` | string | yes | one of `usual`, `more_time`, `one_ask`, `easy`, `no_limit` |  |
-
 ## set_voice_pace
 
-Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. "Talk slower" is speech less; "give her more time" is wait more; "wait ten seconds" is wait_seconds 10; "slow the game down" is game_pace less; "ask less" is asks less; "slow down" alone is speech less with wait more; "go back to normal" is normal for all four. Confirm in a few words, such as "Okay, slower."
+Change the pace one small step; what is left out stays. normal goes back to the usual. For the player's assistants only: never ask the player about it. "Talk slower" is speech less; "slow the game down" is game_pace less; "go back to normal" is normal for both. How long the voice waits for an answer is in the script: "give her more time" is set_script with waits more. Confirm in a few words, such as "Okay, slower."
 
 |  |  |
 |---|---|
@@ -2405,12 +2385,9 @@ Change the pace one small step; what is left out stays. normal goes back to the 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `asks` | string | no | one of `more`, `less`, `normal` | How often one choice is asked about: more is two times, less is one time. It holds for today. |
 | `game_id` | string | no |  | The table game_pace is for. |
 | `game_pace` | string | no | one of `more`, `less`, `normal` | How fast the other players' moves follow each other: more is faster. It needs game_id, and only the table's host or an admin may. |
 | `speech` | string | no | one of `more`, `less`, `normal` | How fast the voice speaks: more is faster, less is slower. |
-| `wait` | string | no | one of `more`, `less`, `normal` | How long the game waits for an answer: more gives the player more time. It holds for today. |
-| `wait_seconds` | integer | no | 3 to 60 | How long the game waits for an answer, in seconds, 3 to 60. It holds for today. |
 
 ## set_voice_settings
 
@@ -2433,7 +2410,7 @@ Turn yes or no play on or off for your account; what is left out stays. For the 
 
 ## set_voice_style
 
-Change how you speak to the player: energy, encouragement, style and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames, the words and how the player answers. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "just ask" is style ask; "tell me everything" is narration lively; "keep it short" is narration short; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. Nicknames, words, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
+Change how you speak to the player: energy, encouragement, narration and simple are your own, and no other agent gets them. With for_everyone it changes how the game and every agent speak, and then also the nicknames and how the player answers. What it says is the script, with set_script. What is left out stays, and the next question already follows it. For what an assistant says, at any time in a game. "Call her Bee too" is add_nickname; "call her only Bee" is nicknames with say_account_name false; "be more cheerful" is energy excited; "calmer" is energy calm; "encourage her more" is encouragement a_lot; "tell me everything" is narration lively; "keep it short" is narration short; "when she says no, ask again" is roll_no ask_again; "a no should pause" is roll_no pause. Change your own tone in the same way. Nicknames, player and roll_no need for_everyone: ask the assistant first whether it is for everyone. For "only for this game" send game_id; at the end, ask the assistant whether to keep it.
 
 |  |  |
 |---|---|
@@ -2446,23 +2423,18 @@ Change how you speak to the player: energy, encouragement, style and simple are 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `add_nickname` | string | no | at most 40 characters | One more nickname, up to 40 characters, added to the ones that are there. |
-| `ask_place_words` | string | no | at most 160 characters | The question about a free stall, such as "{name}, do you want the {space}?", up to 160 characters. It must have {space} in it. Empty goes back to the game's own. |
-| `ask_roll_words` | string | no | at most 160 characters | The question about rolling, such as "Want to roll?", up to 160 characters. The hello and "Your turn!" come before it, unless it has {name} in it. Empty goes back to the game's own. |
 | `change` | string | no | one of `keep`, `drop` | Settle an earlier change for one game: keep makes it hold from now on, drop takes it back. |
 | `encouragement` | string | no | one of `none`, `some`, `a_lot` |  |
 | `energy` | string | no | one of `calm`, `warm`, `excited` |  |
 | `for_everyone` | boolean | no | default `false` | true changes it for every agent and for the game itself, and only when a helper has said that it is for everyone. Otherwise it is only yours. A person signed in always changes it for everyone. |
 | `game_id` | string | no |  | The table a change for one game is for. |
-| `hello` | string | no | at most 80 characters | The hello before a question, such as "Hey {name}!", up to 80 characters. Empty goes back to the game's own. |
 | `keep` | boolean | no |  | true holds from now on, false only at the table in game_id. Left out: only there when game_id is sent, and otherwise from now on. |
 | `narration` | string | no | one of `lively`, `short` | How much is told of the game: lively tells every step of every player, short only each roll and what came of it. lively unless it is changed. |
 | `nicknames` | array of string | no |  | The whole list of the player's nicknames, up to 10 of up to 40 characters each: other names the game says besides the account's own. To edit or remove one, send the list as it should be. |
 | `player` | string | no | one of `clear`, `repeats`, `sounds` | How the player answers. A new one also sets roll_no: ask_again for repeats, pause for the others. |
-| `praise` | string | no | at most 80 characters | What to say to an answer, such as "I heard you!", up to 80 characters. Empty goes back to the game's own. |
 | `roll_no` | string | no | one of `ask_again`, `pause` |  |
 | `say_account_name` | boolean | no |  | Whether the game says the account's own name too, and not only the nicknames. On unless it is turned off. |
 | `simple` | boolean | no |  | Very short sentences, one fact at a time. On unless it is turned off. |
-| `style` | string | no | one of `ask`, `lead`, `remind`, `cheer`, `mix` | How questions are put: ask, lead, remind, cheer, or mix for a different one each time. |
 
 ## start_game
 
@@ -2497,7 +2469,7 @@ Everything to start playing with a player, in one call: the guide, the notes abo
 
 ## take_late_answer
 
-Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. From then on it waits longer. For the question in late_move. changed says whether the board changed: a roll is never thrown again.
+Use an answer that came after the game had made the default move. The game goes back and makes the player's move instead, unless another person has moved since. For the question in late_move. changed says whether the board changed: a roll is never thrown again.
 
 |  |  |
 |---|---|
@@ -2516,7 +2488,7 @@ Use an answer that came after the game had made the default move. The game goes 
 
 ## wait_for_answer
 
-Wait for the player's answer after you have asked. It comes back when somebody has answered or tapped, or when it is time to say something again, with the words. Call it after every question and after everything it has you say, until its state is moved or paused. This is what keeps a silence from ending the game. As soon as you hear an answer, send it with answer_question and leave this. The times and the words come from the helpers' plan (set_silence_plan). Say the words in your own way, and keep the question at the end. If you do not come back, the game's page asks by itself.
+Wait for the player's answer after you have asked. It comes back when somebody has answered or tapped, or when it is time to say something again, with the words. Call it after every question and after everything it has you say, until its state is moved or paused. This is what keeps a silence from ending the game. As soon as you hear an answer, send it with answer_question and leave this. The times and the words are the helpers' script (set_script): say them as they are. If you do not come back, the game's page asks by itself.
 
 |  |  |
 |---|---|

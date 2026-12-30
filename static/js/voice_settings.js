@@ -1,23 +1,20 @@
 // The Voice and answers screen, for the player's assistants: who talks, how, the
-// answers, and how today went, each on its own tab. It is away from the table on
+// script (js/script_settings.js), the answers, and how today went, each on its own tab. It is away from the table on
 // purpose, so nothing here is ever near Yes and No. The three choices that matter
 // most during a game are in the table's options too.
 const VoiceSettings = {
 	steps: [ "less" , "normal" , "more" ],
-	modes: [ "usual" , "more_time" , "one_ask" , "easy" , "no_limit" ],
 	notes: [ "means_yes" , "means_no" , "talk" , "cheer" , "avoid" , "other" ],
-	may: [ "modes" , "pace" , "notes" , "pause" , "undo" , "moves" , "tables" , "chat" ],
+	may: [ "pace" , "notes" , "pause" , "undo" , "moves" , "tables" , "chat" ],
 	// The notes as the server has them, so a refresh leaves alone what is being typed.
 	saved: {},
-	// The style as shown, for the same reason, and which changes hold: always or game.
+	// The style as shown, and which changes hold: always or game.
 	savedStyle: {},
-	words: [ "hello" , "praise" , "ask_roll_words" , "ask_place_words" ],
 	// Button groups that save at once: the group's id, the style field, its values, its texts.
 	choices: [
 		[ "voice-energy" , "energy" , [ "calm" , "warm" , "excited" ] , "voice.talks.energy_" ],
 		[ "voice-encouragement" , "encouragement" , [ "none" , "some" , "a_lot" ] , "voice.talks.encouragement_" ],
 		[ "voice-narration" , "narration" , [ "lively" , "short" ] , "voice.talks.narration_" ],
-		[ "voice-kind" , "style" , [ "mix" , "ask" , "lead" , "remind" , "cheer" ] , "voice.talks.kind_" ],
 		[ "voice-player" , "player" , [ "clear" , "repeats" , "sounds" ] , "voice.talks.player_" ],
 		[ "voice-roll-no" , "roll_no" , [ "ask_again" , "pause" ] , "voice.talks.roll_no_" ],
 	],
@@ -34,7 +31,6 @@ const VoiceSettings = {
 	hold: "always",
 	// The games being played with this player in them.
 	tables: [],
-	fillWords: false,
 	// The player type the starter text is for, and whether it has been fetched.
 	starterPlayer: null,
 	starterLoaded: false,
@@ -77,14 +73,8 @@ const VoiceSettings = {
 		Dom.get( "voice-simple" ).addEventListener( "change" , ( event ) => this.style( { simple: event.target.checked } ) );
 		Dom.onSubmit( Dom.get( "voice-name-form" ) , ( event ) => this.addName( event ) );
 		Dom.get( "voice-own-name" ).addEventListener( "change" , ( event ) => this.style( { say_account_name: event.target.checked } ) );
-		Dom.onSubmit( Dom.get( "voice-style-form" ) , ( event ) => this.saveWords( event ) );
 		Dom.get( "voice-style-keep" ).addEventListener( "click" , () => this.settle( "keep" ) );
 		Dom.get( "voice-style-drop" ).addEventListener( "click" , () => this.settle( "drop" ) );
-		Dom.get( "voice-wait-seconds" ).addEventListener( "change" , ( event ) => this.waitSeconds( event.target ) );
-		Dom.get( "voice-mode" ).replaceChildren( ...this.modes.map( ( mode ) => Dom.el( "button" , {
-			class: "btn btn-outline-primary" , text: I18n.get( "voice.modes." + mode ) , attrs: { type: "button" , "data-mode": mode } ,
-			on: { click: () => this.run( () => Api.setVoiceMode( mode ) ) } ,
-		} ) ) );
 		Dom.get( "agent-may" ).replaceChildren( ...this.may.map( ( name ) => Dom.el( "div" , { class: "form-check form-switch" , children: [
 			Dom.el( "input" , { class: "form-check-input" , attrs: { type: "checkbox" , role: "switch" , id: "agent-may-" + name } , on: { change: ( event ) => this.run( () => Api.setAgentInstructions( { [ "may_" + name ]: event.target.checked } ) ) } } ),
 			Dom.el( "label" , { class: "form-check-label" , text: I18n.get( "voice.may." + name ) , attrs: { for: "agent-may-" + name } } ),
@@ -93,13 +83,11 @@ const VoiceSettings = {
 		this.initAtTable();
 		Speech.onVoices = () => this.renderVoices();
 		this.renderVoices();
-		[ "speech" , "wait" , "asks" ].forEach( ( name ) => {
-			Dom.get( "voice-" + name ).replaceChildren( ...this.steps.map( ( step ) => Dom.el( "button" , {
-				class: "btn btn-outline-primary" , text: I18n.get( "voice.steps." + name + "_" + step ) , attrs: { type: "button" , "data-write": "" } ,
-				on: { click: () => this.pace( { [ name ]: step } ) } ,
-			} ) ) );
-		} );
-		SilenceSettings.init();
+		Dom.get( "voice-speech" ).replaceChildren( ...this.steps.map( ( step ) => Dom.el( "button" , {
+			class: "btn btn-outline-primary" , text: I18n.get( "voice.steps.speech_" + step ) , attrs: { type: "button" , "data-write": "" } ,
+			on: { click: () => this.pace( { speech: step } ) } ,
+		} ) ) );
+		ScriptSettings.init();
 		Dom.show( Dom.get( "voice-settings-panel" ) , true );
 		window.addEventListener( "nav" , () => { if ( Nav.current() === "voice" ) this.refresh(); } );
 		Changes.watch( "voice" , { screen: "voice" , refresh: () => this.refresh() } );
@@ -195,34 +183,6 @@ const VoiceSettings = {
 	async settle( change ) {
 		const was = Voice.settings && Voice.settings.game_change;
 		if ( was ) await this.run( () => Api.setVoiceStyle( { game_id: was.game_id , change: change } ) );
-	},
-
-	async saveWords( event ) {
-		event.preventDefault();
-		const typed = this.words.map( ( name ) => [ name , Dom.get( "voice-style-" + name ).value.trim() ] );
-		// Only what is new, so that a change for one game holds nothing else there.
-		const words = Object.fromEntries( typed.filter( ( [ name , text ] ) => text !== ( this.savedStyle[ name ] || "" ) ) );
-		if ( Object.keys( words ).length === 0 ) {
-			Dom.toast( I18n.get( "ui.unchanged" ) , "ok" );
-			return;
-		}
-		try {
-			await Api.setVoiceStyle( Object.assign( words , this.scope() ) );
-			this.fillWords = true;
-			Dom.toast( I18n.get( "ui.saved" ) , "ok" );
-		} catch ( error ) {
-			// The server names the field; the screen has a label for it.
-			const field = this.words.find( ( name ) => error.message.startsWith( name + " " ) );
-			App.showError( field ? I18n.get( "voice.talks." + field ) + error.message.slice( field.length ) : error.message );
-		}
-		await this.refresh();
-		this.fillWords = false;
-	},
-
-	async waitSeconds( input ) {
-		const seconds = Math.round( Number( input.value ) );
-		if ( seconds >= 3 && seconds <= 60 ) await this.pace( { wait_seconds: seconds } );
-		else this.render( true );
 	},
 
 	pickStarter( player ) {
@@ -333,8 +293,7 @@ const VoiceSettings = {
 			await Voice.load();
 			this.renderDay( today.day , today.heard || [] );
 			this.renderAgent( agent );
-			SilenceSettings.renderNote( agent.notes );
-			SilenceSettings.renderQuiet( today.quiet || [] );
+			this.renderQuiet( today.quiet || [] );
 			this.renderOwn( own.agents );
 			await this.loadStarter();
 		} catch ( error ) {
@@ -363,10 +322,6 @@ const VoiceSettings = {
 		Dom.get( "voice-hold" ).querySelector( '[data-value="game"]' ).disabled = !table;
 		Dom.text( Dom.get( "voice-hold-help" ) , !table ? I18n.get( "voice.talks.hold_game_help" ) : this.hold === "game" ? Words.fill( "voice.talks.hold_game_named" , { game: table.name } ) : I18n.get( "voice.talks.hold_always_help" ) );
 		Dom.show( Dom.get( "voice-style-notice" ) , Boolean( change ) );
-		this.words.forEach( ( name ) => {
-			const field = Dom.get( "voice-style-" + name );
-			if ( this.fillWords || field.value === ( this.savedStyle[ name ] || "" ) ) field.value = style[ name ] || "";
-		} );
 		this.savedStyle = style;
 		this.renderNames( style );
 		this.choices.forEach( ( [ id , field ] ) => this.mark( id , style[ field ] ) );
@@ -383,9 +338,7 @@ const VoiceSettings = {
 		const settings = Voice.settings;
 		if ( !settings ) return;
 		this.renderStyle( settings );
-		SilenceSettings.render( force );
-		const seconds = Dom.get( "voice-wait-seconds" );
-		if ( force || document.activeElement !== seconds ) seconds.value = settings.pace.wait_ms ? String( Math.round( settings.pace.wait_ms / 1000 ) ) : "";
+		ScriptSettings.render( force );
 		Dom.get( "voice-on" ).checked = settings.on;
 		this.switches.forEach( ( [ id , field , values , key ] ) => {
 			this.mark( id , settings[ field ] );
@@ -398,15 +351,17 @@ const VoiceSettings = {
 		Dom.get( "voice-aloud" ).checked = Voice.aloud;
 		Dom.get( "voice-aloud" ).disabled = !Speech.supported();
 		Dom.show( Dom.get( "voice-unsupported" ) , !Speech.supported() );
-		Dom.get( "voice-mode" ).querySelectorAll( "button" ).forEach( ( button ) => {
-			const on = button.dataset.mode === settings.pace.mode;
-			button.classList.toggle( "active" , on );
-			button.setAttribute( "aria-pressed" , String( on ) );
-		} );
-		Dom.text( Dom.get( "voice-mode-help" ) , I18n.get( "voice.modes_help." + settings.pace.mode ) );
 		Dom.text( Dom.get( "voice-speech-now" ) , Words.fill( "voice.speech_now" , { percent: Math.round( settings.pace.speech_rate / 0.9 * 100 ) } ) );
-		Dom.text( Dom.get( "voice-wait-now" ) , this.seconds( settings.pace.wait_ms ) );
-		Dom.text( Dom.get( "voice-asks-now" ) , I18n.get( { 0: "voice.asks_until" , 1: "voice.asks_one" , 3: "voice.asks_three" }[ settings.pace.asks ] || "voice.asks_two" ) );
+	},
+
+	// What happened while nobody answered.
+	renderQuiet( rows ) {
+		Dom.show( Dom.get( "silence-none" ) , rows.length === 0 );
+		Dom.get( "silence-happened" ).replaceChildren( ...rows.slice().reverse().map( ( one ) => Dom.el( "li" , { class: "d-flex flex-wrap gap-2" , children: [
+			Dom.el( "span" , { class: "text-body-secondary" , children: [ Dom.when( one.at ) ] } ),
+			Dom.el( "span" , { text: I18n.get( "voice.heard.kind." + one.kind ) } ),
+			Dom.el( "strong" , { text: Words.fill( "voice.silence.event_" + one.event , { seconds: one.seconds } ) } ),
+		] } ) ) );
 	},
 
 	renderDay( day , heard ) {

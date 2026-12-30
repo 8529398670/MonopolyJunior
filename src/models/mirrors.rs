@@ -909,7 +909,7 @@ mod tests {
 		let ann = account( &store , "Ann" , Role::User ).id;
 		let bob = account( &store , "Bob" , Role::User ).id;
 		set_sound( &store , ann , false );
-		store.write( |tx| voice::change_settings( tx , bob , |settings , _| settings.set_utc_offset( -300 ) ) ).unwrap();
+		store.write( |tx| voice::change_settings( tx , bob , |settings| settings.set_utc_offset( -300 ) ) ).unwrap();
 		store.write( |tx| shortcuts::set( tx , bob , [ ( "undo".to_string() , "u".to_string() ) ].into() ) ).unwrap();
 		let mirror = store.write( |tx| create_settings( tx , &By::Operator , ann , bob , true ) ).unwrap();
 		assert!( mirror.settings && mirror.two_way );
@@ -922,7 +922,7 @@ mod tests {
 			|tx , id| shortcuts::set( tx , id , [ ( "search".to_string() , format!( "Mod+{id}" ) ) ].into() ).map( |_| () ),
 			|tx , id| appearance::set_user_theme_id( tx , id , &format!( "t{id}" ) ).map( |_| () ),
 			|tx , id| agent::change( tx , id , |agent| agent.notes.talk = format!( "by {id}" ) ).map( |_| () ),
-			|tx , id| voice::change_settings( tx , id , |settings , _| { settings.on = !settings.on; settings.talker = Talker::Call; } ).map( |_| () ),
+			|tx , id| voice::change_settings( tx , id , |settings| { settings.on = !settings.on; settings.talker = Talker::Call; } ).map( |_| () ),
 			|tx , id| calls::change_settings( tx , id , |settings| settings.max_minutes += 5 ).map( |_| () ),
 		];
 		for ( index , change ) in changes.iter().enumerate() {
