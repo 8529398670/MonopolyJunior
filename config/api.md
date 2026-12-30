@@ -8404,7 +8404,7 @@ One of these:
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `roll` | string | yes |  | What to say about rolling, up to 300 characters. {name} is the player. "Want to roll?" follows when there is no question in it. |
-| `stall` | string | yes |  | What to say before the question about a stall, or empty. The game adds that question itself, so it has no question and no "say yes" in it. |
+| `stall` | string | yes |  | What to say about a stall, up to 300 characters, or empty. {name} is the player and {space} the stall. The game's own question follows when there is none in it. |
 | `wait_seconds` | integer | yes |  | How long to wait for an answer after this line, in seconds, 1 to 300. |
 
 ### ScriptPrompt

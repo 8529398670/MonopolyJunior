@@ -2272,7 +2272,7 @@ Change what the voice says on the player's turn and how long it waits: the lines
 | `heard_words` | string | no | at most 300 characters | For a live call: what to say once repeated words that were no answer are over, up to 300 characters. Empty goes back to the game's own. |
 | `lines` | array of object | no |  | The whole list of lines, 1 to 8. |
 | `lines[].roll` | string | yes |  | What to say about rolling, up to 300 characters. {name} is the player. "Want to roll?" follows when there is no question in it. |
-| `lines[].stall` | string | yes |  | What to say before the question about a stall, or empty. The game adds that question itself, so it has no question and no "say yes" in it. |
+| `lines[].stall` | string | yes |  | What to say about a stall, up to 300 characters, or empty. {name} is the player and {space} the stall. The game's own question follows when there is none in it. |
 | `lines[].wait_seconds` | integer | yes |  | How long to wait for an answer after this line, in seconds, 1 to 300. |
 | `repeats` | integer | no | 0 to 20 | How many times the whole list comes again before the game plays on, 0 to 20. |
 | `waits` | string | no | one of `more`, `less` | Makes every pause longer or shorter, after the rest of the change. |

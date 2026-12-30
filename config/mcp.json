@@ -4899,7 +4899,7 @@
                   "type": "string"
                 },
                 "stall": {
-                  "description": "What to say before the question about a stall, or empty. The game adds that question itself, so it has no question and no \"say yes\" in it.",
+                  "description": "What to say about a stall, up to 300 characters, or empty. {name} is the player and {space} the stall. The game's own question follows when there is none in it.",
                   "type": "string"
                 },
                 "wait_seconds": {

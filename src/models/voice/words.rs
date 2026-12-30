@@ -122,16 +122,16 @@ pub fn question( language: &Language , state: &State , kind: &str , at: Option<u
 	let say = |text: &str| filling.say( &toned( text , style ) );
 	let is_roll = kind == "roll";
 	let short = language.get( &format!( "voice.short.{kind}" ) );
-	// Every text has the open question in it, so that a yes always means one
-	// thing. The one about a stall is the game's own: that is a real choice, and
-	// nothing may lean toward an answer.
-	let asks = |words: &str| if is_roll && words.contains( '?' ) { say( words ) } else { say( &format!( "{words} {short}" ) ) };
+	// Words with a question in them are said as they are. After any others comes
+	// the game's own. A free stall may have two places to go, so there the
+	// question has to name the one it is about.
+	let asks = |words: &str| if words.contains( '?' ) && ( kind != "place" || words.contains( "{space}" ) ) { say( words ) } else { say( &format!( "{words} {short}" ) ) };
 	let prompt = |words: &str , wait_seconds: u32| {
 		let text = asks( words );
 		Prompt { prompts_yes: is_prompt( language , &text ) , text , wait_ms: wait_seconds * 1_000 }
 	};
-	let leans = is_prompt( language , &script.heard_words ) || script.heard_words.contains( '?' );
-	let heard = asks( if is_roll || !leans { &script.heard_words } else { language.get( "voice.script.heard_stall" ) } );
+	// A question in these is about rolling.
+	let heard = asks( if is_roll || !script.heard_words.contains( '?' ) { &script.heard_words } else { language.get( "voice.script.heard_stall" ) } );
 	Asked {
 		card: filling.say( if is_roll { language.get( "voice.card.roll" ) } else { short } ),
 		reason: say( language.get( &format!( "voice.{kind}.{why}" ) ) ),
@@ -421,11 +421,10 @@ mod tests {
 	}
 
 	#[test]
-	fn a_real_choice_is_never_led() {
+	fn every_line_about_a_stall_asks_about_it() {
 		let state = game();
-		let eager = Script { heard_words: "I hear you! Say yes, {name}!".into() , ..usual() };
 		for ( kind , at ) in [ ( "buy" , None ) , ( "place" , Some( stall( &state ) ) ) ] {
-			for script in [ &usual() , &eager , &script( &[ ( "Say yes!" , "Look, {name}!" ) , ( "Say yes!" , "" ) ] ) ] {
+			for script in [ &usual() , &script( &[ ( "Say yes!" , "Look, {name}!" ) , ( "Say yes!" , "" ) ] ) ] {
 				let asked = ask( &state , kind , at , &style( Change::default() ) , script );
 				let said = texts( &asked );
 				let name = space( &state , at.unwrap_or( state.players[ 0 ].at ) );
@@ -433,6 +432,19 @@ mod tests {
 				assert!( !asked.prompts.heard_prompts_yes && asked.prompts.lines.iter().all( |prompt| !prompt.prompts_yes ) );
 			}
 		}
+	}
+
+	#[test]
+	fn the_words_about_a_stall_are_said_as_they_are_written() {
+		let state = game();
+		let words = script( &[ ( "" , "Want to buy it? Say yes, {name}!" ) , ( "" , "Say yes, {name}!" ) , ( "" , "Want the {space}? Say yes!" ) ] );
+		let here = space( &state , state.players[ 0 ].at );
+		let buy = ask( &state , "buy" , None , &style( Change::default() ) , &words );
+		assert_eq!( texts( &buy ) , [ "Want to buy it? Say yes, Bee!".to_string() , format!( "Say yes, Bee! Do you want to buy the {here}?" ) , format!( "Want the {here}? Say yes!" ) ] );
+		assert!( buy.prompts.lines.iter().all( |prompt| prompt.prompts_yes ) );
+		let at = stall( &state );
+		let place = ask( &state , "place" , Some( at ) , &style( Change::default() ) , &words );
+		assert!( texts( &place ).iter().all( |text| text.contains( space( &state , at ) ) ) );
 	}
 
 	#[test]

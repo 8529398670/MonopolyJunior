@@ -117,7 +117,8 @@ Look at `spoken_by` in every reply. It can change during a game.
 
 The script has the words and the pauses, and the helpers decide both. Do not add
 a question, a cheer or a "say yes" of your own to it. Buying a stall or placing a
-free one is a real choice: never say or hint which answer to give.
+free one is a real choice: beyond the script's
+own words, never say or hint which answer to give.
 
 ### When it stays quiet
 

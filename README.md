@@ -88,7 +88,7 @@ The card itself always says "Do you want to roll the dice?".
 | Words for a yes | The game's own cheers, a different one each time |
 | Words after repeated words with no answer in them, in a live call | "I hear you", and the question again |
 
-- A stall is a real choice. The game adds its own plain question about it, and the words before it can have no "say yes" and no question in them.
+- The words about a stall may have {name} and {space} in them. When they have no question, the game's own comes after them. For a free stall it comes also when they do not name the stall.
 - A sound holds the next line back for 15 s at most. After 5 minutes the helper sees a note. Both are in `src/models/voice/script.rs`.
 - An agent can change the script when a helper says so (`set_script`).
 - An agent calls `wait_for_answer` after each question. It returns when somebody has answered, or when the next line is due, with the words to say.

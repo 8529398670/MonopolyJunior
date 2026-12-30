@@ -33,8 +33,8 @@ pub struct Line {
 	/// What to say about rolling, up to 300 characters. {name} is the player. "Want to roll?" follows
 	/// when there is no question in it.
 	pub roll: String,
-	/// What to say before the question about a stall, or empty. The game adds that question itself, so it
-	/// has no question and no "say yes" in it.
+	/// What to say about a stall, up to 300 characters, or empty. {name} is the player and {space} the
+	/// stall. The game's own question follows when there is none in it.
 	#[serde( default )]
 	pub stall: String,
 	/// How long to wait for an answer after this line, in seconds, 1 to 300.
@@ -135,7 +135,7 @@ impl Script {
 	/// The script with a change to it, or why the change cannot be.
 	pub fn with( mut self , change: Change , language: &Language ) -> Result<Script , Refusal> {
 		if let Some( lines ) = change.lines {
-			self.lines = clean( lines , language.get( "voice.say_yes" ) )?;
+			self.lines = clean( lines )?;
 		}
 		self.repeats = change.repeats.unwrap_or( self.repeats );
 		if let Some( words ) = change.yes_words {
@@ -166,17 +166,21 @@ impl Script {
 }
 
 fn clean_text( field: &'static str , text: &str ) -> Result<String , Refusal> {
+	clean_words( field , text , &[ "{name}" ] )
+}
+
+fn clean_words( field: &'static str , text: &str , names: &[ &str ] ) -> Result<String , Refusal> {
 	let text = text.split_whitespace().collect::<Vec<_>>().join( " " );
 	if text.chars().count() > WORDS {
 		return Err( invalid_field( field , format!( "{field}: a text must be at most {WORDS} characters" ) ) );
 	}
-	if text.replace( "{name}" , "" ).contains( [ '{' , '}' ] ) {
-		return Err( invalid_field( field , format!( "{field}: a text may have only {{name}} in braces" ) ) );
+	if names.iter().fold( text.clone() , |rest , name| rest.replace( name , "" ) ).contains( [ '{' , '}' ] ) {
+		return Err( invalid_field( field , format!( "{field}: a text may have only {} in braces" , names.join( " and " ) ) ) );
 	}
 	Ok( text )
 }
 
-fn clean( mut lines: Vec<Line> , say_yes: &str ) -> Result<Vec<Line> , Refusal> {
+fn clean( mut lines: Vec<Line> ) -> Result<Vec<Line> , Refusal> {
 	let bad = |why: &str| Err( invalid_field( "lines" , why ) );
 	if lines.is_empty() || lines.len() > LINES {
 		return bad( "lines must be 1 to 8" );
@@ -186,14 +190,7 @@ fn clean( mut lines: Vec<Line> , say_yes: &str ) -> Result<Vec<Line> , Refusal> 
 			return bad( "wait_seconds must be 1 to 300" );
 		}
 		line.roll = clean_text( "lines" , &line.roll )?;
-		line.stall = clean_text( "lines" , &line.stall )?;
-		// A stall is a real choice: nothing may lean toward an answer.
-		if line.stall.to_lowercase().contains( say_yes ) {
-			return bad( "a stall is a real choice, so its words may not have \"say yes\" in them" );
-		}
-		if line.stall.contains( '?' ) {
-			return bad( "the game asks about the stall itself, so its words may have no question in them" );
-		}
+		line.stall = clean_words( "lines" , &line.stall , &[ "{name}" , "{space}" ] )?;
 	}
 	Ok( lines )
 }
@@ -254,10 +251,9 @@ mod tests {
 	}
 
 	#[test]
-	fn the_words_before_a_stall_never_lean() {
-		assert!( with( vec![ line( "Say yes!" , "Look, {name}!" , 5 ) ] ).is_ok() );
-		assert!( with( vec![ line( "Roll?" , "Just SAY YES!" , 5 ) ] ).is_err() );
-		assert!( with( vec![ line( "Roll?" , "You want it, right?" , 5 ) ] ).is_err() );
+	fn the_words_about_a_stall_are_free() {
+		assert!( with( vec![ line( "Roll?" , "Say yes, {name}!" , 5 ) , line( "Roll?" , "You want the {space}, right?" , 5 ) ] ).is_ok() );
+		assert!( with( vec![ line( "Buy the {space}?" , "" , 5 ) ] ).is_err() );
 	}
 
 	#[test]

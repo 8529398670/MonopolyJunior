@@ -1969,7 +1969,7 @@ voice:
     kind_roll: "Rolling"
     kind_stall: "Stalls"
     help_roll: "{name} says one of the player's names. When a line has no question, \"Want to roll?\" comes after it."
-    help_stall: "These words come before the game's own question, such as \"Do you want to buy the Water Slide?\". A stall is a real choice, so \"say yes\" and questions cannot be in them. The pauses are the same as for rolling."
+    help_stall: "{name} says one of the player's names, and {space} the stall. When a line has no question, the game's own comes after it, such as \"Do you want to buy the Water Slide?\". The pauses are the same as for rolling."
     lines: "The lines"
     words: "Line {number}: the words"
     wait: "Line {number}: seconds to wait after it"
@@ -1993,7 +1993,7 @@ voice:
     yes_words: "When the answer is yes"
     yes_words_empty: "Empty: the game's own cheers, a different one each time"
     heard_words: "After repeated words with no answer in them"
-    heard_words_help: "Only in a live call, once it is quiet again. Words with \"say yes\" in them are for rolling only."
+    heard_words_help: "Only in a live call, once it is quiet again. Words with a question in them are for rolling only."
   # What the helper is told about a silence.
   silence:
     long: "No answer for {minutes} min."
